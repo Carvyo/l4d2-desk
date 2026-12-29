@@ -1,0 +1,511 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Path=System.IO.Path;
+
+namespace L4D2Desk
+{
+    internal sealed partial class Desktop
+    {
+        readonly DispatcherTimer renderTimer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(1500) };
+        readonly List<Point> renderHistory=new List<Point>();
+        readonly Stopwatch renderClock=Stopwatch.StartNew();
+        bool renderWorker,renderProbe,renderRecover,renderPolling,renderPrevious,renderFailed;
+        string renderNote="",renderNoteDetail="",renderCheckIssue="";
+        string vulkanArchive;
+        int renderGeneration,lastPid;
+        long renderMax;
+        DateTime renderNextCheck;
+        RenderSample lastRender;
+
+        void ShowRenderTools(bool open)
+        {
+            var box=Get<Border>("RenderUtilities");
+            box.Visibility=Show(open);
+            Text("RenderMoreIcon").Text=open?"\uE70E":"\uE70D";
+            if(open)box.BringIntoView();
+            else Get<ScrollViewer>("RenderScroller").ScrollToTop();
+        }
+        void LayoutLauncher(bool live)
+        {
+            var body=Get<Grid>("RenderBody");
+            var panel=Get<Grid>("RenderPanel");
+            if(live!=(panel.Visibility==Visibility.Visible))ShowRenderTools(false);
+            panel.Visibility=Show(live);
+            body.RowDefinitions[3].Height=live?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+            body.MaxWidth=live?double.PositiveInfinity:1020;
+            bool tight=Window.ActualHeight<690;
+            bool compact=Window.ActualHeight<810;
+            bool narrow=Window.ActualWidth<1010;
+            Get<StackPanel>("RenderChoices").Visibility=Show(!live);
+            Get<Border>("RenderEmblem").Visibility=Show(!live&&!tight);
+            // A live texture counter still fits under the heading at the minimum window size.
+            var intro=Text("RenderIntro");
+            bool brief=live&&Window.ActualHeight<734&&observed!=null&&observed.Paired&&observed.Texture.Mode!=0;
+            intro.Visibility=Show(!live||Window.ActualHeight>=734||brief);
+            intro.FontSize=brief?12:14;
+            intro.LineHeight=brief?17:24;
+            intro.Margin=new Thickness(0,brief?1:5,0,0);
+            Button("RenderGuide").Visibility=Show(!live);
+            var top=Get<Border>("RenderTop");
+            var alert=Get<Border>("RenderAlert");
+            double pad=tight?15:compact?20:25;
+            top.Padding=live?new Thickness(narrow?13:19,tight?7:compact?10:17,narrow?13:19,tight?7:compact?10:17)
+                :new Thickness(pad,tight?12:compact?18:25,pad,tight?12:compact?18:23);
+            alert.Padding=live?new Thickness(15,tight?5:compact?7:10,15,tight?5:compact?7:10)
+                :new Thickness(pad,tight?9:compact?13:17,pad,tight?9:compact?13:17);
+            Get<StackPanel>("RenderChoices").Margin=new Thickness(0,tight?12:compact?17:24,0,0);
+            Get<Grid>("RenderOptions").Margin=new Thickness(0,tight?10:compact?13:17,0,0);
+            Text("RenderHeading").FontSize=tight?18:21;
+        }
+        void ConnectRender()
+        {
+            Fill("RenderMap","游戏主菜单","死亡中心 · 旅馆","旅馆快测");
+            Box("RenderMap").SelectionChanged+=delegate{
+                DrawBackendTitle();UpdatePlayLabel();
+                if(!renderWorker){renderNote=renderNoteDetail="";renderFailed=false;RefreshRender();}
+            };
+            Fill("RenderBackend","64 位 D3D9","64 位 Vulkan","原版对照");
+            Button("RenderMore").Click+=delegate{ShowRenderTools(Get<Border>("RenderUtilities").Visibility!=Visibility.Visible);};
+            Button("RenderGuide").Click+=delegate{Attempt(OpenLaunchGuide);};
+            Get<CheckBox>("RenderTexture").Click+=delegate{
+                renderNote=renderNoteDetail="";renderFailed=false;
+                DrawBackendTitle();RefreshRender();
+            };
+            Get<CheckBox>("RenderPool").Click+=delegate{
+                renderNote=renderNoteDetail="";renderFailed=false;
+                DrawBackendTitle();RefreshRender();
+            };
+            Fill("RenderPeriod","手动结束","定时 30 秒","定时 60 秒");
+            Box("RenderBackend").SelectionChanged+=delegate{
+                if(renderWorker||renderProbe||renderRecover)return;
+                if(UseStock)Get<CheckBox>("RenderTexture").IsChecked=false;
+                Get<CheckBox>("RenderTexture").IsEnabled=!UseStock&&Get<CheckBox>("RenderPool").IsEnabled;
+                DrawBackendTitle();
+                UpdatePlayLabel();
+                ClearPlot();DrawRender(new RenderSample());
+                Button("RenderCheck").Visibility=Show(!IsNative(observed));
+                renderNote=renderNoteDetail="";renderFailed=false;
+                Button("RenderPackage").Visibility=Show(UseVulkan);
+                if(UseStock&&Button("RenderStart").IsEnabled)
+                    RenderStatus("原版对照已就绪","使用游戏自带的 D3D9，记录地址空间和异常退出，不替换渲染文件。");
+                RefreshRender();
+            };
+            Button("LabSwitch").Click+=delegate{
+                preferFrames=!preferFrames;
+                if(observed!=null)DrawHordeStrip(observed);
+            };
+            Button("RenderHorde").Click+=delegate{if(Ready)Attempt(OpenHorde);};
+            Button("RenderTrace").Click+=delegate{if(Ready)OpenTrace();};
+            Button("RenderTextures").Click+=delegate{if(Ready)Attempt(OpenTextures);};
+            Button("RenderCompare").Click+=delegate{if(Ready)Attempt(OpenRuns);};
+            Button("RenderCapture").Click+=delegate{if(Ready)Attempt(MarkRun);};
+            Button("RenderInfo").Click+=delegate{Help();};
+            Button("RenderPackage").Click+=delegate{ChooseArchive();};
+            Button("RenderStart").Click+=delegate{LaunchRender();};
+            Button("RenderRecover").Click+=delegate{RestoreRenderer();};
+            Button("RenderCheck").Click+=delegate{ProbeRenderer();};
+            Get<Grid>("RenderPlot").SizeChanged+=delegate{PaintHistory();};
+            Window.Closed+=delegate{renderTimer.Stop();};
+            renderTimer.Tick+=delegate{
+                if(closed)return;
+                if(page=="Render"||renderWorker||renderPrevious)RefreshRender();
+            };
+            Window.Closing+=(sender,e)=>{
+                if(renderProbe||renderRecover){e.Cancel=true;Tell("自检或还原正在收尾，请稍候。");}
+            };
+            renderTimer.Start();
+        }
+        void ChooseArchive()
+        {
+            var dialog=new Microsoft.Win32.OpenFileDialog{
+                Title="选择 DXVK 官方压缩包，无需解压",Filter="DXVK 3.2.1 (*.tar.gz)|*.tar.gz",
+                FileName=VulkanPackage.Name,Multiselect=false,CheckFileExists=true,RestoreDirectory=true};
+            if(dialog.ShowDialog(Window)!=true)return;
+            vulkanArchive=dialog.FileName;
+            renderNote=renderNoteDetail="";renderFailed=false;RefreshRender();
+        }
+        string SelectedArchive=>vulkanArchive??VulkanPackage.Default;
+        bool ResolveBackend(out string archive)
+        {
+            archive=null;
+            if(!UseVulkan)return true;
+            if(!File.Exists(SelectedArchive))ChooseArchive();
+            if(!File.Exists(SelectedArchive))return false;
+            archive=SelectedArchive;return true;
+        }
+        bool UseStock=>Box("RenderBackend").SelectedIndex==2;
+        string BackendName=>UseStock?"原版 D3D9":UseVulkan?"64 位 Vulkan":"64 位 D3D9";
+        void DrawBackendTitle()
+        {
+            var current=observed;
+            LayoutLauncher(current!=null&&current.Running);
+            DrawPool(current);
+            Text("RenderIntro").ToolTip=null;
+            if(current!=null&&current.Running)
+            {
+                bool external=IsExternal(current);
+                Text("RenderHeading").Text=current.Paired?(current.Vulkan?"64 位 Vulkan":"64 位 D3D9"):
+                    external?"游戏运行中":IsNative(current)?"原版对照":"等待连接";
+                var plan=current.Plan;
+                Text("RenderIntro").Text=plan!=null?plan.Label+"   ·   "+plan.Start.Title+"   ·   同场预算 "+plan.Cap:
+                    external?"仅观察当前游戏的地址空间。":IsNative(current)?"保留原版渲染，记录游戏地址空间。":
+                    current.Paired?"图形资源由独立进程处理。":"正在等待独立渲染进程。";
+                if(current.Paired&&current.Texture.Mode!=0)
+                {
+                    var hd=current.Texture;
+                    Text("RenderIntro").Text=Window.ActualHeight<734?hd.Info(true).Replace("   ·   "," · "):
+                        plan==null?hd.Info(true):plan.Label+"   ·   "+plan.Cap+" 只"+hd.Label;
+                    Text("RenderIntro").ToolTip=hd.Info(true)+hd.Detail+"\n按核对过的贴图数据量计算。实际内存请看渲染进程私有占用。";
+                }
+                return;
+            }
+            Text("RenderApiName").Text=UseStock?"原版 D3D9":UseVulkan?"Vulkan · DXVK":"Direct3D 9";
+            Text("RenderHeading").Text=QuickTest?"旅馆快测":UseStock?"原版对照":"本地游戏";
+            Text("RenderIntro").Text=QuickTest?"进入死亡中心的旅馆，自动采样后退出游戏。":
+                UseStock?"使用游戏自带的 D3D9，只记录内存和退出状态。":
+                UseVulkan?"通过 DXVK 在独立进程中渲染，启动前自动自检。":
+                "独立渲染可为高清贴图和模型腾出游戏地址空间。";
+            Text("RenderOptionState").Text=ExpandPool?"已选 · 仅本局":"仅本局";
+            Text("TextureOptionState").Text=UseStock?"不可用":UseTexture?"已选":"仅本局";
+            Text("TextureOptionState").SetResourceReference(TextBlock.ForegroundProperty,UseTexture?"Accent":"Quiet");
+            Text("TextureOptionText").Text=UseStock?"支持 64 位 D3D9 和 Vulkan。":UseTexture?
+                "仅本局预取，未命中时同步补读。":"后台预取贴图，保留原画质。";
+            Text("RenderOptionState").SetResourceReference(TextBlock.ForegroundProperty,ExpandPool?"Accent":"Quiet");
+            Text("RenderOptionText").Text=ExpandPool?"骨骼池 4 MiB，线程栈 2 MiB。":
+                "扩展骨骼池和线程栈，保留刷怪量。";
+        }
+        bool UseTexture=>!UseStock&&Get<CheckBox>("RenderTexture").IsChecked==true;
+        bool QuickTest=>Box("RenderMap").SelectedIndex==2;
+        void UpdatePlayLabel()
+        {
+            Text("RenderPlayLabel").Text=renderWorker?"本局记录中":QuickTest?"开始旅馆快测":UseStock?"启动原版对照":"启动游戏";
+            Button("RenderStart").ToolTip=QuickTest?"先等工坊加载，再进旅馆。快测结束后游戏自动退出。":UseStock?"在本机启动原版 D3D9 并记录地址空间":"仅这次运行开启，退出后自动还原";
+        }
+        bool UseVulkan=>Box("RenderBackend").SelectedIndex==1;
+        void AdaptRender(bool narrow,bool compact)
+        {
+            bool tight=Window.ActualHeight<690;
+            compact|=Window.ActualHeight<810;
+            Get<DockPanel>("RenderTimeline").Visibility=Show(Window.ActualHeight>=596);
+            Text("RenderUsed").FontSize=tight?23:compact?26:30;
+            Text("RenderFree").FontSize=Text("RenderPeak").FontSize=tight?15:18;
+            foreach(var name in new[]{"RenderGraphCard","RenderSideCard"})
+                Get<Border>(name).Padding=new Thickness(narrow?13:19,tight?7:compact?10:17,narrow?13:19,tight?7:compact?10:17);
+            Get<Border>("RenderRates").Padding=new Thickness(narrow?13:19,tight?5:compact?8:12,narrow?13:19,tight?5:compact?8:12);
+            Get<Border>("RenderRates").Margin=new Thickness(0,tight?6:compact?9:14,0,0);
+            foreach(var key in new[]{"Fps","Low","FrameMs","P99","Wait","Batches"})
+                Text("Render"+key).FontSize=tight?15:narrow?17:20;
+            for(int j=0;j<6;j++)Text("LabNumber"+j).FontSize=tight?15:narrow?17:20;
+            Get<StackPanel>("RenderStats").Visibility=Show(Window.ActualHeight>=672&&!IsNative(observed));
+            Text("RenderCount").Visibility=Show(Window.ActualHeight>=582);
+            Get<Border>("RenderSummary").Padding=new Thickness(16,tight?6:compact?8:13,16,tight?6:compact?8:13);
+            Get<Border>("RenderSummary").Margin=Get<Grid>("RenderPanel").Margin=new Thickness(0,tight?6:compact?9:14,0,0);
+            Get<DockPanel>("RenderValue").Margin=new Thickness(0,tight?2:compact?6:13,0,tight?2:compact?6:12);
+            Get<Grid>("RenderRange").Margin=new Thickness(0,tight?5:compact?9:16,0,0);
+            Get<Grid>("RenderProcesses").Margin=new Thickness(0,tight?7:compact?9:17,0,0);
+            Get<StackPanel>("RenderStats").Margin=new Thickness(0,tight?5:compact?8:15,0,tight?4:8);
+            Get<DockPanel>("RenderApi").Visibility=Show(!compact);
+            DrawBackendTitle();
+            Get<Grid>("RenderPlot").MinHeight=tight?30:compact?49:80;
+        }
+        bool StockLaunchSafe()
+        {
+            if(renderWorker||renderRecover||renderProbe||data==null)return false;
+            try{return !SafeFiles.Exists(Path.Combine(data.Root,@"bin\DeskRender"))&&!CrowdPool.Occupied(data.Root);}
+            catch(Exception){return false;}
+        }
+        void UpdateStockLaunch()
+        {
+            Button("Launch").IsEnabled=Ready && data.LockReason=="" && Library.Ignore.Equals(detected,data.Root) && StockLaunchSafe();
+        }
+        void RefreshRenderRoot(bool changed)
+        {
+            ++renderGeneration;renderNextCheck=DateTime.MinValue;
+            if(changed)
+            {
+                ClearPlot();renderNote=renderNoteDetail=renderCheckIssue="";renderFailed=false;Box("RenderMap").SelectedIndex=0;
+                Get<CheckBox>("RenderPool").IsChecked=false;
+                Get<CheckBox>("RenderTexture").IsChecked=false;
+                RenderButtons(false,false,false);RenderStatus("正在检查游戏目录","检查原版组件及运行状态。");
+            }
+            renderPrevious=data!=null&&!StockLaunchSafe();
+            Text("RenderNavTag").Text=renderPrevious?"查看":"";
+            UpdateStockLaunch();
+        }
+        void ClearPlot()
+        {
+            sampler=null;observed=null;preferFrames=false;
+            Text("RenderActiveSize").Visibility=Box("RenderPeriod").Visibility=Button("RenderCapture").Visibility=Visibility.Collapsed;
+            Button("RenderStart").Visibility=Box("RenderBackend").Visibility=Box("RenderMap").Visibility=Visibility.Visible;
+            lastPid=0;renderMax=0;renderHistory.Clear();lastRender=null;
+            PaintHistory();
+        }
+        void PaintHistory()
+        {
+            var plot=Get<Grid>("RenderPlot");
+            double w=plot.ActualWidth,h=plot.ActualHeight;
+            var line=Get<Polyline>("RenderLine");var area=Get<Polygon>("RenderShade");
+            bool visible=renderHistory.Count>0 && w>1 && h>1;
+            line.Visibility=area.Visibility=Show(visible);Text("RenderEmpty").Visibility=Show(!visible);
+            if(!visible)return;
+            var t=renderHistory.Last().X;
+            var points=new PointCollection();
+            foreach(var a in renderHistory)points.Add(new Point(Math.Max(1,w-1-(t-a.X)*(w-2)/90.0),1+(1-a.Y)*(h-2)));
+            if(points.Count==1)points.Insert(0,new Point(w-3,points[0].Y));
+            line.Points=points;
+            var fill=new PointCollection(points);
+            fill.Add(new Point(w-1,h));fill.Add(new Point(points[0].X,h));area.Points=fill;
+        }
+        void RenderStatus(string title,string detail,bool warning=false)
+        {
+            Text("RenderState").Text=title;Text("RenderDetail").Text=detail;
+            Text("RenderMark").Text=warning?"\uE7BA":"\uE73E";
+            Text("RenderMark").SetResourceReference(TextBlock.ForegroundProperty,warning?"Accent":"Positive");
+        }
+        static string MemoryText(long value)=>value<(1L<<30)?(value/1048576.0).ToString("N0")+" MiB":(value/1073741824.0).ToString("0.00")+" GiB";
+        static string FrameTime(long value)=>(value/1000.0).ToString(value>=100000?"0.0":"0.00")+" ms";
+        void DrawRates(RenderSample latest)
+        {
+            var p=latest.Performance;
+            Text("RenderFps").Text=p==null?"—":(p.Fps10/10.0).ToString("0.#");
+            Text("RenderLow").Text=p==null||p.Low10==0?"—":(p.Low10/10.0).ToString("0.#");
+            Text("RenderFrameMs").Text=p==null?"—":FrameTime(p.FrameUs);
+            Text("RenderP99").Text=p==null?"—":FrameTime(p.P99Us);
+            Text("RenderWait").Text=p==null?"—":FrameTime(p.WaitUs);
+            Text("RenderBatches").Text=p==null?"—":(p.Batches10/10.0).ToString("0.#")+" 次";
+            Text("RenderWait").ToolTip=p==null?null:"含提交画面批次 "+FrameTime(p.PresentUs)+"。等待含渲染端工作与驱动耗时。";
+            Text("RenderBatches").ToolTip=p==null?null:"最近 5 秒内采集 "+p.Frames.ToString("N0")+" 帧。合并 "+p.Skipped.ToString("N0")+" 次调用，完成 "+p.Uploads.ToString("N0")+" 次缓冲上传。";
+        }
+        internal void DrawRender(RenderSample sample)
+        {
+            if(sample.Running)
+            {
+                if(sample.Game!=lastPid)ClearPlot();
+                lastPid=sample.Game;
+                if(sample.HasAddress)
+                {
+                    double now=renderClock.Elapsed.TotalSeconds;
+                    renderHistory.RemoveAll(a=>now-a.X>90);
+                    renderHistory.Add(new Point(now,sample.Used/(double)RenderSample.Limit));
+                    renderMax=Math.Max(renderMax,sample.Used);
+                    PaintHistory();
+                }
+                if(sample.HasAddress||lastRender==null)lastRender=sample;
+            }
+            var latest=sample.Running?sample:lastRender??sample;
+            UpdateMark(sample);
+            DrawRates(latest);
+            bool addr=latest.HasAddress;
+            var head=Text("RenderLive");
+            head.Text=sample.Paired?"64 位渲染中":sample.Running?"游戏运行中":renderWorker?"启动或还原中":lastRender!=null?"上次观测":"等待启动";
+            head.SetResourceReference(TextBlock.ForegroundProperty,sample.Tight?"Danger":sample.Running?"Positive":"Quiet");
+            Get<Border>("RenderBadge").SetResourceReference(Border.BackgroundProperty,sample.Tight?"Risk":sample.Running?"Mint":"Raised");
+            Text("RenderNow").Text=!sample.Running && lastRender!=null?"结束":"当前";
+            Text("RenderEmpty").Text=sample.Running?"暂时无法获取地址空间":"启动游戏后显示实时占用";
+            Text("RenderUsed").Text=addr?(latest.Used/1073741824.0).ToString("0.00"):"—";
+            Text("RenderFree").Text=addr?MemoryText(latest.MaxFree):"—";
+            Text("RenderPeak").Text=addr?MemoryText(renderMax):"—";
+            Text("RenderPercent").Text=addr?(latest.Used/(double)RenderSample.Limit).ToString("P1"):"";
+            bool tight=latest.Tight;
+            Text("RenderPercent").SetResourceReference(TextBlock.ForegroundProperty,tight?"Accent":"Positive");
+            Text("RenderGame").Text=sample.Running?"left4dead2.exe   ·   "+sample.Game:"left4dead2.exe";
+            Text("RenderPrivate").Text=latest.Paired?MemoryText(latest.HostPrivate):"—";
+            Text("RenderFrames").Text=latest.Paired?latest.Frames.ToString("N0"):"—";
+            Text("RenderCount").Text=latest.Paired?"当前资源 "+latest.Resources.ToString("N0")+"   ·   已创建 "+latest.Created.ToString("N0")+"   ·   错误 "+latest.Errors.ToString("N0"):"帧数与资源统计约每 3 秒刷新";
+            Text("RenderCount").ToolTip=latest.Paired?"当前资源为仍在使用的对象数量。已创建包括释放过的对象。累计绘制 "+latest.Draws.ToString("N0")+" 次，上传 "+MemoryText(latest.Transfer)+"。":"启动独立渲染后可查看。";
+            DrawBackendTitle();DrawHordeStrip(sample);DrawProcessLabels(sample);
+            Get<StackPanel>("RenderStats").Visibility=Show(Window.ActualHeight>=672&&!IsNative(sample));
+        }
+        void RenderButtons(bool start,bool probe,bool recover)
+        {
+            bool idle=Ready&&!renderWorker&&!renderRecover&&!renderProbe;
+            Button("RenderHorde").IsEnabled=Button("RenderStart").IsEnabled=Box("RenderMap").IsEnabled=start&&idle;
+            Button("RenderTrace").IsEnabled=Ready&&!renderRecover;
+            Button("RenderCheck").Visibility=Show(!IsNative(observed));
+            Box("RenderBackend").IsEnabled=probe&&idle;
+            Get<CheckBox>("RenderPool").IsEnabled=probe&&idle;
+            Get<CheckBox>("RenderTexture").IsEnabled=probe&&idle&&!UseStock;
+            Button("RenderPackage").Visibility=Show(UseVulkan&&probe&&idle);
+            Button("RenderPackage").IsEnabled=probe&&idle;
+            Button("RenderCheck").IsEnabled=probe&&idle;
+            Button("RenderCheck").Content=renderProbe?"自检中…":"渲染自检";
+            Button("RenderRecover").Visibility=Show(recover);
+            Button("RenderRecover").IsEnabled=idle&&recover;
+            UpdatePlayLabel();
+            UpdateStockLaunch();
+        }
+        async void RefreshRender()
+        {
+            if(!Ready||closed||renderPolling)return;
+            renderPolling=true;
+            int epoch=renderGeneration;
+            try
+            {
+                var bridge=new RenderBridge(data.Root);
+                bool pending=bridge.Pending;
+                bool check=DateTime.UtcNow>=renderNextCheck || pending!=renderPrevious;
+                var state=await Task.Run(()=>{
+                    var now=RenderSample.Read(bridge);
+                    bool busy=now.Running||RenderBridge.Busy;
+                    string issue=check&&!busy&&!pending?bridge.Check():null;
+                    return new{Sample=now,Busy=busy,Steam=RenderBridge.InUse("steam"),Issue=issue};
+                });
+                if(closed||!Ready||renderGeneration!=epoch||!Library.Ignore.Equals(data.Root,bridge.Root))return;
+                var sample=state.Sample;
+                if(state.Issue!=null){renderCheckIssue=state.Issue;renderNextCheck=DateTime.UtcNow.AddSeconds(12);}
+                renderPrevious=pending;
+                DrawRender(sample);
+                var note=Text("RenderNavTag");
+                note.Text=sample.Tight?"紧张":sample.Horde!=null?(sample.Horde.Warning?"注意":"尸潮"):sampler!=null?"采样":sample.Paired?"运行":pending&&!renderWorker?"查看":"";
+                note.SetResourceReference(TextBlock.ForegroundProperty,sample.Tight?"Danger":"Accent");
+                note.ToolTip=sample.Tight?"32 位地址空间趋紧，建议本局结束后检查贴图。":null;
+                bool valid=Library.Ignore.Equals(data.Root,detected)&&data.LockReason==""&&!state.Busy&&!pending&&state.Steam&&renderCheckIssue=="";
+                bool restore=pending&&!state.Busy&&!renderWorker;
+                RenderButtons(valid,!pending&&!state.Busy,restore);
+                if(renderProbe)RenderStatus("正在自检","比较原生和跨进程渲染画面，并检查 256 MiB 测试纹理的写入和回读。");
+                else if(renderRecover)RenderStatus("正在还原","核对原件和本次组件的指纹。");
+                else if(sample.Running)
+                {
+                    if(sample.Tight)RenderStatus("地址空间趋紧","从「诊断工具」打开「贴图排查」查看高分辨率资源，完成本局后再预览停用。",true);
+                    else if(sample.Pool==1||sample.Stack==1)RenderStatus("正在核对大尸潮增强","等待确认扩容组件。720 和 780 档会在核对通过后开始。",true);
+                    else if(sample.Plan!=null)DrawHordeStatus(sample);
+                    else if(!sample.Paired&&(sample.StockLab||renderWorker&&UseStock))RenderStatus("原版对照中","记录 32 位地址空间，游戏退出后可在「稳定性记录」中查看。原版没有桥接帧率数据。");
+                    else if(sample.Paired&&renderWorker&&QuickTest)RenderStatus("旅馆快测中","保持游戏在前台。测试结束时游戏会自动退出并还原原版组件。");
+                    else if(sample.Paired)RenderStatus((sample.Vulkan?"Vulkan":"Direct3D 9")+" 渲染中",sample.Performance==null?"正在收集帧时间。退出游戏后自动还原。":"性能数据取最近 5 秒。退出游戏后自动还原，关闭管理器不影响还原。");
+                    else if(renderWorker||pending)RenderStatus("等待独立渲染进程","游戏已启动，暂未检测到渲染进程。若一直无变化，请退出游戏并检查组件。",true);
+                    else RenderStatus("正在观察当前游戏","仅查看地址空间。切换渲染方式前请先退出游戏。");
+                }
+                else if(renderWorker)RenderStatus("正在切换渲染组件","启动和还原需要几秒钟，请勿重复打开游戏。");
+                else if(restore)RenderStatus("上次的临时组件尚未还原","请在常规启动前完成还原。将核对启动程序、渲染文件与临时组件，遇到冲突会保留原件。",true);
+                else if(state.Busy)RenderStatus("运行环境正在使用","请先退出游戏、专用服务器、渲染进程或 JSGME。",true);
+                else if(!Library.Ignore.Equals(data.Root,detected))RenderStatus("请选择 Steam 安装目录","模拟目录仍可运行自检。启动游戏仅支持本机 Steam 登记的目录。",true);
+                else if(renderCheckIssue!="")RenderStatus(renderCheckIssue,"未修改游戏目录。请按 F5 重新检查。",true);
+                else if(data.LockReason!="")RenderStatus("请先处理未完成的文件操作",data.LockReason,true);
+                else if(!state.Steam)RenderStatus("请先登录 Steam","检测到 Steam 后会自动更新。也可以先运行自检。",true);
+                else if(renderNote!="")RenderStatus(renderNote,renderNoteDetail,renderFailed);
+                else if(ExpandPool&&!QuickTest&&!UseVulkan)RenderStatus("已选大尸潮增强","仅本局使用临时副本，不主动刷怪或限制数量。");
+                else if(QuickTest&&(!UseVulkan||File.Exists(SelectedArchive)))
+                {
+                    if(UseVulkan)Button("RenderPackage").Content="更换组件包";
+                    RenderStatus("单次快测 · 游戏会自动退出","先在主菜单等待工坊加载，再进入旅馆。测试时请保持游戏在前台。");
+                }
+                else if(UseStock)RenderStatus("原版对照已就绪","使用游戏自带的 D3D9，记录地址空间和异常退出，不替换渲染文件。");
+                else if(UseVulkan)
+                {
+                    bool found=File.Exists(SelectedArchive);
+                    Button("RenderPackage").Content=found?"更换组件包":"选择组件包";
+                    RenderStatus(found?"Vulkan · 启动前将自动自检":"Vulkan 需要官方 DXVK 组件",
+                        found?"已定位 "+Path.GetFileName(SelectedArchive)+"。校验通过后才会临时加载。":
+                        "请选择 "+VulkanPackage.Name+"，无需解压。使用说明中有官方下载地址。");
+                }
+                else RenderStatus("原版组件已核对","退出游戏后自动还原。正常联机请用左下角的 Steam 启动。");
+            }
+            catch(Exception ex){if(!closed&&epoch==renderGeneration){RenderButtons(false,false,false);RenderStatus("暂时无法读取运行状态",ex.GetBaseException().Message,true);}}
+            finally{renderPolling=false;}
+        }
+        void RenderNote(string title,string description,bool problem=false)
+        {
+            renderNote=title;renderNoteDetail=description;renderFailed=problem;renderNextCheck=DateTime.MinValue;
+            if(!closed){Tell(title);RenderStatus(title,description,problem);UpdateStockLaunch();RefreshRender();}
+        }
+        internal static int RenderChild(string root,bool hotel,bool quick,string archive,out string explanation,bool stock=false,HordePlan plan=null,bool crowd=false,bool texture=false)
+        {
+            var app=Assembly.GetExecutingAssembly().Location;
+            if(archive!=null)SafeFiles.Regular(archive);
+            var psi=new ProcessStartInfo(app,"--desk-render \""+root+"\" "+(plan!=null?plan.Key:quick?"quick":hotel?"hotel":"menu")+
+                (stock?" --stock":archive==null?"":" --vulkan \""+archive+"\"")+(crowd?" --large-horde":"")+(texture?" --hd":"")){
+                WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory,CreateNoWindow=true,UseShellExecute=false,RedirectStandardError=true};
+            using(var worker=Process.Start(psi))
+            {
+                var diagnostic=RenderBridge.ReadWorkerError(worker.StandardError);
+                worker.WaitForExit();
+                explanation=worker.ExitCode==2?diagnostic:"";
+                return worker.ExitCode;
+            }
+        }
+        async void LaunchRender(HordePlan plan=null)
+        {
+            if(!Ready||renderWorker||renderProbe||renderRecover)return;
+            var path=data.Root;
+            bool stock=UseStock,quick=plan==null&&QuickTest,hotel=plan==null&&(Box("RenderMap").SelectedIndex==1||quick);
+            string archive;
+            if(!ResolveBackend(out archive))return;
+            bool crowd=ExpandPool||plan?.Dense==true,texture=UseTexture;
+            if(!ConfirmLaunch(stock,plan,hotel,quick,archive,crowd))return;
+            renderWorker=true;++renderGeneration;ClearPlot();RenderButtons(false,false,false);
+            RenderStatus("正在准备渲染组件","正在校验安装目录和原版文件。");
+            string reason="";int result=-1;
+            try{result=await Task.Run(()=>RenderChild(path,hotel,quick,archive,out reason,stock,plan,crowd,texture));}
+            catch(Exception ex){reason=ex.GetBaseException().Message;}
+            finally{renderWorker=false;++renderGeneration;}
+            if(closed)return;
+            if(data==null||!Library.Ignore.Equals(path,data.Root)){UpdateStockLaunch();RefreshRender();return;}
+            if(crowd&&result>=0&&result!=2)Get<CheckBox>("RenderPool").IsChecked=false;
+            if(texture&&result>=0&&result!=2)Get<CheckBox>("RenderTexture").IsChecked=false;
+            if(result==0&&crowd)RenderNote("已还原原版文件","在「稳定性记录」查看本局骨骼池、线程栈和内存记录。");
+            else if(result==10)RenderNote("工坊清单待核对","未确认全部已启用的工坊条目。本局保留在「稳定性记录」，不参与自动对照。请检查工坊下载与附加内容。",true);
+            else if(result==8)RenderNote("未确认全部增强组件","临时文件已还原。请检查本局记录和游戏版本。",true);
+            else if(result==9)RenderNote("原版客户端文件发生变化","本次扩容副本已清理。请检查是否有 Steam 更新，暂时不要启用扩容。",true);
+            else if(result==0&&(stock||plan!=null))RenderNote("本局结束，记录已保存","打开「稳定性记录」可查看本轮读数和历史。");
+            else if(result==6)RenderNote("本局已结束，稳定性记录未完整保存","请检查管理器旁的数据目录，原文件保留。",true);
+            else if(result==RenderBridge.RenderWarnings)RenderNote("本局检测到渲染错误","原版组件已还原。「稳定性记录」中保留了错误次数，本局不参与性能和尸潮对比。",true);
+            else if(result==RenderBridge.StatsIncomplete)RenderNote("本局统计未完整","原版组件已还原。已保留采样记录，本局不参与性能和尸潮对比。",true);
+            else if(result==7&&plan==null)RenderNote("本局数据待核对","请在「稳定性记录」查看本局的组件和纹理状态。",true);
+            else if(result==7)RenderNote("本次尸潮未完整结束","请在「稳定性记录」核对脚本读数。确认已加载战役、处于本地模式且没有其他玩家加入。",true);
+            else if(result==0)RenderNote(quick?"已还原并保存旅馆快测记录":"原版组件已还原，整局数据已保存","打开「性能对比」，可查看最近 30 条整局与片段记录。");
+            else if(result==5)RenderNote("原版组件已还原，性能记录未保存","可能是运行时间过短、数据不完整或本地记录文件不可写。",true);
+            else if(result==3||result==4)RenderNote(result==3?"游戏异常退出，已核对原版组件":"未检测到完整画面提交",result==3?"打开「稳定性记录」，核对最近一次读数和本地崩溃位置。":"请检查窗口模式和本机显卡。",true);
+            else RenderNote("未能完成渲染会话",reason==""?"请检查运行环境和还原提示。":reason,true);
+        }
+        async void RestoreRenderer()
+        {
+            if(!Ready||renderWorker||renderProbe||renderRecover)return;
+            var path=data.Root;
+            if(!Confirm("还原原版组件","核对游戏目录内的备份，恢复启动程序和原版渲染，清理本次骨骼池副本、尸潮脚本和读数。其他文件会保留。继续吗？"))return;
+            renderRecover=true;++renderGeneration;RenderButtons(false,false,false);
+            Exception error=null;
+            try{await Task.Run(()=>Journal.Exclusive(path,()=>new RenderBridge(path).Restore()));}
+            catch(Exception ex){error=ex.GetBaseException();}
+            finally{renderRecover=false;++renderGeneration;}
+            if(error!=null){RenderNote("未能完成还原",error.Message,true);Problem(error);}
+            else RenderNote("已恢复原版组件","可以从左下角通过 Steam 启动。");
+        }
+        async void ProbeRenderer()
+        {
+            if(!Ready||renderWorker||renderProbe||renderRecover)return;
+            var path=data.Root;
+            string archive;
+            if(!ResolveBackend(out archive))return;
+            renderProbe=true;++renderGeneration;RenderButtons(false,false,false);
+            RenderStatus("正在自检","独立渲染自制图形，并核对 256 MiB 测试纹理。");
+            string report="";Exception error=null;
+            try{report=await Task.Run(()=>RenderBridge.RunProbe(path,archive));}
+            catch(Exception ex){error=ex.GetBaseException();}
+            finally{renderProbe=false;++renderGeneration;}
+            if(error!=null)RenderNote("渲染自检未通过",error.Message,true);
+            else
+            {
+                var m=Regex.Match(report,@"RGB different=0/(\d+)");
+                var pixels=m.Success?int.Parse(m.Groups[1].Value).ToString("N0")+" 个像素一致":"画面对照通过";
+                var delta=Regex.Match(report,@"native minus bridge VA growth=(-?\d+(?:\.\d+)?) MiB");
+                double amount;
+                string detail=pixels+"，256 MiB 测试纹理回读正常。";
+                if(delta.Success&&double.TryParse(delta.Groups[1].Value,System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,out amount))
+                    detail+="本次测试的 32 位地址占用增量比原生"+(amount>=0?"少":"多")+"约 "+Math.Abs(amount).ToString("N0")+" MiB。";
+                RenderNote((archive==null?"Direct3D 9":"Vulkan")+" 渲染自检通过",detail);
+            }
+        }
+    }
+}

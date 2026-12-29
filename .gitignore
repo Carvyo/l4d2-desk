@@ -1,0 +1,72 @@
+# This worktree also holds local builds, backups and test data.
+# Deny by default. New source directories need an explicit entry below.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/NOTICE.txt
+!/CHANGELOG.md
+!/.github/
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/*.yml
+!/Docs 文档/
+!/Docs 文档/*.md
+!/Docs 文档/Images 界面/
+!/Docs 文档/Images 界面/*.png
+!/Source 源码/
+!/Source 源码/Brand/
+!/Source 源码/Bridge/
+!/Source 源码/Catalog/
+!/Source 源码/Changes/
+!/Source 源码/Checklist/
+!/Source 源码/Features/
+!/Source 源码/Legacy/
+!/Source 源码/LocalDrops 堆枪分散/
+!/Source 源码/Plugins/
+!/Source 源码/Tests/
+!/Source 源码/UI/
+!/Source 源码/Workshop/
+!/Source 源码/**/*.cs
+!/Source 源码/**/*.cpp
+!/Source 源码/**/*.h
+!/Source 源码/**/*.xaml
+!/Source 源码/**/*.nut
+!/Source 源码/Build.ps1
+!/Source 源码/Build.rsp
+!/Source 源码/Help.txt
+!/Source 源码/Bridge/Build-Render.ps1
+!/Source 源码/Bridge/Client.def
+!/Source 源码/Brand/L4D2Desk.ico
+!/Source 源码/Catalog/Install.tsv
+!/Source 源码/Catalog/LegacyCatalog.tsv
+!/Source 源码/Workshop/WorkshopCatalog.tsv
+!/Source 源码/LocalDrops 堆枪分散/BuildLocal.ps1
+!/Source 源码/Tests/TextureFixture.ps1
+
+# Keep user state, build products and game content out of future commits.
+**/L4D2Desk-Data/
+**/JS-MODS/
+**/addons/
+**/bin/
+**/obj/
+**/.vs/
+**/.env*
+*.user
+*.suo
+*.dll
+*.exe
+*.dmp
+*.mdmp
+*.log
+*.pdb
+*.zip
+*.tar.gz
+*.vpk
+*.smx
+*.bsp
+*.cfg
+*.vdf
+*.ini
+*.db
+*.bak

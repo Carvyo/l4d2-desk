@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using static L4D2Desk.SafeFiles;
+
+namespace L4D2Desk
+{
+    internal sealed class AdminRecord
+    {
+        internal SteamIdentity Account;
+        internal string Source,Flags="",Group="",Lock="";
+        internal int Start,Length,RightsStart,RightsLength,Level;
+        internal bool Quoted;
+        internal bool Writable=>Lock=="";
+        internal string Label=>Group!=""?"@"+Group:Flags;
+        public string Title=>Account.Steam2;
+        public string Summary=>Writable?(Group==""?"权限  "+Flags:"组  "+Group)+"   ·   免疫 "+Level:"只读   ·   "+Source;
+    }
+    internal sealed class AdminFlag
+    {
+        internal string Key,Label;
+        internal char Letter;
+        internal bool Sensitive=>Key=="root" || Key=="rcon" || Key=="config" || Key=="cheats" || Key=="cvars" || Key=="password";
+    }
+    internal sealed class AdminGroup
+    {
+        internal string Name,Flags;
+        internal int Level;
+    }
+    internal sealed class AdminFile
+    {
+        internal const string DirectoryKey=AddonsDir+@"sourcemod\configs\";
+        const string Complex=DirectoryKey+"admins.cfg",GroupsFile=DirectoryKey+"admin_groups.cfg",LevelFile=DirectoryKey+"admin_levels.cfg";
+        static readonly string[] Keys=("reservation generic kick ban unban slay changemap cvars config chat vote password rcon cheats "+
+            "custom1 custom2 custom3 custom4 custom5 custom6 root").Split(' ');
+        static readonly string[] Names=("预留位置 基础管理 踢出玩家 封禁玩家 解除封禁 处置玩家 更换地图 修改变量 执行配置 管理聊天 发起投票 设置密码 "+
+            "远程控制 作弊命令 自定义1 自定义2 自定义3 自定义4 自定义5 自定义6 全部权限").Split(' ');
+        internal readonly List<AdminFlag> Definitions=new List<AdminFlag>();
+        internal readonly List<AdminRecord> Records=new List<AdminRecord>();
+        internal readonly List<AdminGroup> Groups=new List<AdminGroup>();
+        readonly Dictionary<string,string> stamps=new Dictionary<string,string>(Library.Ignore);
+        internal string Problem="",Root;
+        internal int Hidden;
+        internal bool Editable=>Problem=="";
+        internal AdminRecord Find(SteamIdentity account)=>account==null?null:Records.FirstOrDefault(x=>x.Account.Id==account.Id);
+        internal string FlagsFor(params string[] keys)=>new string(Definitions.Where(f=>keys.Contains(f.Key)).Select(f=>f.Letter).ToArray());
+        internal string Describe(string value)
+        {
+            if(value.StartsWith("@",StringComparison.Ordinal))
+            {
+                var g=Groups.FirstOrDefault(x=>"@"+x.Name==value);
+                if(g==null)return "未识别的组";
+                return "继承「"+g.Name+"」  ·  "+Describe(g.Flags)+"  ·  组免疫 "+g.Level;
+            }
+            if(Definitions.Any(f=>f.Key=="root" && value.Contains(f.Letter)))return "全部权限（包括远程控制）";
+            return string.Join("、",Definitions.Where(f=>value.Contains(f.Letter)).Select(f=>f.Label));
+        }
+        internal bool Elevated(string value)
+        {
+            if(value.StartsWith("@",StringComparison.Ordinal))value=Groups.FirstOrDefault(g=>"@"+g.Name==value)?.Flags??"";
+            return Definitions.Any(f=>f.Sensitive && value.Contains(f.Letter));
+        }
+        internal static bool ValidLevel(string text)=>text!=null && Regex.IsMatch(text,@"\A(?:0|[1-9][0-9]{0,2})\z");
+        bool ValidFlags(string value)=>value!="" && value.Length<=Definitions.Count && value.Distinct().Count()==value.Length && value.All(c=>Definitions.Any(f=>f.Letter==c));
+        internal bool ReadRights(string value,AdminRecord row)
+        {
+            var m=Regex.Match(value,@"\A(?:(?<i>[0-9]{1,3}):?)?(?<p>[a-z]+|@[^:]+)\z");
+            if(!m.Success)return false;
+            var immunity=m.Groups["i"].Success?m.Groups["i"].Value:"0";
+            if(!ValidLevel(immunity))return false;
+            row.Level=int.Parse(immunity,CultureInfo.InvariantCulture);
+            var rights=m.Groups["p"].Value;
+            if(rights.StartsWith("@",StringComparison.Ordinal))
+            {
+                var group=Groups.SingleOrDefault(x=>"@"+x.Name==rights);
+                if(group==null)return false;
+                row.Group=group.Name;
+            }
+            else
+            {
+                if(!ValidFlags(rights))return false;
+                row.Flags=rights;
+            }
+            return true;
+        }
+        void ReadLevels(AdminSyntax.Node root)
+        {
+            var list=root.Named("Flags").Where(n=>n.Section).ToList();
+            Assert(list.Count==1,"找不到完整的权限字母表。");
+            var flags=list[0];
+            for(int i=0;i<Keys.Length;i++)
+            {
+                var value=flags.Value(Keys[i]);
+                Assert(value.Length==1 && value[0]>='a' && value[0]<='z' && !Definitions.Any(x=>x.Letter==value[0]),"权限字母有缺失、重复或无法识别的映射。");
+                Definitions.Add(new AdminFlag{Key=Keys[i],Label=Names[i],Letter=value[0]});
+            }
+            Assert(flags.Items.Count==Definitions.Count,"权限字母表中有额外定义，无法确认映射。");
+        }
+        void ReadGroups(AdminSyntax.Node root)
+        {
+            foreach(var node in root.Items.Where(x=>x.Section))
+            {
+                // Only simple, uniquely named groups can be assigned. Their definition is never rewritten.
+                if(!Regex.IsMatch(node.Name,@"\A[A-Za-z0-9_\p{L}][A-Za-z0-9_\p{L} .-]{0,29}\z") ||
+                    node.Name.Trim()!=node.Name || Encoding.UTF8.GetByteCount(node.Name)>48 || root.Named(node.Name).Count()!=1)continue;
+                if(node.Items.Any(x=>x.Name!="flags" && x.Name!="immunity" && !(x.Section && x.Name=="Overrides" && x.Items.Count==0)))continue;
+                string flags=node.Value("flags"),level=node.Value("immunity");
+                if(level=="")level="0";
+                if(!ValidFlags(flags) || !ValidLevel(level))continue;
+                Groups.Add(new AdminGroup{Name=node.Name,Flags=flags,Level=int.Parse(level,CultureInfo.InvariantCulture)});
+            }
+        }
+        void ReadComplex(AdminSyntax.Node root)
+        {
+            foreach(var node in root.Items)
+            {
+                Assert(node.Section,"admins.cfg 中有未知的顶层项目。");
+                string auth=node.Value("auth");
+                if(!Library.Ignore.Equals(auth,"steam")){Hidden++;continue;}
+                var key=node.Value("identity");
+                var account=SteamIdentity.Parse(key,true)??(key.Length==17?SteamIdentity.Parse(key):null);
+                Assert(account!=null,"admins.cfg 含有无法核对的 Steam 身份。");
+                Records.Add(new AdminRecord {Account=account,Source="admins.cfg",Lock="由 admins.cfg 管理。请在原文件里调整，避免重复授权。"});
+            }
+        }
+        string Fingerprint(string key,bool required)
+        {
+            string path=Path.Combine(Root,key);
+            Assert(!required || Exists(path),"缺少 "+Path.GetFileName(key)+"。");
+            if(Exists(path))
+            {
+                Regular(path);
+                Assert(new FileInfo(path).Length<=16777216,"插件文件过大。");
+            }
+            return stamps[key]=Optional(path);
+        }
+        byte[] Load(string key,bool required)
+        {
+            string path=Path.Combine(Root,key);
+            if(!required && !Exists(path)){stamps[key]="-";return null;}
+            Assert(Exists(path),"缺少 "+Path.GetFileName(key)+"。");
+            if(key==AdminList)PluginRules.Single(path);
+            byte[] bytes=Read(path,1048576);
+            stamps[key]=Hash(bytes);return bytes;
+        }
+        void ReadConfig(string key,string root,bool required,Action<AdminSyntax.Node> interpret)
+        {
+            try
+            {
+                var raw=Load(key,required);
+                if(raw==null || (!required && raw.Length==0))return;
+                var body=new AdminText(raw).Body;
+                interpret(AdminSyntax.Parse(body,root));
+            }
+            catch(Exception){throw new InvalidDataException("无法完整核对 "+Path.GetFileName(key)+"，已保留原文件。");}
+        }
+        void Initialize(out byte[] raw)
+        {
+            Assert(Fingerprint(PluginDir+"admin-flatfile.smx",true)!="-" && new FileInfo(Path.Combine(Root,PluginDir+"admin-flatfile.smx")).Length>0,
+                "未找到标准的本地管理员读取插件。");
+            foreach(string name in new[]{@"disabled\admin-flatfile.smx","admin-sql-prefetch.smx","admin-sql-threaded.smx"})
+                Assert(Fingerprint(PluginDir+name,false)=="-","同时检测到其他管理员加载方式或重复插件，无法确认授权来源。");
+            ReadConfig(LevelFile,"Levels",true,ReadLevels);
+            ReadConfig(GroupsFile,"Groups",false,ReadGroups);
+            ReadConfig(Complex,"Admins",false,ReadComplex);
+            raw=Load(AdminList,true);
+            var simple=new AdminText(raw);
+            Records.AddRange(simple.Simple(this));
+            foreach(var group in Records.GroupBy(x=>x.Account.Id).Where(x=>x.Count()>1))
+                foreach(var row in group)row.Lock="同一个账号有重复记录。请先核对两份管理员文件。";
+        }
+        internal static AdminFile Inspect(string root)
+        {
+            var file=new AdminFile{Root=root};
+            try
+            {
+                byte[] raw;file.Initialize(out raw);
+            }
+            catch(InvalidDataException ex){file.Problem=ex.Message;}
+            catch(Exception){file.Problem="管理员配置不可读或编码不受支持。请核对 SourceMod 安装。";}
+            if(!file.Editable){file.Records.Clear();file.Groups.Clear();}
+            return file;
+        }
+        internal ChangePlan Plan(ScanResult scan,SteamIdentity target,string rights,int level,bool revoke,CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Assert(Editable && scan.Root==Root && target!=null,"管理员页面已过期，请重新扫描。");
+            var original=Find(target);
+            Assert((original!=null || !revoke) && (original==null || original.Writable),"这条管理员记录不可直接调整。");
+            string action=revoke?"移除管理员":original==null?"添加管理员":"修改管理员权限";
+            var plan=new ChangePlan(scan.Root,action+"   ·   SourceMod");plan.Bind(scan);
+            var fresh=new AdminFile{Root=Root};
+            byte[] raw;fresh.Initialize(out raw);
+            Assert(stamps.Count==fresh.stamps.Count && stamps.All(x=>fresh.stamps.ContainsKey(x.Key) && fresh.stamps[x.Key]==x.Value),
+                "管理员文件或插件已变化，请重新扫描。");
+            foreach(var pair in stamps)
+            {
+                token.ThrowIfCancellationRequested();
+                string file=Path.Combine(Root,pair.Key);plan.Require(file);
+                Assert(plan.Guards[file]==pair.Value,"预览时配置有变化，请重新扫描。");
+            }
+            original=fresh.Find(target);
+            Assert(original==null || original.Writable,"记录由其他认证方式管理，无法修改。");
+            string compiled=(level==0?"":level.ToString(CultureInfo.InvariantCulture)+":")+rights;
+            var next=new AdminRecord();
+            if(!revoke)
+            {
+                Assert(level>=0 && level<=999 && fresh.ReadRights(compiled,next) && next.Level==level && next.Label==rights &&
+                    Encoding.UTF8.GetByteCount(compiled)<64,"权限组合或免疫等级不正确。");
+                Assert(original==null || next.Level!=original.Level || next.Label!=original.Label,"没有权限改动。");
+            }
+            var editor=new AdminText(raw);
+            byte[] changed=editor.Edit(original,target,compiled,revoke);
+            var after=new AdminText(changed).Simple(fresh).Where(x=>x.Account.Id==target.Id).ToList();
+            Assert(revoke?after.Count==0:after.Count==1 && after[0].Writable && after[0].Level==level && after[0].Label==rights,
+                "无法无损生成管理员记录。");
+            plan.Admins(raw,changed);
+            plan.Note("目标账号    "+target.Steam2+"    /    "+target.Steam64);
+            if(original!=null)plan.Note("原权限    "+original.Label+"    ·    免疫 "+original.Level+"    ·    "+fresh.Describe(original.Label));
+            if(!revoke)
+            {
+                plan.Note("新权限    "+rights+"    ·    免疫 "+level+"    ·    "+fresh.Describe(rights));
+                plan.AdminHigh=fresh.Elevated(rights);
+                if(plan.AdminHigh)
+                    plan.Note("包含高权限。请确认账号归属，并核对是否确实需要这些权限。");
+            }
+            plan.Note("仅修改本机 admins_simple.ini 中该账号的记录。管理员文件的备份由当前 Windows 账户加密。游戏重启后请用 sm_admin 核实菜单和实际权限。");
+            return plan;
+        }
+    }
+}

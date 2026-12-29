@@ -1,0 +1,17 @@
+name: 功能建议 · Feature request
+description: 说明你想完成的操作。Describe the task you want to complete.
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: 你现在怎么做 · Current workflow
+      description: 请省略账号、个人路径和与问题无关的资料。Omit personal information.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 希望发生什么 · Desired outcome
+      description: 哪一步可以更容易，哪些文件或设置需要保持原样？What should be easier and what should be preserved?
+    validations:
+      required: true

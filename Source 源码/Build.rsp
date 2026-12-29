@@ -1,0 +1,82 @@
+/nostdlib+
+/langversion:7.3
+/nologo
+/utf8output
+/codepage:65001
+/optimize+
+/deterministic+
+/platform:x64
+/win32icon:"Source 源码\Brand\L4D2Desk.ico"
+/warn:4
+/warnaserror+
+/lib:C:\Windows\Microsoft.NET\Framework64\v4.0.30319,C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF
+/r:mscorlib.dll,System.dll,System.Core.dll,System.IO.Compression.dll,System.Xaml.dll,System.Xml.dll,System.Drawing.dll,System.Windows.Forms.dll,PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Security.dll
+/resource:"Source 源码\Shell.xaml",Shell.xaml
+/resource:"Source 源码\Help.txt",Help.txt
+/resource:"Source 源码\Features\Horde.nut",Horde.nut
+/resource:"Source 源码\Catalog\LegacyCatalog.tsv",LegacyCatalog.tsv
+/resource:"Source 源码\Catalog\Install.tsv",Install.tsv
+/resource:"Source 源码\Workshop\WorkshopCatalog.tsv",WorkshopCatalog.tsv
+"Source 源码\Desktop.cs"
+"Source 源码\Library.cs"
+"Source 源码\PluginDetails.cs"
+"Source 源码\Legacy\LegacyScanner.cs"
+"Source 源码\Addons.cs"
+"Source 源码\Vpk.cs"
+"Source 源码\Features\Campaigns.cs"
+"Source 源码\Features\TextureReview.cs"
+"Source 源码\Changes\ChangePlan.cs"
+"Source 源码\Changes\Journal.cs"
+"Source 源码\Changes\ContentActions.cs"
+"Source 源码\Changes\ManagementUI.cs"
+"Source 源码\Checklist\AddonListEditor.cs"
+"Source 源码\Plugins\PluginRules.cs"
+"Source 源码\Workspace.cs"
+"Source 源码\Features\Notebook.cs"
+"Source 源码\Changes\BatchChanges.cs"
+"Source 源码\Features\Diagnostics.cs"
+"Source 源码\Features\ConfigFile.cs"
+"Source 源码\Features\Files.cs"
+"Source 源码\Features\GeneratedRecord.cs"
+"Source 源码\Features\GeneratedFiles.cs"
+"Source 源码\UI\Controller.cs"
+"Source 源码\UI\Choices.cs"
+"Source 源码\UI\Profiles.cs"
+"Source 源码\UI\FileBrowser.cs"
+"Source 源码\UI\Parameters.cs"
+"Source 源码\UI\Reports.cs"
+"Source 源码\Changes\SmxImports.cs"
+"Source 源码\Features\PresetFile.cs"
+"Source 源码\Features\Preferences.cs"
+"Source 源码\Features\FileInspection.cs"
+"Source 源码\UI\Help.cs"
+"Source 源码\Changes\ArchiveInput.cs"
+"Source 源码\UI\Navigation.cs"
+"Source 源码\Changes\Storage.cs"
+"Source 源码\Changes\Uninstall.cs"
+"Source 源码\UI\Removal.cs"
+"Source 源码\Features\SteamIdentity.cs"
+"Source 源码\Features\AdminSyntax.cs"
+"Source 源码\Features\AdminFile.cs"
+"Source 源码\UI\Administrators.cs"
+"Source 源码\Plugins\SmxNeeds.cs"
+"Source 源码\Plugins\PluginWrites.cs"
+"Source 源码\Plugins\PluginCatalog.cs"
+"Source 源码\Plugins\PluginSetup.cs"
+"Source 源码\UI\Installation.cs"
+"Source 源码\UI\GeneratedFiles.cs"
+"Source 源码\UI\Rendering.cs"
+"Source 源码\UI\LaunchGuide.cs"
+"Source 源码\UI\HordeUI.cs"
+"Source 源码\UI\TraceUI.cs"
+"Source 源码\UI\RenderTools.cs"
+"Source 源码\Features\RenderBridge.cs"
+"Source 源码\Features\VulkanPackage.cs"
+"Source 源码\Features\RenderMonitor.cs"
+"Source 源码\Features\RenderRuns.cs"
+"Source 源码\Features\HordePlan.cs"
+"Source 源码\Features\CrowdPool.cs"
+"Source 源码\Features\GameStack.cs"
+"Source 源码\Features\CrashStamp.cs"
+"Source 源码\Features\Flight.cs"
+"Source 源码\Plugins\PluginRemoval.cs"

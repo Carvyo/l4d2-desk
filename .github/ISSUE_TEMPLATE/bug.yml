@@ -1,0 +1,50 @@
+name: 报告问题 · Bug report
+description: 说明你在哪一步遇到了异常。Please include the steps to reproduce.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **公开前请遮住本机路径、Steam ID、管理员名单和账号信息。请勿上传完整日志、转储、备份或游戏文件。**
+        Remove personal paths and account data. Do not attach full logs or dumps.
+  - type: input
+    id: version
+    attributes:
+      label: 管理器版本 · Version
+      description: 查看窗口左下角。Include your Windows version if possible.
+      placeholder: "0.14.3 / Windows 11 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 出现问题的页面 · Area
+      options:
+        - 内容库与工坊 / Add-ons
+        - 地图战役 / Campaigns
+        - 插件与前置 / Plugins
+        - 卸载与残留 / Removal
+        - 预设、配置与管理员 / Settings
+        - 备份与撤销 / Recovery
+        - 启动与渲染 / Rendering
+        - 构建与其他 / Build or other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 · Steps to reproduce
+      description: 请写明入口、选择的内容类型和点击顺序。Mention the page and actions used.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期和实际结果 · Expected and actual behavior
+      description: 如果界面有提示，请提供脱敏后的原文。Include the redacted error message if available.
+    validations:
+      required: true
+  - type: textarea
+    id: rendering
+    attributes:
+      label: 渲染问题补充 · Rendering details
+      description: 如适用，注明显卡、驱动、后端、地图、窗口状态和是否完成还原。GPU, driver, mode, map, window focus, and restoration status.

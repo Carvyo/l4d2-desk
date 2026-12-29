@@ -1,0 +1,5 @@
+* text=auto eol=lf
+# Some source files are byte-for-byte embedded resources and test fixtures.
+"/Source 源码/**" -text
+*.ico binary
+*.png binary

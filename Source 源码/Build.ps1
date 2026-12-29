@@ -1,0 +1,336 @@
+#Requires -Version 7.0
+<#
+    Run in PowerShell 7 on Windows x64. No restore, dependency downloads or application installs.
+    -VerifyPortable checks the shell, demo campaigns, embedded files, texture reader and write queues.
+    It needs no game data and never deploys or launches the game. Use this switch by itself.
+    -VerifyRender checks a synthetic game directory, six rejected argument combinations, two Vulkan rejection cases and the local D3D9 renderer. It does not launch L4D2.
+    -VerifyRenderLarge adds a 4160 MiB system-texture stress test. A low-memory system will skip the large allocation.
+    -VerifyGenerated accepts a JS-MODS directory as input for offline, isolated regression tests.
+    -PlatformLibrary can supply the reviewed Windows platform separately during testing.
+    -VerifyLocal and -VerifyRemovalCopy require L4D2_DESK_TEST_ROOT and the historical test collection.
+    -VerifyRemovalCopy additionally tests the entire reviewed set in a new isolated replica.
+    This separate opt-in can use several GB in the test folder. No Steam or game process is launched.
+#>
+[CmdletBinding()]
+param(
+    [string]$OutputDirectory,
+    [switch]$VerifyLocal,
+    [switch]$VerifyRender,
+    [switch]$VerifyRenderLarge,
+    [string]$VerifyGenerated,
+    [string]$PlatformLibrary,
+    [switch]$VerifyRemovalCopy,
+    [switch]$VerifyPortable
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+if (-not $IsWindows -or -not [Environment]::Is64BitOperatingSystem) { throw '此项目需要 Windows x64。' }
+if ($VerifyRenderLarge) { $VerifyRender = $true }
+if ($VerifyPortable -and ($VerifyLocal -or $VerifyRemovalCopy -or $VerifyRender -or $VerifyGenerated -or $PlatformLibrary)) {
+    throw '请单独使用 -VerifyPortable。它只运行不依赖游戏的检查。'
+}
+if ($VerifyLocal -or $VerifyRemovalCopy) {
+    $fixture = $env:L4D2_DESK_TEST_ROOT
+    if ($fixture -notmatch '^[a-zA-Z]:\\' -or
+        !(Test-Path -LiteralPath (Join-Path $fixture 'left4dead2.exe') -PathType Leaf) -or
+        !(Test-Path -LiteralPath (Join-Path $fixture 'left4dead2\gameinfo.txt') -PathType Leaf)) {
+        throw '旧样本回归需要 L4D2_DESK_TEST_ROOT 指向配套的游戏目录。普通构建或 -VerifyRender 无需游戏。'
+    }
+}
+$source = $PSScriptRoot
+$root = [IO.Path]::GetDirectoryName($source)
+$scratch = Join-Path $root 'Scratch 临时\L4D2'
+if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+    $OutputDirectory = Join-Path $scratch ('Build 构建 ' + (Get-Date -Format 'yyyy-MM-dd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,6))
+}
+$out = [IO.Path]::GetFullPath($OutputDirectory,$root).TrimEnd('\')
+if (-not $out.StartsWith($scratch+'\',[StringComparison]::OrdinalIgnoreCase) -or (Test-Path -LiteralPath $out)) {
+    throw '请选择 Scratch 临时\L4D2 下尚不存在的新目录，不可覆盖旧构建。'
+}
+$cursor = [IO.DirectoryInfo]::new($out)
+while ($null -ne $cursor) {
+    if ($cursor.Exists -and (($cursor.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) {
+        throw '输出目录或父目录不能为链接。'
+    }
+    $cursor = $cursor.Parent
+}
+$dotnet = (Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source
+if (-not (Test-Path -LiteralPath 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationFramework.dll')) {
+    throw '找不到本项目使用的 .NET Framework x64 WPF 运行库。'
+}
+$temp = Join-Path $out 'Work 临时'
+$product = Join-Path $out 'App 便携版'
+[IO.Directory]::CreateDirectory($temp) | Out-Null
+[IO.Directory]::CreateDirectory($product) | Out-Null
+$environmentBefore = @{}
+$buildEnvironment = @{ TEMP=$temp; TMP=$temp; TMPDIR=$temp; DOTNET_CLI_HOME=$temp; DOTNET_CLI_TELEMETRY_OPTOUT='1'; DOTNET_NOLOGO='1' }
+
+function Invoke-DeskCompiler([string]$ClassName,[string]$Executable) {
+    $parameters = @('/noconfig','@Source 源码\Build.rsp',"/main:L4D2Desk.$ClassName","/out:$Executable")
+    $parameters += @("/resource:$render\dxvk_d3d9.dll,DeskRender.x86","/resource:$render\DeskRender\DeskRender64.exe,DeskRender.x64","/resource:$render\DeskProbe32.exe,DeskRender.test")
+    if ($ClassName -eq 'Desktop') { $parameters += '/target:winexe' }
+    else {
+        $parameters += @('/target:exe','/define:VERIFICATION','Source 源码\Tests\Verify.cs','Source 源码\Tests\CampaignChecks.cs','Source 源码\Tests\PhaseTwo.cs',
+            'Source 源码\Plugins\PluginRuleChecks.cs','Source 源码\Checklist\AddonListChecks.cs')
+        if ($ClassName -eq 'RenderChecks') { $parameters += 'Source 源码\Tests\RenderChecks.cs' }
+        if ($ClassName -eq 'RemovalMirror') { $parameters += 'Source 源码\Tests\RemovalMirror.cs' }
+        if ($ClassName -eq 'PhaseThree') { $parameters += @('Source 源码\Tests\PhaseThree.cs','Source 源码\Tests\PhaseFour.cs','Source 源码\Tests\PhaseFive.cs','Source 源码\Tests\PhaseSix.cs') }
+    }
+    & $dotnet $compiler @parameters
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $Executable -PathType Leaf)) {
+        throw "编译失败  $ClassName"
+    }
+}
+
+function Invoke-DeskVerification([string]$Executable,[string[]]$Arguments,[string]$Log) {
+    & $Executable @Arguments 2>&1 | Out-File -LiteralPath $Log -Encoding utf8
+    $result = $LASTEXITCODE
+    if ($result -ne 0) {
+        Get-Content -LiteralPath $Log -Tail 12 | Write-Host
+        throw "验收失败，详见 $Log"
+    }
+    Get-Content -LiteralPath $Log -Tail 1 | Write-Host
+}
+
+function Invoke-DeskReaderChecks {
+    & (Join-Path $source 'Tests\TextureFixture.ps1') -Native $native -Burst
+    Invoke-DeskVerification (Join-Path $render 'TextureReader64.exe') @() (Join-Path $out 'TextureReader.log')
+    foreach($bits in 32,64) {
+        Invoke-DeskVerification (Join-Path $render "WriteQueue$bits.exe") @() (Join-Path $out "WriteQueue$bits.log")
+    }
+}
+
+function Test-DeskResources {
+    $manifest = [ordered]@{
+        'Shell.xaml'          = Join-Path $source 'Shell.xaml'
+        'Help.txt'            = Join-Path $source 'Help.txt'
+        'Horde.nut'           = Join-Path $source 'Features\Horde.nut'
+        'Install.tsv'         = Join-Path $source 'Catalog\Install.tsv'
+        'LegacyCatalog.tsv'   = Join-Path $source 'Catalog\LegacyCatalog.tsv'
+        'WorkshopCatalog.tsv' = Join-Path $source 'Workshop\WorkshopCatalog.tsv'
+        'DeskRender.x86'      = Join-Path $render 'dxvk_d3d9.dll'
+        'DeskRender.x64'      = Join-Path $render 'DeskRender\DeskRender64.exe'
+        'DeskRender.test'     = Join-Path $render 'DeskProbe32.exe'
+    }
+    $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($app))
+    if ((Compare-Object @($manifest.Keys) @($assembly.GetManifestResourceNames()) -CaseSensitive) -or
+        $assembly.GetType('L4D2Desk.Verify',$false) -or $assembly.GetType('L4D2Desk.PhaseThree',$false)) {
+        throw '正式程序内嵌资源或测试入口异常。'
+    }
+    foreach ($entry in $manifest.GetEnumerator()) {
+        $stream=$assembly.GetManifestResourceStream($entry.Key)
+        try {
+            if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash -LiteralPath $entry.Value).Hash) {
+                throw "内嵌资源与构建输入不一致  $($entry.Key)"
+            }
+        } finally { $stream.Dispose() }
+    }
+    Write-Host "PASS $($manifest.Count) embedded resources"
+}
+
+Push-Location -LiteralPath $root
+try {
+    foreach ($name in $buildEnvironment.Keys) {
+        $environmentBefore[$name]=[Environment]::GetEnvironmentVariable($name)
+        [Environment]::SetEnvironmentVariable($name,$buildEnvironment[$name])
+    }
+    $sdks = & $dotnet --list-sdks
+    if ($LASTEXITCODE -ne 0) { throw '无法列出本机 .NET SDK。' }
+    $compiler = $sdks | ForEach-Object {
+        if ($_ -match '^(\d+\.\d+\.\d+\S*)\s+\[([^\]]+)\]') {
+            $path = Join-Path $Matches[2] $Matches[1] 'Roslyn\bincore\csc.dll'
+            if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
+        }
+    } | Select-Object -Last 1
+    if (-not $compiler) { throw '构建需要带 Roslyn C# 编译器的本地 .NET SDK。' }
+    Write-Host "Compiler  $compiler"
+    $native = Join-Path $temp 'Render'
+    & (Join-Path $source 'Bridge\Build-Render.ps1') -Out $native -IncludeTestProvider:($VerifyRender -or $VerifyPortable)
+    $render = Join-Path $native 'bin'
+    $app = Join-Path $product 'L4D2Desk.exe'
+    Invoke-DeskCompiler 'Desktop' $app
+    Copy-Item -LiteralPath (Join-Path $source 'Help.txt') -Destination (Join-Path $product '使用说明.txt')
+    foreach ($notice in @('LICENSE','NOTICE.txt')) {
+        $file=Join-Path $root $notice
+        if (Test-Path -LiteralPath $file -PathType Leaf) {
+            Copy-Item -LiteralPath $file -Destination $product
+        }
+    }
+    if ($VerifyPortable) {
+        $tests = Join-Path $out 'Tests 验收'
+        [IO.Directory]::CreateDirectory($tests) | Out-Null
+        $test = Join-Path $tests 'Verify.exe'
+        Invoke-DeskCompiler 'Verify' $test
+        Invoke-DeskVerification $test @($tests) (Join-Path $out 'Verify.log')
+        Test-DeskResources
+        Invoke-DeskReaderChecks
+    }
+    if ($VerifyLocal -or $VerifyGenerated -or $VerifyRender) {
+        $tests = Join-Path $out 'Tests 验收'
+        [IO.Directory]::CreateDirectory($tests) | Out-Null
+        $suites = @('Verify')
+        if ($VerifyRender) { $suites += 'RenderChecks' }
+        if ($VerifyLocal) { $suites += 'PhaseTwo' }
+        $suites += 'PhaseThree'
+        foreach ($name in $suites) {
+            $test = Join-Path $tests "$name.exe"
+            Invoke-DeskCompiler $name $test
+            $parameters = @($tests)
+            if ($name -eq 'Verify' -and $VerifyLocal) { $parameters += '--local' }
+            if ($name -ne 'PhaseThree' -or $VerifyLocal) { Invoke-DeskVerification $test $parameters (Join-Path $out "$name.log") }
+            if ($name -eq 'PhaseThree' -and $VerifyGenerated) {
+                $inputs = @($tests, '--generated', $VerifyGenerated)
+                if ($PlatformLibrary) { $inputs += $PlatformLibrary }
+                Invoke-DeskVerification $test $inputs (Join-Path $out 'Generated.log')
+            }
+        }
+        if ($VerifyRender) {
+            $probe = Join-Path $render 'DeskProbe32.exe'
+            $guardLog = Join-Path $out 'EntryChecks.log'
+            foreach ($invalid in @(
+                @('-vulkan','-windowed'),
+                @('-insecure','-vulkan','-windowed','-secure'),
+                @('-insecure','-vulkan'),
+                @('-insecure','-vulkan','-windowed','-fullscreen'),
+                @('-insecure','-windowed'),
+                @('-insecureFlag','-vulkan','-windowed')
+            )) {
+                $answer = & $probe --expect-closed @invalid
+                if ($LASTEXITCODE -ne 0 -or $answer -ne 'PASS guarded entry') { throw "渲染入口未拒绝无效参数  $invalid" }
+                "$answer  $invalid" | Add-Content -LiteralPath $guardLog -Encoding utf8
+            }
+            # Never stage these failure fixtures in a game folder or in the shipped EXE.
+            $reject = Join-Path $temp 'BackendChecks'
+            $private = Join-Path $reject 'DeskRender'
+            [IO.Directory]::CreateDirectory($private) | Out-Null
+            foreach($file in @('dxvk_d3d9.dll','DeskProbe32.exe','DeskRender\DeskRender64.exe')) {
+                [IO.File]::Copy((Join-Path $render $file),(Join-Path $reject $file))
+            }
+            foreach($reason in @('missing verified Vulkan provider','graphics device verification failed')) {
+                if ($reason -eq 'graphics device verification failed') {
+                    [IO.File]::Copy((Join-Path $render 'RejectedProvider.dll'),(Join-Path $private 'DeskVk64.dll'))
+                }
+                & (Join-Path $reject 'DeskProbe32.exe') -insecure -windowed -vulkan -desk-vulkan 2>&1 |
+                    Out-File -LiteralPath (Join-Path $reject "$reason.log") -Encoding utf8
+                $code = $LASTEXITCODE
+                $hostText = Get-Content -LiteralPath (Join-Path $private 'host.log') -Raw
+                if ($code -ne 1 -or $hostText.Contains('verified backend=') -or !$hostText.Contains($reason)) {
+                    throw "Unexpected result testing $reason"
+                }
+                "PASS rejected $reason" | Add-Content -LiteralPath $guardLog -Encoding utf8
+            }
+            Invoke-DeskReaderChecks
+            $streamLog=Join-Path $out 'TextureProbe.log'
+            Invoke-DeskVerification $probe @('--stream-test','-insecure','-windowed','-vulkan','-desk-hd') $streamLog
+            $residency=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object {$_ -match ' hd cold='} | Select-Object -Last 1
+            $sources=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object {$_ -match ' hd source '} | Select-Object -Last 1
+            $prefetch=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object {$_ -match ' hd prefetch '} | Select-Object -Last 1
+            $background=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object {$_ -match ' hd reader '} | Select-Object -Last 1
+            if(!$background -or $background -notmatch 'reserved=0 failures=0 skipped=1 '){
+                throw "后台读取或小图筛选异常  $background"
+            }
+            if(!$prefetch -or $prefetch -notmatch 'requests=2 ready=([0-2]) prepared=1 used=1 fallback=([3-5]) ' -or
+                ([int]$Matches[1]+[int]$Matches[2]) -ne 5){
+                throw "异常的异步预取读数  $prefetch"
+            }
+            if(!$sources -or $sources -notmatch 'local=4 workshop=2 readLocal=4 readWorkshop=1 early=0 readEarly=0 '){
+                throw "异常的纹理来源读数  $sources"
+            }
+            if(!$residency -or $residency -notmatch 'cold=0 bytes=0 .*matched=7 evicted=6 idle=0 restored=5 .*expired=1 .*errors=0$'){
+                throw "异常的按需加载读数  $residency"
+            }
+            Add-Content -LiteralPath $streamLog -Value @($background,$sources,$prefetch,$residency) -Encoding utf8
+            $burstLog=Join-Path $out 'TextureBurst.log'
+            Invoke-DeskVerification $probe @('--burst-test','-insecure','-windowed','-vulkan','-desk-hd') $burstLog
+            $burst=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') |
+                Where-Object {$_ -match ' hd (reader |reserve |prefetch |cold=|source )'}|Select-Object -Last 5
+            if(!($burst -match 'matched=20 evicted=20 idle=0 restored=20 restoredBytes=61276160 expired=0 .*errors=0$') -or
+               !($burst -match 'hd prefetch requests=[1-9]') -or !($burst -match 'failures=0 ')){
+                throw "整批纹理恢复验证失败  $burst"
+            }
+            $blank=$burst | Where-Object {$_ -match ' hd reserve '} | Select-Object -Last 1
+            if(!$blank -or $blank -notmatch 'bytes=0 peak=(\d+) prepared=\d+ used=[1-9]' -or [long]$Matches[1] -gt 10212693){
+                throw "备用纹理空间验证失败  $blank"
+            }
+            Add-Content -LiteralPath $burstLog -Value $burst -Encoding utf8
+            $seriesLog=Join-Path $out 'TextureGroup.log'
+            Invoke-DeskVerification $probe @('--group-test','-insecure','-windowed','-vulkan','-desk-hd') $seriesLog
+            $series=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') |
+                Where-Object {$_ -match ' hd (reader |reserve |group |prefetch |cold=)'}|Select-Object -Last 5
+            if(!($series -match 'matched=10 evicted=10 idle=0 restored=10 restoredBytes=30638080 expired=0 .*errors=0$') -or
+               !($series -match 'hd group requests=[1-9]') -or !($series -match 'hd reader .*reserved=0 failures=0 ')){
+                throw "同包分批预取验证失败  $series"
+            }
+            Add-Content -LiteralPath $seriesLog -Value $series -Encoding utf8
+            if ($VerifyRenderLarge) {
+                $stressLog = Join-Path $out 'Native.log'
+                Invoke-DeskVerification $probe @('--large','-insecure','-windowed','-vulkan') $stressLog
+                if (Select-String -LiteralPath $stressLog -SimpleMatch 'SKIP large') {
+                    Write-Warning '当前可用物理内存或提交空间不足 12 GiB，已跳过 4160 MiB 压力测试。'
+                } elseif (-not (Select-String -LiteralPath $stressLog -SimpleMatch 'PASS x64 260')) {
+                    throw '缺少 4160 MiB 纹理回读结果。'
+                }
+            }
+        }
+        $smoke = Join-Path $out 'Smoke 启动'
+        [IO.Directory]::CreateDirectory($smoke) | Out-Null
+        Copy-Item -LiteralPath $app -Destination (Join-Path $smoke 'L4D2Desk.exe')
+        $refs = @(Get-Content -LiteralPath (Join-Path $source 'Build.rsp') -Encoding utf8 | Where-Object { $_ -match '^/(lib:|r:|platform:|nostdlib|langversion:|utf8output)' })
+        $test = Join-Path $smoke 'ReleaseSmoke.exe'
+        & $dotnet $compiler '/nologo' '/noconfig' @refs "/out:$test" (Join-Path $source 'Tests\ReleaseSmoke.cs')
+        if ($LASTEXITCODE -ne 0) { throw '无法编译独立启动测试。' }
+        $launchArgs = @()
+        if (-not $VerifyLocal) { $launchArgs += '--clean' }
+        Invoke-DeskVerification $test $launchArgs (Join-Path $out 'ReleaseSmoke.log')
+        $originals = [ordered]@{
+            '0.6.0'='1F00DA5ADC95C7A1421AB5E2F17A0F060C2DBE34662228489CDF86E189A1106B'
+            '0.7.0'='32CAC2B42B591F0A1B74E525E081CC678504DB5D9A8D622F43974CDC26423D89'
+            '0.8.0'='33A8C604364E641B61FD41F5B7917699DE1C89236D17BF72B4A796DD4CAA2C42'
+            '0.9.0'='498AEF3E4A18BE30AC9A3B669B1332359284E655BEA38E6801FDD3AD5CA299C2'
+            '0.10.0'='F73DE361F321F2E298658E0C9267DB2E292A2345A70C81BDFB1FD64C1F05D8E9'
+            '0.11.0'='CA73A6D6A40B860AC41A4F0C15614E7CAD4ACE62EF68A3B00FAB1AEB2C765147'
+            '0.12.0'='FE519C0EAA6D3850B0C93AF19CB88CF2099FC30BEC0C64D0ECB736CA3C491E21'
+            '0.12.1'='1E9897AECE65118C156D5F10AE5B7FA3F08865463A702F76EB3DAF2C8DC7BC9B'
+            '0.13.0'='D65AB92E0FADF69BB4E319E82E9BC2DCC28B716CBD2C17687CFA915433FD9724'
+            '0.14.0'='069D23E142549C0768433BF8DA5B0F839D877B26127EEC294289C778849FFA47'
+            '0.14.1'='B553065652DA668353DB0848E94AD6CA3C752FB57DADD5551F479CF36F8B8946'
+            '0.14.2'='A63A271FC71592FB2B1D70FD0D6784DF58270E1560550BCFE5AF818D0B09EA9A'
+        }
+        foreach($release in $originals.Keys) {
+            $previous = Join-Path $root "Final 最终交付\Release 发布版 $release\L4D2Desk.exe"
+            if (!(Test-Path -LiteralPath $previous -PathType Leaf) -or (Get-FileHash -LiteralPath $previous).Hash -ne $originals[$release]) {
+                Write-Warning "原始 $release 程序不存在或指纹不符，已跳过该版本的升级验收。"
+                continue
+            }
+            $upgradeRoot=Join-Path $out $release
+            $before = Join-Path $upgradeRoot 'Upgrade\Before'
+            $after = Join-Path $upgradeRoot 'Upgrade\After'
+            [IO.Directory]::CreateDirectory($before) | Out-Null
+            [IO.Directory]::CreateDirectory($after) | Out-Null
+            Copy-Item -LiteralPath $previous -Destination (Join-Path $before 'L4D2Desk.exe')
+            Copy-Item -LiteralPath $app -Destination (Join-Path $after 'L4D2Desk.exe')
+            $runner = Join-Path $before 'UpgradeSmoke.exe'
+            & $dotnet $compiler '/nologo' '/noconfig' @refs "/out:$runner" (Join-Path $source 'Tests\UpgradeSmoke.cs')
+            if ($LASTEXITCODE -ne 0) { throw '无法编译升级测试。' }
+            Copy-Item -LiteralPath $runner -Destination $after
+            Invoke-DeskVerification $runner @() (Join-Path $upgradeRoot 'UpgradeBefore.log')
+            Copy-Item -LiteralPath (Join-Path $before 'L4D2Desk-Data') -Destination (Join-Path $after 'L4D2Desk-Data') -Recurse
+            Invoke-DeskVerification (Join-Path $after 'UpgradeSmoke.exe') @() (Join-Path $upgradeRoot 'UpgradeAfter.log')
+        }
+
+    }
+    if ($VerifyRemovalCopy) {
+        $replica = Join-Path $out 'Mirror'
+        [IO.Directory]::CreateDirectory($replica) | Out-Null
+        $verify = Join-Path $replica 'RemovalMirror.exe'
+        Invoke-DeskCompiler 'RemovalMirror' $verify
+        Invoke-DeskVerification $verify @($replica) (Join-Path $out 'RemovalMirror.log')
+    }
+    Write-Host "Product   $product"
+    Write-Host "SHA-256   $((Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash)"
+}
+finally {
+    foreach ($name in $environmentBefore.Keys) { [Environment]::SetEnvironmentVariable($name,$environmentBefore[$name]) }
+    Pop-Location
+}

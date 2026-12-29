@@ -1,0 +1,12 @@
+LIBRARY dxvk_d3d9
+EXPORTS
+    D3DPERF_BeginEvent=_DeskBegin@8 @27
+    D3DPERF_EndEvent=_DeskEnd@0 @28
+    D3DPERF_GetStatus=_DeskZero@0 @29
+    D3DPERF_QueryRepeatFrame=_DeskZero@0 @30
+    D3DPERF_SetMarker=_DeskMarker@8 @31
+    D3DPERF_SetOptions=_DeskOptions@4 @32
+    D3DPERF_SetRegion=_DeskMarker@8 @33
+    Direct3DCreate9=_DeskD3D@4 @37
+    Direct3DCreate9Ex=_DeskEx@8 @38
+    DeskMetrics=_DeskMetrics@16

@@ -1,0 +1,64 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="堆枪分散   ·   L4D2 Desk"
+        Width="582" Height="548" MinWidth="535" MinHeight="440"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#1D302E" Background="#F4F6F3">
+ <Window.Resources>
+  <Style TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Background" Value="#086950"/>
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="Padding" Value="22,12"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Field" CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Field" Property="Opacity" Value=".9"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Field" Property="Opacity" Value=".72"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Field" Property="Opacity" Value=".58"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Background" Value="#204B83"/><Setter Property="Foreground" Value="White"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+  <StackPanel Margin="26,22,26,20">
+   <DockPanel LastChildFill="False">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
+     <Border Width="26" Height="26" Background="#0C6D54" CornerRadius="7">
+      <Path Width="16" Height="16" Stretch="Uniform" Stroke="White" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeThickness="2" StrokeLineJoin="Round" Data="M0 7 L4 7 L7 0 L10 14 L13 7 L18 7"/>
+     </Border>
+     <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="15" Text="L4D2 Desk"/>
+    </StackPanel>
+    <Border CornerRadius="6" Background="#E2EFE8" Padding="10,5" DockPanel.Dock="Right">
+     <TextBlock FontSize="12" Foreground="#116749" Text="本地单人  ·  实验功能" />
+    </Border>
+   </DockPanel>
+   <TextBlock FontSize="27" FontWeight="SemiBold" Margin="0,16,0,6" Text="让掉落的枪分散一点"/>
+   <TextBlock Foreground="#536661" LineHeight="23" Text="原地连续换枪时，附近堆了至少 9 把自己换下的主武器，才尝试把新掉的那把挪到近处空地。最多挪 128 单位，保留武器和弹药。"/>
+   <Border CornerRadius="13" BorderBrush="#DDE5DE" BorderThickness="1" Background="White" Padding="18,15" Margin="0,16,0,0">
+    <StackPanel>
+     <TextBlock Name="Step" FontWeight="SemiBold" FontSize="16" Text="先打开本地战役"/>
+     <TextBlock Name="How" Foreground="#526761" Margin="0,6,0,11" LineHeight="23" Text="用管理器的 64 位 D3D9 或 Vulkan 启动非 VAC 单人战役，在本地控制台确认 sv_lan 1 和 sv_cheats 1。"/>
+     <TextBox Name="Cmd" Visibility="Collapsed" IsReadOnly="True" FontFamily="Consolas" FontSize="15" Padding="9,7" Margin="0,1,0,13" Background="#F1F5F2" Foreground="#104834" BorderThickness="0" AutomationProperties.Name="控制台命令"/>
+     <DockPanel LastChildFill="False">
+      <Button Name="Action" IsDefault="True" DockPanel.Dock="Left" Content="临时准备脚本"/>
+      <Button Name="ExitButton" DockPanel.Dock="Right" Background="#EDF1ED" Foreground="#3D534D" Content="关闭"/>
+     </DockPanel>
+     <TextBlock Name="Status" LineHeight="20" FontSize="12" Foreground="#40655A" Margin="0,12,0,0" Text="准备时只会新建一份临时脚本。游戏退出后自动清理。"/>
+    </StackPanel>
+   </Border>
+   <TextBlock Foreground="#425850" Margin="0,15,0,4" FontWeight="SemiBold" Text="只影响当前地图"/>
+   <TextBlock Name="Foot" FontSize="13" Foreground="#586E65" LineHeight="22" Text="准备后，在游戏控制台执行一次命令开启，再执行一次关闭。关闭前请保留此窗口。工具不会修改启动参数或自动执行命令。"/>
+  </StackPanel>
+ </ScrollViewer>
+</Window>
