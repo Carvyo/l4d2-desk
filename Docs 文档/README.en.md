@@ -1,8 +1,14 @@
-# L4D2 Desk
+# L4D2 Desk · 64-bit external rendering and mod management
 
 [中文主页](../README.md) · [Download for Windows x64](https://github.com/Carvyo/l4d2-desk/releases/download/v0.14.3/L4D2Desk-0.14.3-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.14.3)
 
-L4D2 Desk is a portable, unofficial manager for the Steam edition of **Left 4 Dead 2**. The desktop interface is in Simplified Chinese. Use it to find campaign chapters inside VPK files, check SourceMod plugin requirements, compare local changes and undo supported operations.
+High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 Desk moves some graphics resources and drawing into a **separate 64-bit process**. The Steam game and its logic stay 32-bit.
+
+![The 32-bit game submits draw calls to a separate 64-bit D3D9 or Vulkan renderer](Images%20界面/renderer.svg)
+
+**D3D9 is built in. Vulkan uses an optional DXVK package.** Try either renderer locally with VAC disabled. For online play, launch the regular game through Steam. [Compare launch modes and see test results](RENDERING.md).
+
+You can also use the manager on its own to browse campaigns inside VPKs, check SourceMod dependencies and roll back supported file changes. The v0.14.3 interface is in Simplified Chinese.
 
 ![Campaign browser with generated sample maps](Images%20界面/campaigns.png)
 

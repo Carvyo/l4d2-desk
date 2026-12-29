@@ -1,10 +1,14 @@
-# L4D2 Desk
+# L4D2 Desk · 64 位外置渲染与模组管理
 
-**《求生之路 2》模组与插件管理器**　·　Windows x64　·　中文界面　·　[English](Docs%20文档/README.en.md)
+**《求生之路 2》Steam 版**　·　Windows x64　·　[English](Docs%20文档/README.en.md)
 
-搜索 VPK 里的地图，检查 SourceMod 插件前置，给不同玩法保存一套开关。应用前可以逐项看清哪些文件会变，应用后可以从备份撤销。
+高清贴图和大型战役容易挤占 32 位游戏的地址空间。L4D2 Desk 将部分图形资源和绘制工作交给独立的 **64 位渲染进程**。游戏逻辑仍在原来的 32 位进程中运行。你也可以只用管理器搜索地图、检查插件前置、切换模组和还原改动。
 
 **[下载 v0.14.3 便携版](https://github.com/Carvyo/l4d2-desk/releases/download/v0.14.3/L4D2Desk-0.14.3-win-x64.zip)**　·　[发布与校验](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.14.3)　·　[使用手册](Source%20源码/Help.txt)　·　[从源码构建](Docs%20文档/BUILD.md)
+
+![32 位游戏向独立的 64 位渲染进程提交绘制命令，可选 D3D9 或 Vulkan](Docs%20文档/Images%20界面/renderer.svg)
+
+**内置 D3D9，可选 Vulkan（DXVK）。** 在「启动与渲染」用同一套 MOD 比较原版和两种外置渲染方式。实验仅供本地非 VAC 使用，日常联机请用「Steam 启动」。[了解启动方式、地址占用与帧时间实测 →](Docs%20文档/RENDERING.md)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="Docs%20文档/Images%20界面/campaigns-light.png">
@@ -55,7 +59,7 @@
 
 </details>
 
-## 本地渲染实验
+## 64 位外置渲染怎么选
 
 游戏进程保持 **32 位**。独立渲染模式把部分图形资源交给另一个 64 位进程处理。模组冲突、脚本负载和其他 32 位内存压力仍可能造成卡顿或崩溃。
 

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 232" width="1160" height="232" role="img" aria-labelledby="title desc">
+  <title id="title">L4D2 Desk • 64-bit external rendering</title>
+  <desc id="desc">The 32-bit game sends graphics commands to DeskRender64, a separate 64-bit process that can use D3D9 or Vulkan via DXVK.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".3">
+      <stop stop-color="#11151c"/><stop offset="1" stop-color="#1b222b"/>
+    </linearGradient>
+    <linearGradient id="link">
+      <stop stop-color="#ffc361"/><stop offset="1" stop-color="#6be2ca"/>
+    </linearGradient>
+    <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".95" fill="#708097" opacity=".25"/></pattern>
+    <rect id="layer" x="-35" y="-17" width="70" height="34" rx="4" transform="matrix(.83 .37 -.83 .37 0 0)"/>
+  </defs>
+  <rect width="1160" height="232" rx="16" fill="url(#bg)"/>
+  <rect x="8" y="8" width="1144" height="216" rx="14" fill="url(#grid)"/>
+  <rect x="30" y="32" width="356" height="168" rx="13" fill="#1b2028" stroke="#554633"/>
+  <rect x="551" y="32" width="579" height="168" rx="13" fill="#17272a" stroke="#385854"/>
+  <g stroke="#ffc361" stroke-width="3" stroke-linejoin="round" fill="none">
+    <path d="M65 96l31-17 31 17v36l-31 18-31-18zM65 96l31 18 31-18m-31 18v36"/>
+    <path d="M65 132l31-18 31 18M96 114V79" stroke-opacity=".45" stroke-dasharray="5 5"/>
+  </g>
+  <path d="M387 119H539m-11-11 12 11-12 11" stroke="url(#link)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <g transform="translate(629 96)" stroke="#6be2ca" stroke-width="2.7" fill="#193e3c">
+    <use href="#layer" y="38" opacity=".65"/><use href="#layer" y="19"/><use href="#layer" fill="#27625a"/>
+    <path d="M-14-6l28 12M-14 6l28-12" stroke-width="2"/>
+  </g>
+  <g font-family="'Segoe UI',Arial,sans-serif" fill="#f1f4f8">
+    <g font-size="15" font-weight="700" letter-spacing="2">
+      <text x="155" y="80" fill="#ffc361">32-BIT GAME</text>
+      <text x="696" y="80" fill="#6be2ca">64-BIT RENDERER</text>
+    </g>
+    <g font-size="29" font-weight="700">
+      <text x="154" y="122">Left 4 Dead 2</text>
+      <text x="695" y="122">DeskRender64</text>
+    </g>
+    <g font-size="18" fill="#c3ccd8">
+      <text x="155" y="156">Engine &amp; gameplay</text>
+      <text x="696" y="156">Textures &amp; drawing</text>
+      <text x="468" y="99" font-size="16" text-anchor="middle">Draw calls</text>
+    </g>
+    <path d="M914 116h18V83h21m-21 33v33h21" fill="none" stroke="#53867e" stroke-width="2"/>
+    <g fill="#203839" stroke="#35625c">
+      <rect x="954" y="58" width="150" height="50" rx="8"/><rect x="954" y="124" width="150" height="50" rx="8"/>
+    </g>
+    <g font-size="19" text-anchor="middle" font-weight="600" fill="#c0f1e7">
+      <text x="1029" y="90">D3D9</text><text x="1029" y="156">Vulkan<tspan font-size="14" fill="#92cbbf"> / DXVK</tspan></text>
+    </g>
+  </g>
+</svg>

@@ -14,6 +14,7 @@
 !/Docs 文档/*.md
 !/Docs 文档/Images 界面/
 !/Docs 文档/Images 界面/*.png
+!/Docs 文档/Images 界面/renderer.svg
 !/Source 源码/
 !/Source 源码/Brand/
 !/Source 源码/Bridge/
