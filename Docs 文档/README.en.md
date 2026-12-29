@@ -6,7 +6,9 @@ High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 
 
 ![The 32-bit game submits draw calls to a separate 64-bit D3D9 or Vulkan renderer](Images%20界面/renderer.svg)
 
-**D3D9 is built in. Vulkan uses an optional DXVK package.** Try either renderer locally with VAC disabled. For online play, launch the regular game through Steam. [Compare launch modes and see test results](RENDERING.md).
+**D3D9 is built in. Vulkan uses an optional DXVK package.** [Compare launch modes and see test results](RENDERING.md).
+
+> **Use external rendering only on servers with VAC disabled.** Before joining a VAC-protected server, exit the game to stop external rendering, wait for the original files to be restored, then launch the game normally through Steam.
 
 You can also use the manager on its own to browse campaigns inside VPKs, check SourceMod dependencies and roll back supported file changes. The v0.14.3 interface is in Simplified Chinese.
 
@@ -32,7 +34,7 @@ Disabling a Workshop item preserves its files. Uninstalling a local copy does no
 
 ## Launch options
 
-**For normal online play use Steam 启动 in the lower left.** It retains your Steam launch settings. The three modes under 启动与渲染 are experimental, windowed local sessions with VAC disabled. Do not join protected servers with them. Check the [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) and applicable game terms before use.
+All three modes under 启动与渲染 run in a window with `-insecure`. Steam 启动 in the lower left keeps your Steam launch options. Before joining a protected server, make sure those options do not include `-insecure`. Check the [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) and applicable game terms before use.
 
 The game remains a 32-bit process. The optional D3D9 and Vulkan modes run a separate 64-bit renderer. Vulkan requires a supported driver and the original `dxvk-3.2.1.tar.gz` archive from [DXVK v3.2.1](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1). Keep the archive intact.
 

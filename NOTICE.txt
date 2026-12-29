@@ -28,6 +28,12 @@ The file named dxvk_d3d9.dll produced by this project is its own x86 bridge.
 The optional Vulkan backend uses a separate, user-supplied DXVK archive.
 https://github.com/doitsujin/dxvk/releases/tag/v3.2.1
 
-日常联机请使用原版 Steam 启动。实验启动方式仅供本地非 VAC 测试。
+Use external rendering only on servers with VAC disabled.
+Before joining a VAC-protected server, exit the game to stop external rendering,
+wait for the original files to be restored, then launch the game normally through Steam.
+
+本程序的外置渲染功能仅限在未启用 VAC 的服务器上使用。
+如需进入受 VAC 保护的服务器，请先退出游戏以关闭外置渲染，
+等待原版组件还原后，再通过 Steam 正常启动游戏。
 使用相关功能前请核对适用条款和游戏版本，并保留备份。
 https://store.steampowered.com/subscriber_agreement/
