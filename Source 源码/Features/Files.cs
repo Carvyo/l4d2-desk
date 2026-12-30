@@ -15,7 +15,7 @@ namespace L4D2Desk
         public string Name {get;set;}
         public string Relative {get;set;}
         public string Type {get;set;}
-        public string Location=>Path.GetDirectoryName(Relative)==""?"游戏根目录":Path.GetDirectoryName(Relative);
+        public string Location=>Path.GetDirectoryName(Relative)==""?Ui.T("游戏根目录"):Path.GetDirectoryName(Relative);
         public bool Folder {get;set;}
         public long Length {get;set;}
         public DateTime Time {get;set;}
@@ -24,7 +24,7 @@ namespace L4D2Desk
         public string Mark=>Folder?"\uE8B7":Type=="VPK"?"\uE7B8":Type=="CFG"?"\uE713":Type=="BSP"?"\uE707":Type=="SMX"?"\uE74C":"\uE7C3";
         public string Delta {get;set;}="";
         public int Duplicate {get;set;}
-        public bool Missing=>Delta=="缺失";
+        public bool Missing=>Delta==Ui.T("缺失");
         public override string ToString()=>Name;
     }
     internal sealed class FileTree
@@ -42,10 +42,10 @@ namespace L4D2Desk
         {
             Dir(root);
             if(string.IsNullOrEmpty(relative))return root;
-            Assert(!Path.IsPathRooted(relative) && relative.Length<=1024,"仅可浏览游戏目录内的普通文件。");
+            Assert(!Path.IsPathRooted(relative) && relative.Length<=1024,Ui.T("仅可浏览游戏目录内的普通文件。"));
             foreach(var piece in relative.Split('\\'))Leaf(piece);
             string path=Path.GetFullPath(Path.Combine(root,relative));
-            Assert(path==root+"\\"+relative && Library.Plain(path),"目录外的文件或链接不可打开。");
+            Assert(path==root+"\\"+relative && Library.Plain(path),Ui.T("目录外的文件或链接不可打开。"));
             return path;
         }
         // Interpret addresses against the selected game root, never against the process directory or the network.
@@ -54,19 +54,19 @@ namespace L4D2Desk
             string path=(text??"").Trim();
             if(path.Length>=2 && path[0]=='"' && path[path.Length-1]=='"')path=path.Substring(1,path.Length-2);
             path=path.Replace('/','\\');
-            Assert(!path.StartsWith("\\",StringComparison.Ordinal),"请输入当前游戏目录内的路径。");
+            Assert(!path.StartsWith("\\",StringComparison.Ordinal),Ui.T("请输入当前游戏目录内的路径。"));
             path=path.TrimEnd('\\');
             if(Library.Ignore.Equals(path,root) || path=="")return Resolve(root,"");
             if(path.StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase))path=path.Substring(root.Length+1);
-            Assert(!Path.IsPathRooted(path) && !path.Contains(":"),"地址必须位于当前游戏目录内。");
+            Assert(!Path.IsPathRooted(path) && !path.Contains(":"),Ui.T("地址必须位于当前游戏目录内。"));
             return Resolve(root,path);
         }
         internal static string Relative(string root,string full)
         {
-            Assert(!string.IsNullOrWhiteSpace(full),"没有关联文件。");
+            Assert(!string.IsNullOrWhiteSpace(full),Ui.T("没有关联文件。"));
             var dest=Path.GetFullPath(full).TrimEnd('\\');
             if(Library.Ignore.Equals(dest,root))return "";
-            Assert(dest.StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase),"关联文件位于当前游戏目录之外。");
+            Assert(dest.StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase),Ui.T("关联文件位于当前游戏目录之外。"));
             string rel=dest.Substring(root.Length+1);
             Resolve(root,rel);
             return rel;
@@ -99,7 +99,7 @@ namespace L4D2Desk
                             if(folder && recursive)continue;
                             var extension=info.Extension.TrimStart('.').ToUpperInvariant();
                             tree.Items.Add(new DiskItem {Name=name,Relative=path.Substring(root.Length+1),
-                                Folder=folder,Type=folder?"文件夹":extension.Length>0?extension:"文件",
+                                Folder=folder,Type=folder?Ui.T("文件夹"):extension.Length>0?extension:Ui.T("文件"),
                                 Length=folder?0:((FileInfo)info).Length,Time=info.LastWriteTime});
                             tree.Bytes+=tree.Items.Last().Length;
                             if((tree.Items.Count&4095)==0)progress?.Invoke(tree.Items.Count);
@@ -137,10 +137,10 @@ namespace L4D2Desk
         }
         internal static string Fingerprint(string root,DiskItem item,CancellationToken token)
         {
-            Assert(item!=null && !item.Missing && !item.Folder,"请选择普通文件。");
+            Assert(item!=null && !item.Missing && !item.Folder,Ui.T("请选择普通文件。"));
             string path=Resolve(root,item.Relative),before=Stamp(path);
             var fi=new FileInfo(path);
-            Assert(fi.Length==item.Length && fi.LastWriteTime==item.Time,"文件已变，请刷新目录。");
+            Assert(fi.Length==item.Length && fi.LastWriteTime==item.Time,Ui.T("文件已变，请刷新目录。"));
             using(var h=SHA256.Create())
             using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,262144,FileOptions.SequentialScan))
             {
@@ -151,7 +151,7 @@ namespace L4D2Desk
                     h.TransformBlock(buf,0,n,buf,0);
                 }
                 h.TransformFinalBlock(buf,0,0);
-                Assert(before==Stamp(path),"读取过程中发生变化，请重试。");
+                Assert(before==Stamp(path),Ui.T("读取过程中发生变化，请重试。"));
                 return BitConverter.ToString(h.Hash).Replace("-","");
             }
         }
@@ -165,7 +165,7 @@ namespace L4D2Desk
         }
         internal void Snapshot(string root,DateTime? expected,CancellationToken token)
         {
-            Assert(Recursive && Folder=="" && !Limited && Skipped==0,"需完整扫描游戏目录后才能记录文件状态。");
+            Assert(Recursive && Folder=="" && !Limited && Skipped==0,Ui.T("需完整扫描游戏目录后才能记录文件状态。"));
             var dest=Baseline(root);
             string parent=Path.GetDirectoryName(dest);
             Directory.CreateDirectory(parent);Dir(parent);
@@ -179,13 +179,13 @@ namespace L4D2Desk
                     foreach(var d in Items)
                     {
                         token.ThrowIfCancellationRequested();
-                        Assert(!d.Folder && !d.Missing,"请刷新后再记录状态。");
+                        Assert(!d.Folder && !d.Missing,Ui.T("请刷新后再记录状态。"));
                         w.Write(d.Relative);w.Write(d.Length);w.Write(d.Time.ToUniversalTime().Ticks);
                     }
                     w.Flush();f.Flush(true);
                 }
                 token.ThrowIfCancellationRequested();
-                Assert(BaselineTime(root)==expected,"已有其他窗口更新了文件记录。");
+                Assert(BaselineTime(root)==expected,Ui.T("已有其他窗口更新了文件记录。"));
                 if(expected.HasValue){Regular(dest);File.Replace(stage,dest,null);}
                 else File.Move(stage,dest);
             }
@@ -193,29 +193,29 @@ namespace L4D2Desk
         }
         internal void Compare(string root,CancellationToken token)
         {
-            Assert(Recursive && Folder=="" && !Limited && Skipped==0,"目录扫描不完整，暂不判断缺失。");
+            Assert(Recursive && Folder=="" && !Limited && Skipped==0,Ui.T("目录扫描不完整，暂不判断缺失。"));
             var old=new Dictionary<string,DiskItem>(Library.Ignore);
             using(var reader=new BinaryReader(new MemoryStream(Read(Baseline(root),67108864)),new UTF8Encoding(false,true)))
             {
-                Assert(reader.ReadString()=="L4D2Desk/Files/1","无法识别原有文件记录。");
+                Assert(reader.ReadString()=="L4D2Desk/Files/1",Ui.T("无法识别原有文件记录。"));
                 int n=reader.ReadInt32();
-                Assert(n>=0 && n<=Limit,"文件记录已损坏。");
+                Assert(n>=0 && n<=Limit,Ui.T("文件记录已损坏。"));
                 for(int i=0;i<n;i++)
                 {
                     token.ThrowIfCancellationRequested();
                     string rel=reader.ReadString();
-                    Assert(rel.Length<1024 && !Path.IsPathRooted(rel),"无效的文件记录。");
+                    Assert(rel.Length<1024 && !Path.IsPathRooted(rel),Ui.T("无效的文件记录。"));
                     foreach(string piece in rel.Split('\\'))Leaf(piece);
                     old.Add(rel,new DiskItem {Name=Path.GetFileName(rel),Relative=rel,Type=Path.GetExtension(rel).TrimStart('.').ToUpperInvariant(),
-                        Delta="缺失",Length=reader.ReadInt64(),Time=new DateTime(reader.ReadInt64(),DateTimeKind.Utc).ToLocalTime()});
+                        Delta=Ui.T("缺失"),Length=reader.ReadInt64(),Time=new DateTime(reader.ReadInt64(),DateTimeKind.Utc).ToLocalTime()});
                 }
-                Assert(reader.BaseStream.Position==reader.BaseStream.Length,"原有文件记录不完整。");
+                Assert(reader.BaseStream.Position==reader.BaseStream.Length,Ui.T("原有文件记录不完整。"));
             }
             foreach(var item in Items)
             {
                 DiskItem previous;
-                if(!old.TryGetValue(item.Relative,out previous)){item.Delta="新增";continue;}
-                if(previous.Length!=item.Length || previous.Time!=item.Time)item.Delta="变化";
+                if(!old.TryGetValue(item.Relative,out previous)){item.Delta=Ui.T("新增");continue;}
+                if(previous.Length!=item.Length || previous.Time!=item.Time)item.Delta=Ui.T("变化");
                 old.Remove(item.Relative);
             }
             Items.AddRange(old.Values);

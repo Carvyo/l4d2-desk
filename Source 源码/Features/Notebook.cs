@@ -16,15 +16,15 @@ namespace L4D2Desk
         public readonly Dictionary<string,bool> Flags;
         public readonly Dictionary<string,string> Values;
         public int Enabled => Flags.Count(x=>x.Value);
-        public string Summary => Enabled+" 开启   ·   "+(Flags.Count-Enabled)+" 停用";
+        public string Summary => Enabled+Ui.T(" 开启   ·   ")+(Flags.Count-Enabled)+Ui.T(" 停用");
         public Preset(string name, IDictionary<string,bool> flags, DateTime updated, IDictionary<string,string> parameters=null)
         {
             Name=Library.Clean(name,42);
-            Assert(Name.Length>0 && Name.Length<=42,"请输入 1 到 42 个字符的名称。");
+            Assert(Name.Length>0 && Name.Length<=42,Ui.T("请输入 1 到 42 个字符的名称。"));
             Flags=new Dictionary<string,bool>(flags,Library.Ignore);
             Values=parameters==null?new Dictionary<string,string>(Library.Ignore):new Dictionary<string,string>(parameters,Library.Ignore);
-            Assert(Flags.Count+Values.Count>0 && Flags.Count<=10000 && Values.Count<=500 && Values.All(x=>Option.Numeric(x.Value)),"请选择有效的开关或数值参数。");
-            Assert(Flags.Keys.All(k=>k!=null && k.Length<=1024 && !k.Any(char.IsControl)) && Values.Keys.All(k=>!string.IsNullOrWhiteSpace(k) && k.Length<=256 && !k.Any(char.IsControl)),"预设标识无效。");
+            Assert(Flags.Count+Values.Count>0 && Flags.Count<=10000 && Values.Count<=500 && Values.All(x=>Option.Numeric(x.Value)),Ui.T("请选择有效的开关或数值参数。"));
+            Assert(Flags.Keys.All(k=>k!=null && k.Length<=1024 && !k.Any(char.IsControl)) && Values.Keys.All(k=>!string.IsNullOrWhiteSpace(k) && k.Length<=256 && !k.Any(char.IsControl)),Ui.T("预设标识无效。"));
             Updated=updated;
         }
         public override string ToString()=>Name;
@@ -49,12 +49,12 @@ namespace L4D2Desk
         static int Count(BinaryReader b,int max)
         {
             int n=b.ReadInt32();
-            Assert(n>=0 && n<=max, "个人设置的项目数量不正确。");
+            Assert(n>=0 && n<=max, Ui.T("个人设置的项目数量不正确。"));
             return n;
         }
         static string ID(string key)
         {
-            Assert(!string.IsNullOrWhiteSpace(key) && key.Length<=1024 && key.All(c=>!char.IsControl(c)),"无效的内容标识。");
+            Assert(!string.IsNullOrWhiteSpace(key) && key.Length<=1024 && key.All(c=>!char.IsControl(c)),Ui.T("无效的内容标识。"));
             return key;
         }
         internal static Notebook ReadFrom(string root)
@@ -67,7 +67,7 @@ namespace L4D2Desk
             using(var r=new BinaryReader(new MemoryStream(raw,false),Strict))
             {
                 string version=r.ReadString();
-                Assert(version==Magic || version=="L4D2Desk/Notebook/1","个人设置格式不同，无法安全修改。");
+                Assert(version==Magic || version=="L4D2Desk/Notebook/1",Ui.T("个人设置格式不同，无法安全修改。"));
                 int n=Count(r,20000);
                 for(int i=0;i<n;i++)
                 {
@@ -88,13 +88,13 @@ namespace L4D2Desk
                     var p=new Preset(name,flags,when,values);
                     book.scenes.Add(p.Name,p);
                 }
-                Assert(r.BaseStream.Position==r.BaseStream.Length,"个人设置存在无法识别的额外数据。");
+                Assert(r.BaseStream.Position==r.BaseStream.Length,Ui.T("个人设置存在无法识别的额外数据。"));
             }
             return book;
         }
         byte[] Serialize()
         {
-            Assert(marks.Count<=20000 && scenes.Count<=150,"已达到 20,000 项标记或 150 套预设的上限。");
+            Assert(marks.Count<=20000 && scenes.Count<=150,Ui.T("已达到 20,000 项标记或 150 套预设的上限。"));
             using(var bytes=new MemoryStream())
             using(var w=new BinaryWriter(bytes,Strict))
             {
@@ -110,17 +110,17 @@ namespace L4D2Desk
                     foreach(var flag in p.Flags){w.Write(ID(flag.Key));w.Write(flag.Value);}
                     w.Write(p.Values.Count);
                     foreach(var option in p.Values){w.Write(ID(option.Key));w.Write(option.Value);}
-                    Assert(bytes.Length<=8388608,"个人设置已超过 8 MB，请精简预设。");
+                    Assert(bytes.Length<=8388608,Ui.T("个人设置已超过 8 MB，请精简预设。"));
                 }
                 w.Flush();
-                Assert(bytes.Length<=8388608,"个人设置已超过 8 MB。");
+                Assert(bytes.Length<=8388608,Ui.T("个人设置已超过 8 MB。"));
                 return bytes.ToArray();
             }
         }
         // Never overwrite another instance's newer settings. Only commit in memory after a successful save.
         void Update(string root, Action<Notebook> edit)
         {
-            Assert(!ReadOnly,"个人设置不可写，请检查备份目录并重新扫描。");
+            Assert(!ReadOnly,Ui.T("个人设置不可写，请检查备份目录并重新扫描。"));
             string dest=Filename(root);
             var next=new Notebook {
                 marks=new Dictionary<string,Mark>(marks,Library.Ignore),
@@ -134,7 +134,7 @@ namespace L4D2Desk
                 try
                 {
                     try { entered=gate.WaitOne(0); } catch(AbandonedMutexException) { entered=true; }
-                    Assert(entered,"其他窗口正在保存，请稍后重试。");
+                    Assert(entered,Ui.T("其他窗口正在保存，请稍后重试。"));
                     string dir=Journal.Store(root);
                     Directory.CreateDirectory(dir); Dir(dir);
                     Expect(dest,fingerprint);
@@ -160,7 +160,7 @@ namespace L4D2Desk
         }
         internal void SaveLabel(ScanResult scan, Entry e, string name,string memo,bool star)
         {
-            Assert(scan.Notes==this && (scan.Items.Contains(e)||scan.PluginFiles.Contains(e)),"请在当前内容库中选择条目。");
+            Assert(scan.Notes==this && (scan.Items.Contains(e)||scan.PluginFiles.Contains(e)),Ui.T("请在当前内容库中选择条目。"));
             var m=new Mark {Name=Library.Clean(name,64),Memo=Library.Clean(memo,500),Star=star};
             string key=e.ItemKey;
             Update(scan.Root,book=>{
@@ -172,12 +172,12 @@ namespace L4D2Desk
         internal void SavePreset(string root, string name, IDictionary<string,bool> flags, bool replace, IDictionary<string,string> values=null)
         {
             var preset=new Preset(name,flags,DateTime.Now,values);
-            Assert(replace || !scenes.ContainsKey(preset.Name),"已有同名预设，请更换名称。");
+            Assert(replace || !scenes.ContainsKey(preset.Name),Ui.T("已有同名预设，请更换名称。"));
             Update(root,book=>book.scenes[preset.Name]=preset);
         }
         internal void Drop(string root, string name)
         {
-            Update(root,book=>Assert(book.scenes.Remove(name),"找不到这套预设，请重新扫描。"));
+            Update(root,book=>Assert(book.scenes.Remove(name),Ui.T("找不到这套预设，请重新扫描。")));
         }
     }
 }

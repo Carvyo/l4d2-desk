@@ -31,7 +31,7 @@ namespace L4D2Desk
         internal RenderBridge(string path)
         {
             Root=Path.GetFullPath(path).TrimEnd('\\');
-            Assert(DeskIndex.Game(Root),"未找到本机游戏。");
+            Assert(DeskIndex.Game(Root),Ui.T("未找到本机游戏。"));
             Bin=Path.Combine(Root,"bin");
             Folder=Path.Combine(Bin,"DeskRender");
             Engine=Path.Combine(Bin,"dxvk_d3d9.dll");
@@ -55,14 +55,14 @@ namespace L4D2Desk
         internal static void Make(string path)
         {
             Dir(Path.GetDirectoryName(path));
-            Assert(CreateDirectoryW(path,IntPtr.Zero),"无法新建专用目录。已有内容将保留，请查看 "+path);
+            Assert(CreateDirectoryW(path,IntPtr.Zero),Ui.T("无法新建专用目录。已有内容将保留，请查看 ")+path);
             Dir(path);
         }
         static byte[] Payload(string key)
         {
             using(var resource=Assembly.GetExecutingAssembly().GetManifestResourceStream(key))
             {
-                Assert(resource!=null && resource.Length>1024 && resource.Length<16*1024*1024,"缺少内置渲染组件，请使用完整发布版。");
+                Assert(resource!=null && resource.Length>1024 && resource.Length<16*1024*1024,Ui.T("缺少内置渲染组件，请使用完整发布版。"));
                 using(var ms=new MemoryStream()){resource.CopyTo(ms);return ms.ToArray();}
             }
         }
@@ -85,25 +85,25 @@ namespace L4D2Desk
         internal string Check()
         {
             Dir(Root);
-            if(!Exists(Bin))return "当前目录缺少 bin 文件夹";
+            if(!Exists(Bin))return Ui.T("当前目录缺少 bin 文件夹");
             Dir(Bin);
-            if(Pending){ReadTicket();return "上次渲染组件尚未还原";}
+            if(Pending){ReadTicket();return Ui.T("上次渲染组件尚未还原");}
             if(CrowdPool.Occupied(Root))return CrowdPool.Conflict;
-            if(!Matches(Engine,Stock))return "原版渲染文件缺失、版本不符或已有第三方组件";
-            if(!Matches(Executable,GameStack.Original))return "当前游戏版本尚未适配";
+            if(!Matches(Engine,Stock))return Ui.T("原版渲染文件缺失、版本不符或已有第三方组件");
+            if(!Matches(Executable,GameStack.Original))return Ui.T("当前游戏版本尚未适配");
             if(Exists(Path.Combine(Root,"d3d9.dll"))||Exists(Path.Combine(Bin,"d3d9.dll")))
-                return "检测到其他 D3D9 组件，暂不混用";
+                return Ui.T("检测到其他 D3D9 组件，暂不混用");
             return "";
         }
         internal void Deploy(byte[] vk=null,HordeFiles lab=null,bool stock=false,CrowdPool pool=null,GameStack stack=null)
         {
             Journal.Guard(Root);
             var problem=Check();Assert(problem=="",problem);
-            Assert(!InUse("DeskRender64"),"渲染进程仍在运行。");
-            Assert(!stock||vk==null,"原版对照不加载 Vulkan 桥。");
-            Assert(pool==null||Library.Ignore.Equals(pool.Root,Root),"骨骼池文件与游戏目录不匹配。");
-            Assert(stack==null||(pool!=null&&Library.Ignore.Equals(stack.Root,Root)),"线程栈与骨骼池不属于同一游戏目录。");
-            Assert(lab?.Plan.Dense!=true||pool!=null,"大尸潮档位需要先启用大尸潮增强。");
+            Assert(!InUse("DeskRender64"),Ui.T("渲染进程仍在运行。"));
+            Assert(!stock||vk==null,Ui.T("原版对照不加载 Vulkan 桥。"));
+            Assert(pool==null||Library.Ignore.Equals(pool.Root,Root),Ui.T("骨骼池文件与游戏目录不匹配。"));
+            Assert(stack==null||(pool!=null&&Library.Ignore.Equals(stack.Root,Root)),Ui.T("线程栈与骨骼池不属于同一游戏目录。"));
+            Assert(lab?.Plan.Dense!=true||pool!=null,Ui.T("大尸潮档位需要先启用大尸潮增强。"));
             var client=Payload(Client);var host=Payload(Host);
             string record=string.Join("\n",Root,Stock,Hash(client),Hash(host));
             if(vk!=null)record+="\n"+Hash(vk);
@@ -151,7 +151,7 @@ namespace L4D2Desk
         {
             lab=null;pool=null;stack=null;
             Dir(Root);Dir(Bin);Dir(Folder);
-            Assert(Exists(ticket),"bin\\DeskRender 已有其他文件，未改动。");
+            Assert(Exists(ticket),Ui.T("bin\\DeskRender 已有其他文件，未改动。"));
             var fields=Encoding.UTF8.GetString(ProtectedData.Unprotect(Read(ticket,4096),Salt,DataProtectionScope.CurrentUser)).Split('\n');
             if(fields.Length>=6&&fields.Last().StartsWith("STACK1|",StringComparison.Ordinal))
             {
@@ -168,15 +168,15 @@ namespace L4D2Desk
                 lab=HordeFiles.Decode(Root,fields.Last());
                 fields=fields.Take(fields.Length-1).ToArray();
             }
-            Assert(stack==null||pool!=null,"缺少同局骨骼池记录，未改动游戏。");
+            Assert(stack==null||pool!=null,Ui.T("缺少同局骨骼池记录，未改动游戏。"));
             Assert((fields.Length==4||fields.Length==5) && Library.Ignore.Equals(fields[0],Root) && fields[1]==Stock &&
-                fields.Skip(2).All(h=>Regex.IsMatch(h,@"\A[A-F0-9]{64}\z")),"渲染记录与当前目录不匹配。请保留原件，勿覆盖。");
+                fields.Skip(2).All(h=>Regex.IsMatch(h,@"\A[A-F0-9]{64}\z")),Ui.T("渲染记录与当前目录不匹配。请保留原件，勿覆盖。"));
             return fields;
         }
         internal void Restore()
         {
             Journal.Guard(Root);
-            Assert(!InUse("DeskRender64"),"渲染进程仍在退出，请稍后重试。");
+            Assert(!InUse("DeskRender64"),Ui.T("渲染进程仍在退出，请稍后重试。"));
             if(!Pending)return;
             HordeFiles lab;CrowdPool pool;GameStack stack;var row=ReadTicket(out lab,out pool,out stack);var markerHash=Hash(ticket);
             // Restore the launcher first. A conflict in one component should not prevent recovery of the others.
@@ -191,7 +191,7 @@ namespace L4D2Desk
                 File.Replace(StockPath,Engine,retired);
             }
             else if(actual=="-" && Matches(StockPath,Stock))File.Move(StockPath,Engine);
-            else Assert(actual==Stock,"游戏文件已被外部修改，未覆盖。原件保留在 "+StockPath);
+            else Assert(actual==Stock,Ui.T("游戏文件已被外部修改，未覆盖。原件保留在 ")+StockPath);
             Expect(Engine,Stock);
             RemoveOwned(StockPath,Stock);
             RemoveOwned(staging,row[2]);RemoveOwned(retired,row[2]);RemoveOwned(HostPath,row[3]);
@@ -205,15 +205,15 @@ namespace L4D2Desk
                 {
                     string first=Encoding.ASCII.GetString(reader.ReadBytes(112));
                     Assert(f.Length==0 || Regex.IsMatch(first,@"^\d\d:\d\d:\d\d\.\d\d\d "+(name=="host.log"?"x64 D3D9 protocol=":"Desk bridge x86 protocol=")),
-                           "日志与本次渲染不符，已保留。");
+                           Ui.T("日志与本次渲染不符，已保留。"));
                 }
                 File.Delete(path);
             }
             if(lab!=null)lab.Clean();
             if(stackError!=null)throw new IOException(GameStack.Conflict,stackError);
-            if(poolError!=null)throw new IOException("请检查骨骼池临时文件，已保留还原记录。",poolError);
+            if(poolError!=null)throw new IOException(Ui.T("请检查骨骼池临时文件，已保留还原记录。"),poolError);
             Assert(!Directory.EnumerateFileSystemEntries(Folder).Any(p=>!Library.Ignore.Equals(p,ticket)),
-                "已还原原版。渲染目录中仍有其他文件，请检查 "+Folder);
+                Ui.T("已还原原版。渲染目录中仍有其他文件，请检查 ")+Folder);
             RemoveOwned(ticket,markerHash);
             Directory.Delete(Folder);
         }
@@ -286,7 +286,7 @@ namespace L4D2Desk
         }
         internal static string Arguments(bool hotel,bool vulkan=false,bool quick=false)
         {
-            Assert(!quick||hotel,"快测只支持本地旅馆地图。");
+            Assert(!quick||hotel,Ui.T("快测只支持本地旅馆地图。"));
             // This is an explicit, fixed in-engine run. Never send a close signal
             // from the manager or pass through arbitrary commands or config files.
             // The hotel normally uses the user's own frame cap. Give the menu
@@ -308,8 +308,8 @@ namespace L4D2Desk
         }
         internal static string BuildArgs(bool hotel,bool vulkan,bool quick,bool stock,HordeFiles lab,bool crowd=false,bool texture=false)
         {
-            Assert(!stock||(!vulkan&&!texture),"原版对照不能选用外置渲染或按需加载。");
-            Assert(lab==null||(!quick&&!hotel),"尸潮不能与旅馆模式同时运行。");
+            Assert(!stock||(!vulkan&&!texture),Ui.T("原版对照不能选用外置渲染或按需加载。"));
+            Assert(lab==null||(!quick&&!hotel),Ui.T("尸潮不能与旅馆模式同时运行。"));
             var args=Arguments(hotel,vulkan,quick);
             if(stock)args=args.Replace(" -vulkan","");
             if(texture)args=args.Replace(" -novid"," -novid -desk-hd");
@@ -319,10 +319,10 @@ namespace L4D2Desk
         }
         internal int Run(bool hotel,string archive=null,bool quick=false,bool stock=false,HordePlan plan=null,bool crowd=false,bool expandStack=false,bool texture=false)
         {
-            Assert(Library.Ignore.Equals(Root,DeskIndex.Locate()),"请使用 Steam 登记的游戏目录。");
-            Assert(InUse("steam"),"请先打开 Steam 并登录。");
-            Assert(!stock||(archive==null&&!texture),"原版对照不加载外部渲染或按需纹理。");
-            if(plan!=null)Assert(plan.Start.Available(Root),"无法核对「"+plan.Start.Title+"」地图，请先在 Steam 检查本地文件。");
+            Assert(Library.Ignore.Equals(Root,DeskIndex.Locate()),Ui.T("请使用 Steam 登记的游戏目录。"));
+            Assert(InUse("steam"),Ui.T("请先打开 Steam 并登录。"));
+            Assert(!stock||(archive==null&&!texture),Ui.T("原版对照不加载外部渲染或按需纹理。"));
+            if(plan!=null)Assert(plan.Start.Available(Root),Ui.T("无法核对「")+plan.Start.Title+Ui.T("」地图，请先在 Steam 检查本地文件。"));
             var vk=archive==null?null:VulkanPackage.Load(archive);
             if(vk!=null)ProbeVulkan(Root,vk);
             int result=0;
@@ -358,7 +358,7 @@ namespace L4D2Desk
                     using(var script=lab==null||deferred?null:Pin(lab.Script,lab.Plan.Script(lab.Id)))
                     using(var p=Process.Start(start))
                     {
-                        Assert(p!=null,"游戏没有启动。");
+                        Assert(p!=null,Ui.T("游戏没有启动。"));
                         flight.Pid=p.Id;flight.Start=flight.End=DateTime.UtcNow;
                         try{book=new FlightBook(Root);}catch(Exception){}
                         var clock=Stopwatch.StartNew();long next=0;
@@ -476,11 +476,11 @@ namespace L4D2Desk
                 bool crowd=expanded||(argv.Length>=5&&argv.Last()=="--crowd");
                 if(crowd)argv=argv.Take(argv.Length-1).ToArray();
                 bool stock=argv.Length==5&&argv[4]=="--stock";
-                Assert((argv.Length==4||stock||(argv.Length==6&&argv[4]=="--vulkan"))&&argv[1]=="--desk-render","启动参数不正确。");
-                Assert(!stock||!texture,"原版对照不支持纹理按需加载。");
+                Assert((argv.Length==4||stock||(argv.Length==6&&argv[4]=="--vulkan"))&&argv[1]=="--desk-render",Ui.T("启动参数不正确。"));
+                Assert(!stock||!texture,Ui.T("原版对照不支持纹理按需加载。"));
                 string key=argv[3];
                 bool lab=key!=null&&key.StartsWith("horde-",StringComparison.Ordinal);
-                Assert(lab||key=="menu"||key=="hotel"||key=="quick","启动参数不正确。");
+                Assert(lab||key=="menu"||key=="hotel"||key=="quick",Ui.T("启动参数不正确。"));
                 var plan=lab?HordePlan.Decode(key):null;
                 return new RenderBridge(argv[2]).Run(key=="hotel"||key=="quick",argv.Length==6?argv[5]:null,key=="quick",stock,plan,crowd,expanded,texture);
             }
@@ -505,7 +505,7 @@ namespace L4D2Desk
         static string ProbeVulkan(string root,byte[] vk)
         {
             try{return ProbeCore(root,vk);}
-            catch(Exception e){throw new InvalidDataException("Vulkan 自检未通过。请检查显卡驱动，或选择 Direct3D 9。"+e.GetBaseException().Message);}
+            catch(Exception e){throw new InvalidDataException(Ui.T("Vulkan 自检未通过。请检查显卡驱动，或选择 Direct3D 9。")+e.GetBaseException().Message);}
         }
         // Wait for the process from this isolated self-test only. Other running
         // games and probes are never signalled, waited on or terminated.
@@ -521,7 +521,7 @@ namespace L4D2Desk
                     catch(InvalidOperationException){continue;}
                     catch(System.ComponentModel.Win32Exception){continue;}
                     if(String.Equals(image,host,StringComparison.OrdinalIgnoreCase)&&!child.WaitForExit(18000))
-                        throw new TimeoutException("渲染自检仍在退出，已保留临时目录 "+Path.GetDirectoryName(host));
+                        throw new TimeoutException(Ui.T("渲染自检仍在退出，已保留临时目录 ")+Path.GetDirectoryName(host));
                 }
             }
             finally{foreach(var child in group)child.Dispose();}
@@ -549,7 +549,7 @@ namespace L4D2Desk
                 using(var p=Process.Start(proc))
                 {
                     var output=p.StandardOutput.ReadToEndAsync();var error=p.StandardError.ReadToEndAsync();
-                    if(!p.WaitForExit(60000)){p.Kill();p.WaitForExit();throw new TimeoutException("自检超时，请检查显卡驱动。");}
+                    if(!p.WaitForExit(60000)){p.Kill();p.WaitForExit();throw new TimeoutException(Ui.T("自检超时，请检查显卡驱动。"));}
                     try{WaitForProbeHost(host);}
                     catch(TimeoutException){hostTimedOut=true;throw;}
                     string report=output.GetAwaiter().GetResult();
@@ -557,11 +557,11 @@ namespace L4D2Desk
                     if(vk!=null)
                     {
                         string log=Path.Combine(sub,"host.log");
-                        Assert(Exists(log)&&Tail(log).Contains("verified backend=Vulkan"),"未检测到 DXVK 的 Vulkan 设备。");
+                        Assert(Exists(log)&&Tail(log).Contains("verified backend=Vulkan"),Ui.T("未检测到 DXVK 的 Vulkan 设备。"));
                     }
                     Assert(p.ExitCode==0&&report.Contains("PASS renderer")&&
                         (vk!=null?report.Contains("PASS Vulkan comparison"):report.Contains("RGB different=0/")),
-                        "渲染自检未通过。"+detail.Substring(0,Math.Min(180,detail.Length)));
+                        Ui.T("渲染自检未通过。")+detail.Substring(0,Math.Min(180,detail.Length)));
                     return report;
                 }
             }

@@ -107,36 +107,36 @@ namespace L4D2Desk
             byte[] bytes=ProtectedData.Unprotect(raw,Salt,DataProtectionScope.CurrentUser);
             using(var r=new BinaryReader(new MemoryStream(bytes),Utf))
             {
-                Assert(r.ReadString()==Format && Library.Ignore.Equals(r.ReadString(),root),"生成文件记录不属于当前目录。");
+                Assert(r.ReadString()==Format && Library.Ignore.Equals(r.ReadString(),root),Ui.T("生成文件记录不属于当前目录。"));
                 long savedGame=r.ReadInt64();
                 if(savedGame!=Creation(root)){record.Reinstalled=true;return record;}
                 record.Time=r.ReadInt64();
-                Assert(record.Time>0 && record.Time<=DateTime.MaxValue.Ticks,"生成文件记录日期无效。");
-                int n=r.ReadInt32();Assert(n>=0 && n<=OutputInventory.Maximum,"生成文件记录不完整。");
+                Assert(record.Time>0 && record.Time<=DateTime.MaxValue.Ticks,Ui.T("生成文件记录日期无效。"));
+                int n=r.ReadInt32();Assert(n>=0 && n<=OutputInventory.Maximum,Ui.T("生成文件记录不完整。"));
                 record.Baseline=new OutputInventory {GameCreated=savedGame};
                 for(int i=0;i<n;i++)
                 {
                     string key=r.ReadString();var stamp=new OutputStamp{Size=r.ReadInt64(),Time=r.ReadInt64()};
                     Assert(OutputHint.Valid(key) && key.IndexOfAny(new[]{'*','?'})<0 && stamp.Size>=0 && stamp.Time>=0 &&
-                        stamp.Time<=DateTime.MaxValue.Ticks,"生成文件路径或时间无效。");
+                        stamp.Time<=DateTime.MaxValue.Ticks,Ui.T("生成文件路径或时间无效。"));
                     record.Baseline.Files.Add(key,stamp);
                 }
-                n=r.ReadInt32();Assert(n>=0 && n<=2048,"插件关联记录过多。");
+                n=r.ReadInt32();Assert(n>=0 && n<=2048,Ui.T("插件关联记录过多。"));
                 for(int i=0;i<n;i++)
                 {
                     string fileName=r.ReadString(),hash=r.ReadString();Leaf(fileName);
-                    Assert(PluginCatalog.IsModule(fileName) && hash.Length==64 && hash.All(Uri.IsHexDigit),"插件标识损坏。");
+                    Assert(PluginCatalog.IsModule(fileName) && hash.Length==64 && hash.All(Uri.IsHexDigit),Ui.T("插件标识损坏。"));
                     var module=new OutputModule(fileName,hash);
-                    int hints=r.ReadInt32();Assert(hints>0 && hints<=96,"路径线索数量异常。");
+                    int hints=r.ReadInt32();Assert(hints>0 && hints<=96,Ui.T("路径线索数量异常。"));
                     for(int k=0;k<hints;k++)
                     {
                         string pattern=r.ReadString(),method=r.ReadString();
-                        Assert(OutputHint.Valid(pattern) && method.Length<=88,"路径线索无效。");
+                        Assert(OutputHint.Valid(pattern) && method.Length<=88,Ui.T("路径线索无效。"));
                         module.Hints.Add(new OutputHint(pattern,method));
                     }
                     record.Modules.Add(module.Id,module);
                 }
-                Assert(r.BaseStream.Position==bytes.Length,"生成文件记录末尾有多余信息。");
+                Assert(r.BaseStream.Position==bytes.Length,Ui.T("生成文件记录末尾有多余信息。"));
             }
             return record;
         }
@@ -147,11 +147,11 @@ namespace L4D2Desk
         void Save(string root)
         {
             Assert(Baseline!=null && Baseline.Complete && Baseline.Files.Count<=OutputInventory.Maximum &&
-                Modules.Count<=2048,"文件记录不完整或数量过多，保留原始记录。");
+                Modules.Count<=2048,Ui.T("文件记录不完整或数量过多，保留原始记录。"));
             byte[] payload;
             using(var s=new MemoryStream())using(var w=new BinaryWriter(s,Utf))
             {
-                Assert(Baseline.GameCreated==Creation(root),"游戏目录已重建，请重新扫描。");
+                Assert(Baseline.GameCreated==Creation(root),Ui.T("游戏目录已重建，请重新扫描。"));
                 w.Write(Format);w.Write(root);w.Write(Baseline.GameCreated);w.Write(Time);
                 w.Write(Baseline.Files.Count);
                 foreach(var item in Baseline.Files)
@@ -162,11 +162,11 @@ namespace L4D2Desk
                     w.Write(item.FileName);w.Write(item.Digest);w.Write(item.Hints.Count);
                     foreach(var hint in item.Hints){w.Write(hint.Key);w.Write(hint.Method);}
                 }
-                w.Flush();Assert(s.Length<ByteLimit-1024,"记录体积过大。");
+                w.Flush();Assert(s.Length<ByteLimit-1024,Ui.T("记录体积过大。"));
                 payload=ProtectedData.Protect(s.ToArray(),Salt,DataProtectionScope.CurrentUser);
             }
             var final=IndexPath(root);var home=Path.GetDirectoryName(final);
-            Assert(payload.Length<=ByteLimit,"生成文件记录过大。");
+            Assert(payload.Length<=ByteLimit,Ui.T("生成文件记录过大。"));
             Directory.CreateDirectory(home);Dir(home);
             var staged=Path.Combine(home,Guid.NewGuid().ToString("N")+".new");
             try
@@ -184,16 +184,16 @@ namespace L4D2Desk
         internal static void Snapshot(ScanResult scan,CancellationToken token)
         {
             var board=scan.Outputs;
-            Assert(board!=null && board.Record!=null && board.Disk.Complete,"记录不可用，请重新扫描。");
+            Assert(board!=null && board.Record!=null && board.Disk.Complete,Ui.T("记录不可用，请重新扫描。"));
             var record=ReadFrom(scan.Root);
-            Assert(record.Identity==board.Record.Identity,"另一个窗口已更新记录，请重新扫描。");
-            Assert(Journal.HeadId(scan.Root)==(scan.Activity.FirstOrDefault()?.Id??""),"插件已变化，请重新扫描。");
+            Assert(record.Identity==board.Record.Identity,Ui.T("另一个窗口已更新记录，请重新扫描。"));
+            Assert(Journal.HeadId(scan.Root)==(scan.Activity.FirstOrDefault()?.Id??""),Ui.T("插件已变化，请重新扫描。"));
             record.Baseline=OutputInventory.Collect(scan.Root,token);
             record.Time=DateTime.UtcNow.Ticks;
             record.Remember(board.Modules.Values);
             token.ThrowIfCancellationRequested();
             Assert(record.Baseline.GameCreated==board.Disk.GameCreated && record.Baseline.Files.Count==board.Disk.Files.Count && record.Baseline.Files.All(p=>
-                board.Disk.Files.ContainsKey(p.Key) && !board.Disk.Files[p.Key].Differs(p.Value)),"文件在记录前已改变，请刷新列表。");
+                board.Disk.Files.ContainsKey(p.Key) && !board.Disk.Files[p.Key].Differs(p.Value)),Ui.T("文件在记录前已改变，请刷新列表。"));
             record.Save(scan.Root);
         }
         // A failed optional index must never change a committed installation or undo.
@@ -203,7 +203,7 @@ namespace L4D2Desk
             {
                 if(!plan.Changes.Any(c=>c.Kind=="bundle" || c.To!=null && PluginCatalog.IsModule(c.To)))return;
                 var record=ReadFrom(plan.Root);
-                if(record.Reinstalled){plan.OutputWarning="游戏目录已重建，请在生成文件页重新记录。";return;}
+                if(record.Reinstalled){plan.OutputWarning=Ui.T("游戏目录已重建，请在生成文件页重新记录。");return;}
                 int old=record.Modules.Count;
                 bool first=record.Baseline==null;
                 if(first)
@@ -223,7 +223,7 @@ namespace L4D2Desk
                 }
                 if(first || old!=record.Modules.Count)record.Save(plan.Root);
             }
-            catch(Exception){plan.OutputWarning="生成文件记录未更新，请到生成文件页复核。";}
+            catch(Exception){plan.OutputWarning=Ui.T("生成文件记录未更新，请到生成文件页复核。");}
         }
     }
 }

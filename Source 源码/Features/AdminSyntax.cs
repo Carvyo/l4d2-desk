@@ -21,7 +21,7 @@ namespace L4D2Desk
             internal string Value(string name)
             {
                 var found=Named(name).ToArray();
-                Assert(found.Length<2 && found.All(x=>!x.Section),"配置存在重复字段或不支持的分组。");
+                Assert(found.Length<2 && found.All(x=>!x.Section),Ui.T("配置存在重复字段或不支持的分组。"));
                 return found.Length==0?"":found[0].Text;
             }
         }
@@ -41,14 +41,14 @@ namespace L4D2Desk
                 }
                 if(!Match('/','*'))return;
                 var end=data.IndexOf("*/",cursor+2,StringComparison.Ordinal);
-                Assert(end>=0,"配置含有未结束的注释。");
+                Assert(end>=0,Ui.T("配置含有未结束的注释。"));
                 cursor=end+2;
             }
         }
         string Token()
         {
             Space();
-            Assert(cursor<data.Length && ++total<=24000,"配置不完整或超出解析上限。");
+            Assert(cursor<data.Length && ++total<=24000,Ui.T("配置不完整或超出解析上限。"));
             if(data[cursor]=='"')
             {
                 cursor++;
@@ -58,27 +58,27 @@ namespace L4D2Desk
                     char c=data[cursor++];
                     if(c=='"')return text.ToString();
                     if(c=='\\' && cursor<data.Length && (data[cursor]=='\\' || data[cursor]=='"'))c=data[cursor++];
-                    Assert(c!='\r' && c!='\n' && text.Length<2048,"配置字段换行或过长。");
+                    Assert(c!='\r' && c!='\n' && text.Length<2048,Ui.T("配置字段换行或过长。"));
                     text.Append(c);
                 }
-                throw new InvalidDataException("配置中有未结束的引号。");
+                throw new InvalidDataException(Ui.T("配置中有未结束的引号。"));
             }
             int start=cursor;
             while(cursor<data.Length && !char.IsWhiteSpace(data[cursor]) && data[cursor]!='{' &&
                 data[cursor]!='}' && data[cursor]!='"' && !Match('/','/') && !Match('/','*'))cursor++;
-            Assert(cursor>start && cursor-start<=2048 && data[start]!='#',"配置存在无法解析的标记或文件引用。");
+            Assert(cursor>start && cursor-start<=2048 && data[start]!='#',Ui.T("配置存在无法解析的标记或文件引用。"));
             return data.Substring(start,cursor-start);
         }
         Node ReadNode(int level)
         {
-            Assert(level<=10,"配置的嵌套层次过多。");
+            Assert(level<=10,Ui.T("配置的嵌套层次过多。"));
             var node=new Node{Name=Token()};
             Space();
             if(cursor==data.Length || data[cursor]!='{'){node.Text=Token();return node;}
             cursor++;
             while(true)
             {
-                Space();Assert(cursor<data.Length,"配置分组没有结束。");
+                Space();Assert(cursor<data.Length,Ui.T("配置分组没有结束。"));
                 if(data[cursor]=='}'){cursor++;return node;}
                 node.Items.Add(ReadNode(level+1));
             }
@@ -87,7 +87,7 @@ namespace L4D2Desk
         {
             var reader=new AdminSyntax(data);
             var result=reader.ReadNode(0);reader.Space();
-            Assert(reader.cursor==data.Length && result.Section && result.Name==section,"无法确认 SourceMod 配置结构。");
+            Assert(reader.cursor==data.Length && result.Section && result.Name==section,Ui.T("无法确认 SourceMod 配置结构。"));
             return result;
         }
     }
@@ -104,11 +104,11 @@ namespace L4D2Desk
             try{Body=Codec.GetString(raw,prefix.Length,raw.Length-prefix.Length);}
             catch(DecoderFallbackException)
             {
-                Assert(!bom,"管理员文件编码不可用。");
+                Assert(!bom,Ui.T("管理员文件编码不可用。"));
                 Codec=Encoding.GetEncoding(936,EncoderFallback.ExceptionFallback,DecoderFallback.ExceptionFallback);
                 Body=Codec.GetString(raw);
             }
-            Assert(Body.IndexOf('\0')<0 && Encode(Body).SequenceEqual(raw),"管理员文件编码无法无损保留。");
+            Assert(Body.IndexOf('\0')<0 && Encode(Body).SequenceEqual(raw),Ui.T("管理员文件编码无法无损保留。"));
             NewLine=Body.Contains("\r\n")?"\r\n":Body.Contains("\n")?"\n":"\r\n";
         }
         internal byte[] Encode(string body)=>prefix.Concat(Codec.GetBytes(body)).ToArray();
@@ -129,27 +129,27 @@ namespace L4D2Desk
                     if(text[offset]==' ' || text[offset]=='\t'){offset++;continue;}
                     if(text[offset]==';' || (text[offset]=='/' && offset+1<text.Length && text[offset+1]=='/'))break;
                     var m=Word.Match(text,offset);
-                    Assert(m.Success && m.Index==offset,"管理员简表中有未配对的引号。");
+                    Assert(m.Success && m.Index==offset,Ui.T("管理员简表中有未配对的引号。"));
                     offset+=m.Length;
                     Assert(offset==text.Length || text[offset]==' ' || text[offset]=='\t' || text[offset]==';' ||
-                        (text[offset]=='/' && offset+1<text.Length && text[offset+1]=='/'),"管理员字段之间缺少分隔。");
+                        (text[offset]=='/' && offset+1<text.Length && text[offset+1]=='/'),Ui.T("管理员字段之间缺少分隔。"));
                     words.Add(m);
                 }
                 if(words.Count==0)continue;
-                Assert(++count<=4096 && Codec.GetByteCount(line.Value)<=253,"管理员名单过长或存在超长条目。");
+                Assert(++count<=4096 && Codec.GetByteCount(line.Value)<=253,Ui.T("管理员名单过长或存在超长条目。"));
                 // All passwords, name/IP authentication and unparsed tails remain opaque.
                 string auth=Value(words[0]);
                 var account=SteamIdentity.Parse(auth,true);
                 if(account==null)
                 {
                     if(auth.StartsWith("STEAM_",StringComparison.OrdinalIgnoreCase) || auth.StartsWith("[U:",StringComparison.OrdinalIgnoreCase) ||
-                        auth.StartsWith("0:") || auth.StartsWith("1:"))throw new InvalidDataException("有无法确认的 Steam 身份，请先核对简表。");
+                        auth.StartsWith("0:") || auth.StartsWith("1:"))throw new InvalidDataException(Ui.T("有无法确认的 Steam 身份，请先核对简表。"));
                     config.Hidden++;continue;
                 }
                 var row=new AdminRecord {Account=account,Start=line.Index,Length=line.Length,Source="admins_simple.ini"};
                 string flag=words.Count>1?Value(words[1]):"";
                 if(words.Count!=2 || !config.ReadRights(flag,row) || (auth.StartsWith("STEAM_",StringComparison.OrdinalIgnoreCase) && !auth.StartsWith("STEAM_",StringComparison.Ordinal)))
-                    row.Lock="含附加认证、特殊权限或不规范写法，保留原记录。";
+                    row.Lock=Ui.T("含附加认证、特殊权限或不规范写法，保留原记录。");
                 else
                 {
                     row.RightsStart=line.Index+words[1].Index;row.RightsLength=words[1].Length;

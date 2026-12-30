@@ -20,16 +20,16 @@ namespace L4D2Desk
         public bool? Enabled;
         public string[] MapNames = new string[0];
         public string Name { get { return Title; } }
-        public string Label { get { return Source + "   /   " + (CampaignSet!=null && !Map ? "地图战役   ·   "+MapKind : Category); } }
-        public string State { get { return Status; } }
+        public string Label { get { return Ui.T(Source) + "   /   " + (CampaignSet!=null && !Map ? Ui.T("地图战役   ·   ")+MapKind : Ui.T(Category)); } }
+        public string State => Ui.T(Status)+(Source=="JSGME" && Enabled.HasValue?(Enabled.Value?Ui.T(" · 开"):Ui.T(" · 关")):"");
         public bool Warn { get { return Attention; } }
         public bool Present { get { return Deployed; } }
-        public string Glyph { get { return Map ? "图" : Source == "创意工坊" ? "坊" : Category == "配置" ? "设" : Category == "平台" ? "基" : Category == "插件" ? "件" : "包"; } }
+        public string Glyph { get { return Map ? Ui.T("图") : Source == "创意工坊" ? Ui.T("坊") : Category == "配置" ? Ui.T("设") : Category == "平台" ? Ui.T("基") : Category == "插件" ? Ui.T("件") : Ui.T("包"); } }
         public bool Search(string[] keys)
         {
             foreach (var k in keys)
             {
-                if (!ChaptersShown.Any(c=>c.Match(k)>0) && !new[] { Title, Category, Source, Status, Description, Original, Author, Tags, Id, Path, Files, WorkshopId, Origin, Alias, Memo, AssetSearch, StateLabel }
+                if (!ChaptersShown.Any(c=>c.Match(k)>0) && !new[] { Title, Category, Source, Status, Label, State, Description, Original, Author, Tags, Id, Path, Files, WorkshopId, Origin, Alias, Memo, AssetSearch, StateLabel }
                     .Any(x => x != null && x.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)) return false;
             }
             return true;
@@ -107,26 +107,32 @@ namespace L4D2Desk
         {
             string input = (path ?? "").Trim().Trim('"').Replace('/','\\');
             if (!Regex.IsMatch(input, @"^[a-zA-Z]:\\") || input.IndexOf(':',2) >= 0)
-                throw new InvalidDataException(@"请输入本地绝对路径，例如 D:\SteamLibrary\steamapps\common\Left 4 Dead 2");
+                throw new InvalidDataException(Ui.T(@"请输入本地绝对路径，例如 D:\SteamLibrary\steamapps\common\Left 4 Dead 2"));
             string root = Path.GetFullPath(input).TrimEnd('\\');
             if (root.Length < 4 || new DriveInfo(root.Substring(0,3)).DriveType == DriveType.Network || !Plain(root) ||
                 !Directory.Exists(Path.Combine(root, "left4dead2")) || !Plain(Path.Combine(root, "left4dead2")))
-                throw new InvalidDataException("请选择本地游戏根目录（内含 left4dead2 子目录）。不扫描网络、符号链接或联接路径。");
+                throw new InvalidDataException(Ui.T("请选择本地游戏根目录（内含 left4dead2 子目录）。不扫描网络、符号链接或联接路径。"));
             var r = new ScanResult { Root = root, LibraryRequest = packageLibrary??"" };
-            progress("读取 JSGME 与 SourceMod…");
+            try { return ScanInto(r,progress,token); }
+            catch { r.Dispose();throw; }
+        }
+        static ScanResult ScanInto(ScanResult r, Action<string> progress,CancellationToken token)
+        {
+            string root=r.Root;
+            progress(Ui.T("读取 JSGME 与 SourceMod…"));
             LegacyScanner.Scan(root, r, progress, token);
             token.ThrowIfCancellationRequested();
             Catalog(r);
             PluginDetails.Describe(r);
             try { r.LegacyStamp = SafeFiles.Legacy(root, r.LegacyFolder); }
-            catch (Exception ex) { r.Warnings.Add("旧管理器索引不可用，保持只读：" + ex.Message); }
+            catch (Exception ex) { r.Warnings.Add(Ui.T("旧管理器索引不可用，保持只读：") + ex.Message); }
             PluginRules.Annotate(r);
-            progress("检查附加内容与战役…");
+            progress(Ui.T("检查附加内容与战役…"));
             Addons.Scan(r, progress, token);
             CampaignSet.Index(r, token);
             Journal.Annotate(r);
             ContentActions.Annotate(r);
-            progress("整理开关、资源覆盖与本地设置…");
+            progress(Ui.T("整理开关、资源覆盖与本地设置…"));
             DeskIndex.Finish(r, token);
             token.ThrowIfCancellationRequested();
             r.Items = r.Items.OrderByDescending(x => x.Deployed).ThenBy(x => x.Source == "JSGME" ? 0 : 1)
@@ -150,14 +156,14 @@ namespace L4D2Desk
                 string[] line;
                 if (!names.TryGetValue(e.Id, out line))
                 {
-                    e.Description = "此旧包还没有中文用途说明，请核对原包名与关联文件。";
+                    e.Description = Ui.T("此旧包还没有中文用途说明，请核对原包名与关联文件。");
                     e.Original = e.Id;
                     continue;
                 }
                 e.Original = e.Id;
                 e.Tags += " " + e.Title + " " + line[3];
-                e.Title = line[1]; e.Description = line[2]; e.Catalogued = true;
-                e.Origin = "用途根据旧包标签整理，非本次游戏加载结果。";
+                e.Title = Ui.T(line[1]); e.Description = Ui.T(line[2]); e.Catalogued = true;
+                e.Origin = Ui.T("用途根据旧包标签整理，非本次游戏加载结果。");
                 r.Described++;
             }
         }

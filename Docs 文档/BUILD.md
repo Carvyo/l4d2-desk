@@ -13,7 +13,7 @@
 | Visual Studio 或 Build Tools | 需要 C++ 桌面开发组件、MSVC x86/x64 编译器和 Windows SDK，支持 C++17。脚本通过 `vswhere.exe` 查找工具。 |
 | Windows 桌面会话 | 轻量测试会在桌面会话中创建隐藏的 WPF 测试窗口。渲染测试还需要可用的 D3D9 设备。 |
 
-v0.14.3 复编环境为 PowerShell 7.7.0、.NET SDK 11.0.100、MSVC 14.52.37025 和 Windows SDK 10.0.26100.0。这里列出的是实测组合。其他工具链生成的二进制摘要可能不同。
+v0.15.0 复编环境为 PowerShell 7.7.0、.NET SDK 11.0.100、MSVC 14.52.37025 和 Windows SDK 10.0.26100.0。这里列出的是实测组合。其他工具链生成的二进制摘要可能不同。
 
 ## 快速构建
 
@@ -23,16 +23,19 @@ v0.14.3 复编环境为 PowerShell 7.7.0、.NET SDK 11.0.100、MSVC 14.52.37025 
 pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 ```
 
-这个命令会构建便携程序并执行下面四组检查。
+这个命令会构建便携程序并执行以下检查。
 
 - WPF 界面、模拟 VPK、附加内容清单、多包战役和关卡顺序。
-- 正式程序的 9 个内嵌资源，分别与本次编译输入核对。
+- 通过独立进程检查中英文默认值、语言偏好、帮助主题、搜索、界面绑定和战役分包。
+- 用合成目录与 ZIP 验证插件安装源、来源隔离、清单核验、临时文件清理和独立文件预览。
+- 通过离线 GitHub 响应样本核对正式版本比较、语言包名、下载地址、重定向和摘要要求。
+- 正式程序的 11 个内嵌资源，分别与本次编译输入核对。
 - 合成纹理文件的异步读取、边界、取消和关闭。
 - 32 位及 64 位的统计写入队列、队列占满和写入线程启动失败。
 
-这组测试不需要安装游戏或下载模组，不启动游戏或向游戏目录部署组件。程序初始化可能读取 Steam 库位置。`-VerifyPortable` 独立使用，不能和其他测试开关组合。
+这组测试不需要安装游戏或下载模组，不启动游戏或向游戏目录部署组件。更新检查使用本地测试数据，验收窗口不会自动连接 GitHub。`-VerifyPortable` 独立使用，不能和其他测试开关组合。
 
-只需要编译时去掉 `-VerifyPortable`。构建结束时查看终端中的 `Product` 行。默认输出在 `Scratch 临时\L4D2\Build 构建 …\App 便携版`，可以把这个文件夹单独复制出去。`-OutputDirectory` 只能指定 `Scratch 临时\L4D2` 下尚不存在的目录。请避免路径中出现命令处理器的特殊字符。
+只需要编译时去掉 `-VerifyPortable`。如需英文默认包，添加 `-English`。两个版本的程序和中英文手册相同，`-English` 会额外创建内容为 `en` 的 `Language.txt`。构建结束时查看终端中的 `Product` 行。默认输出在 `Scratch 临时\L4D2\Build 构建 …\App 便携版`，可以把这个文件夹单独复制出去。`-OutputDirectory` 只能指定 `Scratch 临时\L4D2` 下尚不存在的目录。请避免路径中出现命令处理器的特殊字符。
 
 如果需要自己核对 EXE，可在产物目录执行下面的命令。
 
@@ -40,7 +43,7 @@ pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 Get-FileHash -Algorithm SHA256 -LiteralPath .\L4D2Desk.exe
 ```
 
-v0.14.3 的正式 EXE 指纹为 `5500B032C9638EDF56AD5F594C5A29A1EF169A9CFE9E3A3C7C20A344DF561197`。发布页的 `SHA256SUMS.txt` 校验的是两个 ZIP，和解压后 EXE 的指纹不同。
+v0.15.0 两个便携包的正式 EXE 指纹均为 `5E91348B345672A0D64F8BC5B918684B72E6192E93520BA4E0C47A1A9DCBD409`。发布页的 `SHA256SUMS.txt` 分别校验中文便携包、英文便携包和对应源码 ZIP。
 
 ## 可选回归
 

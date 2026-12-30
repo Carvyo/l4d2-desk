@@ -46,41 +46,41 @@ namespace L4D2Desk
                 if(IsModule(key))
                 {
                     var actual=item.Code.Keys.SingleOrDefault(k=>Library.Ignore.Equals(Canonical(k),key));
-                    Assert(actual!=null,"已部署模块被改名，请先核对原始版本。");
+                    Assert(actual!=null,Ui.T("已部署模块被改名，请先核对原始版本。"));
                     key=actual;
                 }
                 string path=Path.Combine(scan.Root,key),hash;
                 if(!item.Guards.TryGetValue(path,out hash) || hash=="-")continue;
                 if(MatchesInstall(scan.Activity,item.Spec,key))
                 {
-                    Assert(MayRetire(key) && (hash==pair.Value || Config(key)),"组件内容已改变，无法确认所有权。");
+                    Assert(MayRetire(key) && (hash==pair.Value || Config(key)),Ui.T("组件内容已改变，无法确认所有权。"));
                     result.Add(key);
                 }
                 else
                 {
-                    Assert(!IsModule(key) && !Native(key),"原有插件或扩展与本次安装共用文件，请通过备份与撤销回退。");
+                    Assert(!IsModule(key) && !Native(key),Ui.T("原有插件或扩展与本次安装共用文件，请通过备份与撤销回退。"));
                     retained.Add(key);
                 }
             }
-            Assert(result.Count>0,"没有本工具安装的可移除文件。");
+            Assert(result.Count>0,Ui.T("没有本工具安装的可移除文件。"));
             return result.ToArray();
         }
         internal void Retire(Entry e,Dictionary<string,string> files,ChangePlan p,CancellationToken cancel)
         {
             var item=Index[e];BindFiles(item,p,cancel);
             var check=FilesToRemove(e,new List<string>());
-            Assert(new HashSet<string>(check,Library.Ignore).SetEquals(files.Keys),"部署清单发生变化，请重新检查。");
+            Assert(new HashSet<string>(check,Library.Ignore).SetEquals(files.Keys),Ui.T("部署清单发生变化，请重新检查。"));
             bool edited=false;
             foreach(var pair in files.OrderByDescending(x=>x.Key.EndsWith(".vdf",StringComparison.OrdinalIgnoreCase)))
             {
                 cancel.ThrowIfCancellationRequested();
                 string dest=Path.Combine(p.Root,pair.Key),hash=p.Guards[dest];
                 Assert(Stamp(dest)==pair.Value && hash==item.Guards[dest] &&
-                    (File.GetAttributes(dest)&(FileAttributes.ReadOnly|FileAttributes.System))==0,"组件已变化或受保护，请重新扫描。");
+                    (File.GetAttributes(dest)&(FileAttributes.ReadOnly|FileAttributes.System))==0,Ui.T("组件已变化或受保护，请重新扫描。"));
                 if(hash!=item.Spec.Files[Canonical(pair.Key)])edited=true;
                 p.RetireFile(item.Spec,pair.Key,hash,scan.Activity);
             }
-            if(edited)p.Note("这组包含修改过的专属配置，将加密备份后移除。");
+            if(edited)p.Note(Ui.T("这组包含修改过的专属配置，将加密备份后移除。"));
         }
     }
 }

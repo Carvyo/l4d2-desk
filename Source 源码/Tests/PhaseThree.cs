@@ -586,7 +586,7 @@ namespace L4D2Desk
             Shot(w,"library");
             var help=ui.Guide();Invisible(help);Shot(help,"help");
             var topics=(ListBox)help.FindName("GuideTopics");var searchTips=(TextBox)help.FindName("GuideSearch");
-            Check(topics.Items.Count==16 && topics.SelectedIndex==0,"offline guide contains all user operations");
+            Check(topics.Items.Count==20 && topics.SelectedIndex==0,"offline guide contains all user operations");
             searchTips.Text="不存在这个帮助页";
             Check(topics.Items.Count==0 && ((TextBox)help.FindName("GuideBody")).Text.Contains("清空"),"empty guide search clears stale detail");
             searchTips.Text="disabled SMX";

@@ -1,0 +1,3169 @@
+# Built-in text only. Escapes: \\ \n \r \t \s (space).
+
+# AddonListEditor
+没有提供清单变更集合。	Missing changes for the add-on list.
+变更中有重复或冲突的 VPK 路径：	Duplicate or conflicting VPK path:\s
+清单中找不到要切换的 VPK：	VPK missing from the add-on list:\s
+只允许补入本地 VPK，不能新建工坊清单项。	Only local VPKs may be added. Cannot create Workshop entries.
+新增后清单条目过多。	Too many entries after adding files.
+新增后清单过大。	List too large after adding files.
+新增后的清单条目数校验失败。	Entry count check failed after addition.
+新增后的清单开关校验失败。	State check failed after addition.
+只可移出已登记的 VPK。	Only registered VPKs can be removed.
+移出后的清单数量不正确。	Incorrect entry count after removal.
+其他清单记录已变化。	Other list entries changed.
+VPK 路径为空或过长。	Empty or excessively long VPK path.
+VPK 路径不安全或不受支持，只能使用本地文件名或 workshop/文件名。	Unsafe or unsupported VPK path. Use filename or workshop/filename only.
+VPK 路径含有控制字符或无效字符。	VPK path contains control or invalid characters.
+清单为空或超过 4 MiB，无法安全编辑。	List empty or over 4 MiB. Cannot edit safely.
+无 BOM 清单可同时按 UTF-8 和 GBK 解读，内容不同，无法确定编码。	No BOM. UTF-8 and GBK produce different valid text. Encoding is ambiguous.
+清单不是有效的 UTF-8、GBK 或带 BOM 的 UTF-16。	Expected valid UTF-8, GBK or UTF-16 with BOM.
+清单内容与编码标记不符，或字符不完整。	List content does not match its encoding marker or contains incomplete characters.
+清单含有空字符、额外的编码标记或损坏的字符。	List contains nulls, extra encoding markers or corrupted characters.
+需要唯一的 AddonList 根节点。	Exactly one AddonList root required.
+清单缺少起始大括号。	List is missing its opening brace.
+清单条目过多。	Too many list entries.
+清单中有重复或冲突的 VPK 路径：	Duplicate or conflicting VPK path in the list:\s
+清单的路径与开关之间缺少分隔符。	Missing separator between path and state.
+清单开关只能为单个 0 或 1：	State must be a single 0 or 1:\s
+无法可靠定位清单开关字节。	Cannot reliably locate the state byte.
+清单条目之间缺少分隔符。	Missing separator between entries.
+清单缺少结束大括号。	List is missing its closing brace.
+清单根节点之后有其他数据。	Unexpected data after the list root.
+清单编码无法可靠对应原始字节。	List encoding cannot reliably reproduce the original bytes.
+无法按原清单编码定位字节。	Cannot locate bytes in the original list encoding.
+清单条目不完整。	Incomplete list entry.
+无引号字段含有歧义的注释或条件表达式。	Ambiguous comment or condition in an unquoted field.
+清单字段含有换行或控制字符。	Line break or control character in a list field.
+清单字段为空，或存在不支持的嵌套结构。	Empty field or unsupported nesting in list.
+清单引号未闭合或含有不支持的引号转义。	Unclosed quotes or unsupported escapes in list.
+新增文件名按原编码写入后会发生变化。	New file name would change in the original encoding.
+原清单仅含 ASCII 且无 BOM，不能确定新增非 ASCII 文件名所需的编码。	List contains only ASCII without a BOM. Cannot infer encoding for non-ASCII names.
+新增文件名无法用清单的原编码无损表示。	Original encoding cannot preserve the new file name.
+
+# Addons
+跳过链接目录：	Skipped linked folder:\s
+目录无法读取：	Cannot read folder:\s
+尚无附加内容清单。请先在游戏中打开附加内容，再退出游戏重新扫描。	No add-on list yet. Open Add-ons in the game, exit and rescan.
+清单保持只读：	List is read-only:\s
+索引 VPK ·\s	Indexing VPK ·\s
+清单开启	Listed on
+清单关闭	Listed off
+开关未知	State unknown
+工坊目录中的本地文件。未登录 Steam，账号订阅及线上版本未知。	Local Workshop file. No Steam sign-in was used to check subscriptions or online versions.
+附加内容目录中的本地文件。没有可靠的下载来源证明，不能确定由谁安装。	Local add-on. Its download source and installer are unknown.
+\n游戏附加内容清单：	\nGame add-on list:\s
+。清单状态不代表实际加载。	. This does not confirm loading.
+已跳过链接文件	Skipped a linked file
+扫描期间文件发生变化，请重新扫描	File changed during scanning. Please rescan.
+\s的资源清单超出索引上限，仅检查已读取的部分。	\sexceeds the resource limit. Only the indexed portion was checked.
+\n包内标题：	\nPackage title:\s
+说明来自本地 VPK 内的作者自述。	Author description from the local VPK.
+用途按包内资源类型推测。	Inferred from the types of resources in the package.
+\s个资源条目	\sresource entries
+\s ·  标注版本\s	\s ·  Version\s
+\n\n包内地图（最多列出 64 项）\n	\n\nPackage maps (up to 64)\n
+\n说明位于外部分卷或过大，未读取。	\nDescription skipped. It is too large or in another volume.
+工坊项目\s	Workshop item\s
+\sCharger 彩虹拖尾 闪光	\sCharger rainbow trail flash
+Charger 彩虹拖尾	Charger rainbow trail
+\n公开条目参考：Charger's rainbow · fox.57005。按 ID 匹配，不代表文件来源已认证。	\nPublic listing: Charger's rainbow · fox.57005. Matched by ID only. File source unverified.
+\n无法完整读取 VPK：	\nCould not fully read the VPK:\s
+保留文件记录。文件可能下载不完整、被占用或使用其他格式。	File record kept. The file may be incomplete, in use or in a different format.
+清单内有记录，未在常规位置找到：	Listed but missing from the usual location:\s
+跳过链接地图：	Skipped linked map:\s
+单独的 BSP 地图候选。没有原版清单或导入记录，不能确认是否为手动地图。	Possible standalone BSP map. No stock manifest or import record confirms a manual install.
+按目录和扩展名识别；可能属于游戏本体、下载内容或第三方战役。不会做删除或移动。	Identified by folder and extension. May belong to the base game, downloaded content or a custom campaign. No move or removal planned.
+
+# AdminFile
+权限\s\s	Permissions\s\s
+组\s\s	\sgroups\s\s
+\s  ·   免疫\s	\s  ·   Immunity\s
+只读   ·\s\s\s	Read only   ·\s\s\s
+未识别的组	Unknown group
+继承「	Inherits “
+」  ·\s\s	”  ·\s\s
+\s ·  组免疫\s	\s ·  Group immunity\s
+全部权限（包括远程控制）	Full access (including remote console)
+找不到完整的权限字母表。	Permission flag table missing or incomplete.
+权限字母有缺失、重复或无法识别的映射。	Missing, duplicate or unknown permission flag mapping.
+权限字母表中有额外定义，无法确认映射。	Extra definitions in the flag table. Cannot confirm mapping.
+admins.cfg 中有未知的顶层项目。	Unknown top-level entry in admins.cfg.
+admins.cfg 含有无法核对的 Steam 身份。	Unverified Steam identity in admins.cfg.
+由 admins.cfg 管理。请在原文件里调整，避免重复授权。	Managed by admins.cfg. Edit the original file to avoid duplicate grants.
+缺少\s	Missing\s
+插件文件过大。	Plugin too large.
+无法完整核对\s	Cannot fully verify\s
+，已保留原文件。	. Original file kept.
+未找到标准的本地管理员读取插件。	Standard local admin reader plugin not found.
+同时检测到其他管理员加载方式或重复插件，无法确认授权来源。	Additional admin loaders or duplicate plugins detected. Permission source uncertain.
+同一个账号有重复记录。请先核对两份管理员文件。	Duplicate account. Check both admin files.
+管理员配置不可读或编码不受支持。请核对 SourceMod 安装。	Admin settings unreadable or encoding unsupported. Check SourceMod installation.
+管理员页面已过期，请重新扫描。	Admin page out of date. Rescan.
+这条管理员记录不可直接调整。	This admin entry cannot be edited directly.
+移除管理员	Remove admin
+添加管理员	Add admin
+修改管理员权限	Edit permissions
+管理员文件或插件已变化，请重新扫描。	Admin file or plugin changed. Rescan.
+预览时配置有变化，请重新扫描。	Settings changed during preview. Rescan.
+记录由其他认证方式管理，无法修改。	Managed by another authentication method. Cannot edit.
+权限组合或免疫等级不正确。	Invalid permissions or immunity.
+没有权限改动。	No permission changes.
+无法无损生成管理员记录。	Cannot preserve admin entry without loss.
+目标账号\s\s\s\s	Target account\s\s\s\s
+原权限\s\s\s\s	Current permissions\s\s\s\s
+\s   ·    免疫\s	\s   ·    Immunity\s
+新权限\s\s\s\s	New permissions\s\s\s\s
+包含高权限。请确认账号归属，并核对是否确实需要这些权限。	Elevated access included. Confirm the account owner and whether these privileges are needed.
+仅修改本机 admins_simple.ini 中该账号的记录。管理员文件的备份由当前 Windows 账户加密。游戏重启后请用 sm_admin 核实菜单和实际权限。	Only this account in local admins_simple.ini will change. Backups are encrypted for the current Windows account. Restart the game and run sm_admin to check the menu and permissions.
+
+# AdminSyntax
+配置存在重复字段或不支持的分组。	Duplicate fields or unsupported group in config.
+配置含有未结束的注释。	Unclosed comment in config.
+配置不完整或超出解析上限。	Config incomplete or exceeds parser limit.
+配置字段换行或过长。	Config field too long or contains a line break.
+配置中有未结束的引号。	Unclosed quote in config.
+配置存在无法解析的标记或文件引用。	Unknown token or file reference in config.
+配置的嵌套层次过多。	Config nested too deeply.
+配置分组没有结束。	Unclosed config group.
+无法确认 SourceMod 配置结构。	Cannot verify SourceMod settings structure.
+管理员文件编码不可用。	Unsupported admin file encoding.
+管理员文件编码无法无损保留。	Cannot preserve admin file encoding without loss.
+管理员简表中有未配对的引号。	Unmatched quotes in the simple admin list.
+管理员字段之间缺少分隔。	Missing separator between admin fields.
+管理员名单过长或存在超长条目。	Admin list or entry too long.
+有无法确认的 Steam 身份，请先核对简表。	Unverified Steam identity. Check the simple list.
+含附加认证、特殊权限或不规范写法，保留原记录。	Additional authentication, special rights or nonstandard syntax. Original record kept.
+
+# Administrators
+切换账号	Switch account
+当前管理员草稿还没有保存。要放弃这份草稿并切换吗？	Discard the unsaved admin draft and switch accounts?
+暂无本机账号	No local accounts
+选择本机账号	Select a local account
+管理员名单	Admins
+\s条其他身份记录已隐藏	\sother identity records hidden
+还没有 Steam 管理员\n从右侧添加第一个账号	No Steam admins yet\nAdd the first account on the right
+暂时无法读取名单	List unavailable
+基础管理   ·   管理菜单	Basic   ·   Admin menu
+日常管理   ·   踢出、聊天、投票	Moderator   ·   Kick, chat, vote
+房主   ·   完整权限	Host   ·   Full access
+自定义   ·   逐项选择	Custom   ·   Pick permissions
+权限组   ·\s\s\s	Group   ·\s\s\s
+（高权限）	\s(elevated)
+管理员设置	Admin settings
+编辑管理员	Edit admin
+查看管理员	View admin
+\s 本机身份仍可复制。	\s You can still copy local IDs.
+此账号已在名单里，不能重复添加。	Account already listed. Duplicates are blocked.
+支持 UID、SteamID2、SteamID3、SteamID64。请勿使用临时 #userid。	Use UID, SteamID2, SteamID3 or SteamID64. Avoid temporary #userid values.
+无法识别，请检查账号格式和数字范围。	Unrecognized account. Check the format and numeric range.
+\s   ·    本机匹配	\s   ·    Local match
+全部权限	Full access
+继承权限组	Inherit group
+这条记录的权限由配置文件管理。	Permissions managed in the config file.
+免疫等级应为 0 至 999 的整数。	Enter a whole immunity level from 0 to 999.
+请勾选至少一项权限。	Select at least one permission.
+高权限   ·\s\s\s	Elevated   ·\s\s\s
+，请确认只授予可信账号。	. Grant only to trusted accounts.
+基础管理仅提供通用权限。踢出、封禁等操作需要另选相应权限。	Basic admin gives general access. Select kick, ban and other permissions separately.
+请核对权限	Review permissions
+权限代码\s\s\s	Flags\s\s\s
+
+# ArchiveInput
+仅支持普通的单卷 ZIP，不能直接导入加密包、ZIP64 或损坏的目录。	Use a standard single-volume ZIP. Encrypted archives, ZIP64 and damaged directories cannot be imported.
+ZIP 含链接或特殊文件，请先核对压缩包。	ZIP contains links or special files. Check the archive first.
+ZIP 中的路径过长或层级过深。	ZIP path too long or nested too deeply.
+ZIP 含其他文件，已停止整包导入。请按作者说明核对配套文件。\s\s	Additional files found. ZIP import stopped. Review required files with the author’s guide.\s\s
+ZIP 中的包为空或过大。独立 SMX 限 16 MB，VPK 限 2 GB。	Empty or oversized package in ZIP. Limit 16 MB per SMX or 2 GB per VPK.
+ZIP 的展开比例异常。	Unexpected ZIP expansion ratio.
+ZIP 实际展开量超出记录，已停止。	Unpacked size exceeds recorded size. Stopped.
+ZIP 中的文件未通过完整性核对\s\s\s\s	ZIP file failed integrity check\s\s\s\s
+每次请选择一个 ZIP，不能同时选择其他文件。	Select a single ZIP with no other files.
+请选择游戏目录外的 ZIP 文件。	Select a ZIP outside the game folder.
+ZIP 里需要有 1 至 24 个独立 VPK 或 SMX。	ZIP must contain 1–24 standalone VPK or SMX files.
+ZIP 同时包含模组和插件，请先解压并分批核对。	ZIP mixes mods and plugins. Extract and check separately.
+ZIP 各目录间存在同名文件，无法安全合并。	Duplicate names across ZIP folders. Cannot merge safely.
+一次最多展开 4 GB，请分批导入。	Unpack up to 4 GB at once. Split into batches.
+程序所在磁盘空间不足，无法临时展开\s	Not enough space on the app drive to unpack\s
+\s的文件。	\sof files.
+临时目录已被占用。	Temporary folder already in use.
+ZIP 中的文件名过长。请先解压到较短路径。	File name in ZIP too long. Extract to a shorter path.
+\n仅导入\s	\nImporting only\s
+\s个同类文件    ·\s\s\s\s	\sfiles of the same type    ·\s\s\s\s
+\n目录内的说明和图片不会复制。请核实作者要求的依赖。	\nDocumentation and images will be skipped. Check dependencies listed by the author.
+ZIP 临时文件未完全清理，请核对\s\s\s\s	Temporary ZIP files remain. Check\s\s\s\s
+
+# BatchChanges
+模组状态无法确认，请重新扫描。	Mod state unknown. Rescan.
+文件在扫描后发生变化，请重新扫描。	File changed after scanning. Rescan.
+导入文件已被修改。	Imported file modified.
+一次请选择 1 至 24 个由本程序导入的文件。	Select 1–24 files imported by this app.
+移出手动导入的内容   ·\s\s\s	Remove imports   ·\s\s\s
+先备份游戏内的副本。移出 VPK 时会撤去对应的本地清单项。保留导入来源和工坊内容，可从最近的备份撤销。	Game copies will be backed up first. Removing a VPK also removes its local list entry. Original downloads and Workshop items stay in place. Undo via the latest backup.
+只能移出本程序导入且指纹和清单均可核验的本地 VPK。	Only local VPKs imported by this app with verified hashes and list entries can be removed.
+导入记录已失效，请重新扫描。	Import record expired. Please rescan.
+备份所需空间约\s	Estimated backup size:\s
+，不含历史备份。	, excluding older backups.
+\s项缺失或受保护，保持不变。\n	\smissing or protected. Left unchanged.\n
+原扫描结果已失效。	Scan results expired.
+可切换项目的状态已一致，无需写入。	All eligible switches already match. No changes needed.
+启用\s	Enable\s
+\s项    /    停用\s	\sitems    /    Disable\s
+Bill 外观需要共享资源。请把两者一起启用，或先停用外观。	The Bill skin requires shared resources. Enable both or disable the skin first.
+清单中仍有依赖此资源的外观，文件暂时缺失。请先核对。	A listed skin requires this resource but its file is missing. Check first.
+条目不允许切换。	This item cannot be switched.
+启用\s\s\s\s	Enable\s\s\s\s
+停用\s\s\s\s	Disable\s\s\s\s
+一次更新附加内容清单，保留 VPK 和 Steam 订阅。Steam 或游戏可能重新生成清单。	Updates the list once. VPKs and Steam subscriptions stay intact. Steam or the game may regenerate the list.
+资源重叠	Resource overlaps
+操作后有\s	After this change,\s
+\s对资源可能互相覆盖。请在检查中心核对。\n	\sresource pairs may overlap. See Diagnostics.\n
+将整组切换列出的 SMX。保留配置与旧管理器索引，回到 JSGME 前请按顺序撤销。请只启用来源可信的插件。	Switch listed SMX files as a group. Settings and the legacy index stay unchanged. Undo in reverse order before using JSGME. Only enable trusted plugins.
+插件记录与请求的开关不一致。	Plugin record and requested state disagree.
+预设与当前状态相同，无需写入。	Preset already matches. No writes needed.
+变更超过单批上限，请减少选择。	Batch limit exceeded. Select fewer items.
+
+# Campaigns
+\s ·  第\s	\s ·  Part\s
+地图战役	Campaigns
+配套材质	Materials pack
+配套资源	Resource pack
+已找到\s	Found\s
+\s个分包	\sparts
+\s  ·   未找到第\s	\s  ·   Missing part\s
+\s等	\sand more
+\s  ·   未找到可选关卡	\s  ·   No playable chapter found
+\s  ·   有分包停用	\s  ·   Some parts disabled
+\s  ·   有开关未知	\s  ·   Some states unknown
+战役\s	Campaign\s
+战役	Campaign
+材质	Materials
+模型	Models
+声音	Sound
+粒子特效	Particles
+界面或文本	UI or text
+\s地图战役\s	\sCampaigns\s
+\n按包内标题、分包编号、作者、版本与资源类型关联。每个文件仍单独管理。	\nGrouped by package title, part number, author, version and resource types. Each file is managed separately.
+
+# Catalog
+插件平台 Windows 版 1.11(6968-1155)	Windows plugin platform 1.11 (6968-1155)
+Windows 版插件平台，提供 MetaMod 与 SourceMod 基础；旧整合包标注须先启用。	MetaMod and SourceMod base for Windows. The legacy bundle requires enabling it first.
+SourceScramble 扩展 0.7.1.4	SourceScramble extension 0.7.1.4
+部分功能包依赖的扩展及管理插件。	Extension and management plugin needed by some packages.
+为其他插件提供游戏事件与接口调用功能。	Provides game events and interfaces to other plugins.
+供玩法插件调用的动作处理接口。	Exposes action handling for gameplay plugins.
+原生投票函数库 0.4	Native voting library 0.4
+为依赖它的插件提供投票接口。	Voting interface for dependent plugins.
+原生键值函数库 0.4	Native key/value library 0.4
+为插件提供键值数据处理接口。	Provides key/value operations for plugins.
+主机或客户端按键配置文件	Host or client key bindings
+保存主机或客户端的按键设置；需另查是否被执行。	Stores host or client key assignments. Check whether the file runs.
+本地服务器配置文件	Local server settings
+用于设置本地主机的服务器参数。当前设置和旧管理器保存的备份应分开核对。	Local host parameters. Compare active settings and legacy backups separately.
+M60 正常化 1.0.7＋榴弹发射器拾取弹药 1.0	M60 reload 1.0.7 + grenade launcher ammo 1.0
+整合的两项游戏内补给规则：M60 可换弹夹与拾取弹药、榴弹发射器可拾取弹药。	Adds M60 reloads and ammo pickups for the M60 and grenade launcher.
+8 人大厅新版（可单人开始）	8-player lobby with solo start
+大厅界面及封面 VPK，可在 8 人大厅中单人开始。	Lobby UI and cover VPK with solo starts for eight-player lobbies.
+击杀特感和女巫奖励血量 1.1.4	Special infected and Witch health rewards 1.1.4
+按击杀条件奖励生命值。	Rewards qualifying kills with health.
+后备弹药插件	Reserve ammunition
+控制游戏角色的备用弹药量。	Controls reserve ammo carried by characters.
+首领血量随人数调整 1.7.8	Boss health scaling 1.7.8
+按生还者人数增加坦克或女巫的血量。	Increases Tank or Witch health with survivor count.
+特感血量显示与坦克死亡提示 1.0.4	Infected HP and Tank death alerts 1.0.4
+显示坦克、特感、女巫的血量，并在坦克死亡时提示。	Shows Tank, special infected and Witch health and announces Tank deaths.
+SuperVersus 多人改版 1.11.8	SuperVersus multiplayer variant 1.11.8
+管理电脑队友与额外玩家的加入。	Manages bots and extra player joins.
+倒地使用马格南 1.0.2	Magnum while down 1.0.2
+改变生还者倒地时使用的副武器。需另行确认 Source Scramble 扩展是否运行。	Changes the sidearm used while incapacitated. Check that SourceScramble is running.
+幸存者死亡与被制服提示 1.4.9	Survivor death and pin alerts 1.4.9
+将队友遇险情况提示给玩家。	Alerts players when teammates are in trouble.
+幸存者黑白发光 2.0.2	Last-life glow 2.0.2
+高亮处于黑白状态的队友，含共用核心 LMCCore。	Highlights teammates on their last life. Includes the shared LMCCore component.
+投掷物提示 1.0.8	Throwable alerts 1.0.8
+提示玩家投掷事件。	Announces throwable use.
+医疗物品倍数随人数 1.0.5	Medical supply scaling 1.0.5
+根据玩家人数调整医疗物品数量。	Adjusts medical supplies by player count.
+物品点燃爆炸提示 1.0.7	Ignition and explosion alerts 1.0.7
+提示物品被点燃或打爆等事件。	Announces objects catching fire or exploding.
+爬梯时可开枪 1.0	Ladder shooting 1.0
+允许爬梯时开枪；包内为配置、游戏数据与源码。	Allows shooting on ladders. Includes config, game data and source.
+警报车触发提示 2.0	Car alarm alerts 2.0
+提示是谁触发了警报车。	Identifies the player who triggered a car alarm.
+插件平台 Linux 版 1.11(6968-1155)	Linux plugin platform 1.11 (6968-1155)
+Linux 版插件平台；本机为 Windows 环境，该包属旧整合包的历史分发。	Linux version from an older distribution. For reference on Windows.
+修复-部分梯子崩溃 1.1	Ladder crash fix 1.1
+修复部分梯子导致的崩溃问题。	Addresses crashes on some ladders.
+修复-女巫攻击目标错误 1.4	Witch targeting fix 1.4
+修复女巫攻击错误目标的问题。	Corrects Witches attacking the wrong target.
+修复-SG552开镜换弹鬼畜 2	SG 552 scoped reload fix 2
+修复 SG552 开镜换弹时动作鬼畜的问题。	Corrects reload animation glitches while scoped.
+修复-电击器救起存活者 2.0.1	Defibrillator fix 2.0.1
+修复电击器会救起本已存活的Survivor的问题。	Prevents reviving a survivor who is already alive.
+修复-Linux系统CFG不加载 2.8b	Linux CFG loading fix 2.8b
+解决 Linux 系统下 CFG 配置文件不加载的问题。	Addresses config files failing to load on Linux.
+修复-多次换弹动作 1.0	Repeated reload fix 1.0
+修复换弹动作重复播放多次的问题。	Prevents repeated reload animations.
+修复-角色对话与模型不一致 1.1	Character voice fix 1.1
+修复部分情况下角色语音与模型不匹配的问题。	Matches voice lines to character models in affected cases.
+修复-过关后装备属性混乱 1.2.5	Chapter transition inventory fix 1.2.5
+修复生还者过关后装备与属性错乱的问题。	Corrects survivor gear and attributes after a chapter change.
+修复-高tick口水伤害异常 1.5	High tick rate acid fix 1.5
+修复高 tick 服务器上酸液伤害异常偏高的问题。	Corrects excessive acid damage on high tick rate servers.
+修复-相同角色时Charger撞不动 2.0.1	Duplicate survivor charge fix 2.0.1
+修复队伍中有相同生还者角色时 Charger 撞不动的问题。	Fixes failed Charger attacks when players share a survivor model.
+修复-HUD闪屏	HUD flicker fix
+修复 HUD 画面闪烁；包名注明游戏运行时添加无效。	Addresses HUD flicker. Apply before starting the game.
+修复-闲置者过关卡延迟闲置	Idle transition fix
+修复过关后闲置生还者在下一关开始时多延迟五秒才自动闲置的问题。	Removes the extra five-second delay before idle survivors return to idle in the next chapter.
+修复-玩家连接时不刷特感 1.0.9	Spawns during connection fix 1.0.9
+修复玩家正在连接期间不刷特感的问题。	Restores special infected spawns while players connect.
+8 角色共存 1.9.9	Eight survivors 1.9.9
+让同一游戏中最多 8 个角色共存。	Allows up to eight survivor characters together.
+8 角色共存-救援关变NPC修复	Eight survivors finale NPC fix
+修复 8 角色共存环境下玩家短暂变成 NPC 的问题。	Addresses players briefly turning into NPCs in eight-character games.
+主机或客户端专用配置文件	Host or client config
+主机或客户端的专用配置文件。	Dedicated settings for the host or client.
+专用服务器配置文件	Dedicated server config
+专用服务器的配置文件。	Settings for a dedicated server.
+SQLite 数据库封禁 1.6.5	SQLite bans 1.6.5
+用 SQLite 数据库记录封禁信息。	Stores bans in SQLite.
+tick 解锁与多人破解扩展 2.3.4	Tick rate and player capacity extension 2.3.4
+解锁 tick 与人数上限；包名注明了对应启动参数。	Changes tick rate and player limits. See package name for launch options.
+tick 设置插件 2.1.4	Tick rate settings 2.1.4
+设置服务器 tick；包名注明启动项需加 -tickrate 100。	Sets server tick rate. The package specifies -tickrate 100 in launch options.
+玩家信息与聊天记录保存 1.2.1	Player and chat logs 1.2.1
+把玩家的 STEAM 用户名、数字 ID 与聊天记录保存到 logs 目录。	Saves Steam names, numeric IDs and chat logs in the logs folder.
+被控防误判闲置与刷屏防护 1.0.0	Idle and message spam protection 1.0.0
+防止被特感控制的玩家被误判闲置，并防止闲置加入提示刷屏。	Avoids treating pinned players as idle and suppresses repeated join alerts.
+彩色广告插件	Colored notices
+显示彩色广告文字。	Shows advertisements in colored text.
+指令惩罚与指令隐藏	Command rules
+惩罚使用某些指令的玩家，并隐藏不想看到的指令。	Penalizes selected commands and hides configured commands.
+不进安全屋玩家处置 1.2.0	Safe room timeout 1.2.0
+对长时间不进入终点安全屋的玩家进行传送或处死。	Teleports or kills players who take too long to enter the final safe room.
+点数商店 1.9.2f	Points shop 1.9.2f
+点数商店玩法（修改版，与 1.9.2g 为两版）。	Modified points shop. Alternative to 1.9.2g.
+点数商店 1.9.2g	Points shop 1.9.2g
+点数商店玩法（修改版，与 1.9.2f 为两版）。	Modified points shop. Alternative to 1.9.2f.
+动态大厅 0.7（二选一）	Dynamic lobby 0.7 (choose one)
+动态大厅界面插件，与另一动态大厅包二选一。	Dynamic lobby interface. Install only one variant.
+动态大厅 2.0.4（二选一）	Dynamic lobby 2.0.4 (choose one)
+多特感插件 1.3.7	Extra special infected 1.3.7
+增加场上出现的特感数量。	Increases active special infected counts.
+防人数不足关服 1.0.9	Low population protection 1.0.9
+防止服务器因人数不足而关闭。	Prevents low player counts from closing the server.
+防长时间挂机 1.0.1	Idle timeout 1.0.1
+防止玩家或管理员长时间闲置挂机。	Limits extended idle time for players and admins.
+主动退出封禁 1.1.2	Voluntary disconnect ban 1.1.2
+封禁主动离开游戏的玩家。	Bans players who leave voluntarily.
+空服重启或切官图 1.2.2	Empty server reset 1.2.2
+服务器没人后重启服务器或切换为官图。	Restarts an empty server or switches to an official map.
+服务器中文名 1.1.2	Chinese server name 1.1.2
+设置服务器中文名；包名注明 !host 指令可立即刷新服名。	Sets a Chinese server name. Use !host to refresh it.
+更改游戏描述 1.0.1	Game description 1.0.1
+更改游戏描述文字。	Changes the game description.
+管理员菜单-更改玩家难度 1.1.3	Admin · Per-player difficulty 1.1.3
+管理员菜单功能：更改单个玩家的难度。	Change difficulty for a single player from the admin menu.
+管理员菜单-更改游戏模式 1.3.3	Admin · Game mode 1.3.3
+管理员菜单功能：更改游戏模式。	Change game mode from the admin menu.
+管理员菜单-更改游戏难度 1.0.2	Admin · Difficulty 1.0.2
+管理员菜单功能：更改整体游戏难度。	Change overall difficulty from the admin menu.
+管理员菜单-旅游模式开关 1.1.0	Admin · Tour mode 1.1.0
+管理员菜单功能：开关旅游模式。	Toggle tour mode from the admin menu.
+管理员菜单-删除女巫 1.0.2	Admin · Remove Witches 1.0.2
+管理员菜单功能：删除女巫。	Remove Witches from the admin menu.
+管理员菜单-生还者免伤 1.2.4	Admin · Survivor immunity 1.2.4
+管理员菜单功能：设置生还者免伤。	Set survivor damage immunity from the admin menu.
+管理员娱乐菜单 1.2.3a	Admin fun menu 1.2.3a
+为管理员提供娱乐功能菜单。	Adds a menu of fun admin actions.
+管理员暂停游戏（精简版）	Admin pause (lite)
+让管理员暂停游戏；精简版。	Lightweight game pause for admins.
+管理员指令-踢出电脑生还者 1.0.0	Admin · Kick survivor bots 1.0.0
+用 !kb 指令踢出全部电脑生还者。	Use !kb to kick all survivor bots.
+管理员指令-设置人数 1.2.7	Admin · Player count 1.2.7
+用 !sset 指令设置服务器人数。	Use !sset to set server player count.
+投票换图 1.1	Map voting 1.1
+通过投票更换地图。	Changes maps by vote.
+自动换图 1.0.5	Auto map change 1.0.5
+自动更换地图。	Switches maps automatically.
+自定义女巫编号获取 1.3.5	Custom Witch ID 1.3.5
+获取自定义的女巫编号。	Gets custom Witch identifiers.
+击杀爆头提示与关闭队伤 1.0.3	Kills, headshots and friendly fire 1.0.3
+提示击杀与爆头，并可关闭队伤。	Announces kills and headshots and optionally disables friendly fire.
+近战解锁 1.6	Melee unlock 1.6
+解锁近战武器的使用。	Allows additional melee weapons.
+禁用游戏自带投票	Disable built-in votes
+禁用游戏自带的投票功能。	Turns off the game’s own voting system.
+禁止控制台改名	Block console renames
+防止玩家通过控制台改名。	Prevents players from renaming themselves via the console.
+排行榜插件 2.19.21	Rankings 2.19.21
+显示游戏内排行榜数据。	Displays in-game leaderboard data.
+倒地零次防异常心跳声	Heartbeat fix for zero downs
+倒地次数设为 0 时阻止不正常的心跳声；包内附作者原版。	Suppresses incorrect heartbeat sounds with zero incapacitations allowed. Includes the author’s original version.
+生还者对女巫伤害排名 1.2.5	Witch damage ranking 1.2.5
+显示对女巫的伤害排名。	Ranks survivors by damage to Witches.
+生还者对坦克伤害排名 1.4.8	Tank damage ranking 1.4.8
+显示对坦克的伤害排名。	Ranks survivors by damage to Tanks.
+生还者过关满血或复活 1.1.1	Chapter heal or revive 1.1.1
+生还者过关时恢复满血或复活。	Restores survivors to full health or revives them after a chapter.
+喷漆使用提示 1.0.1	Spray alerts 1.0.1
+生还者或感染者使用喷漆时进行提示。	Announces survivor or infected spray use.
+受伤屏幕晃动消除 1.0.0	No damage shake 1.0.0
+消除生还者受伤时的屏幕晃动效果。	Removes screen shake when survivors take damage.
+生还者随机弹尘颜色 1.0.0	Random impact color 1.0.0
+随机化生还者中弹时的弹尘颜色。	Randomizes impact dust color when survivors are shot.
+生还者增强-近战攻速 1.0.1	Survivor melee speed 1.0.1
+设置生还者的近战攻击速度。	Sets survivor melee attack speed.
+生还者增强-换弹速度 1.0.0	Survivor reload speed 1.0.0
+设置枪械换弹速度。	Sets weapon reload speed.
+生还者增强-射击速度 1.0.0	Survivor fire rate 1.0.0
+设置枪械射击速度。	Sets weapon fire rate.
+生还者增强-其它加速 1.0.0	Other survivor speeds 1.0.0
+设置生还者的其它速度参数。	Sets additional survivor speed values.
+生还者增强-投掷速度 1.0.0	Survivor throw speed 1.0.0
+设置生还者投掷物品的扔出速度。	Sets how fast survivors throw items.
+坦克火焰伤害规则 1.1.4	Tank fire damage 1.1.4
+让坦克免疫火焰伤害或改为固定火焰伤害。	Gives Tanks fire immunity or fixed fire damage.
+特感主动攻击生还者 1.3	Aggressive special infected 1.3
+特感主动攻击生还者（特感行为调整）。	Changes special infected behavior to actively attack survivors.
+玩家指令!vt投票 1.2.4	Player vote !vt 1.2.4
+通过 !vt 指令调用的投票插件。	Starts voting via !vt.
+玩家转换队伍提示 1.0.0	Team change alerts 1.0.0
+玩家转换队伍时进行提示。	Announces player team changes.
+玩家自杀指令 1.1.4	Player self-kill command 1.1.4
+让玩家用指令自杀。	Lets players kill their character by command.
+武器数据修改 3.0.1	Weapon stats 3.0.1
+修改武器伤害、弹夹等数据。	Adjusts damage, magazine capacity and other weapon stats.
+武器数据修改配置文件 1.1.3	Weapon settings file 1.1.3
+武器数据修改插件的配置文件。	Configures the weapon stats plugin.
+显示按C骂人者 1.4.4	Voice chat indicator 1.4.4
+显示是谁在按 C 骂人。	Shows who is using the C voice key.
+安全门开关与次数显示 1.0.0	Safe room door alerts 1.0.0
+显示是谁开关了安全门或开关次数限制。	Shows who operates the safe room door or the usage limit.
+小手枪替换为马格南（脚本）	Pistol to Magnum (script)
+把手枪替换为马格南（脚本版）。	Replaces pistols with Magnums using a script.
+捡主武器自动激光升级	Auto laser sight
+生还者捡起主武器时自动获得激光升级。	Adds a laser sight when a survivor picks up a primary weapon.
+闲置自由视角 1.1.0	Idle free camera 1.1.0
+闲置状态下快速双击鼠标右键使用自由视角。	Double-click the right mouse button while idle for a free camera.
+幸存者自动复活 1.3.3	Automatic survivor respawn 1.3.3
+让生还者自动复活。	Respawns survivors automatically.
+修复-拾取新枪弹夹不满 1.0.2	New weapon magazine fix 1.0.2
+修复拾取新武器时弹夹不满的问题。	Fixes partially filled magazines on new weapon pickups.
+近战对坦克女巫伤害修改 1.0	Melee damage vs. Tanks and Witches 1.0
+修改近战对坦克和女巫的比例伤害或固定伤害。	Adjusts percentage or fixed melee damage to Tanks and Witches.
+战役解锁刷坦女巫 1.0.4	Versus boss spawns in campaigns 1.0.4
+在战役中解锁对抗刷坦克和女巫的机制。	Enables Versus Tank and Witch spawn mechanics in campaigns.
+战役对抗刷坦女巫配置 2.4.1	Campaign boss spawn settings 2.4.1
+在战役中使用对抗模式的刷坦克和女巫配置。	Configures campaign Tank and Witch spawns using Versus rules.
+指令!root管管理员 2.4.10	Admin management via !root 2.4.10
+用 !root 指令添加或删除管理员。	Adds and removes admins with !root.
+阻止自带部分提示 1.1.2	Hide game hints 1.1.2
+阻止游戏自带的部分提示。	Suppresses selected built-in hints.
+Advanced Bot AI 更多生还者Bot功能	Advanced Bot AI
+为电脑生还者 Bot 提供更多功能（Advanced Bot AI 扩展）。	Adds features for survivor bots.
+AR-15 T1 替换 AK47	AR-15 T1 for AK-47
+用 AR-15 T1 替换 AK47。	Replaces the AK-47 with an AR-15 T1.
+MK18 SOPMOD II 替换 SG552	MK18 SOPMOD II for SG 552
+用 MK18 SOPMOD II 替换 SG552。	Replaces the SG 552 with an MK18 SOPMOD II.
+MW22 风格 M1014 CQ 霰弹枪武器模组。	MW22-style M1014 CQ shotgun.
+TSR12-2024 替换 SPAS	TSR12-2024 for SPAS
+用 TSR12-2024 替换 SPAS。	Replaces the SPAS with a TSR12-2024.
+UMP9 莱娜 替换 MC-10	UMP9 Lena for MC-10
+用 UMP9 莱娜替换 MC-10。	Replaces the MC-10 with UMP9 Lena.
+Aim Down Sight 机瞄附加包	Aim Down Sight add-on
+附加瞄准机瞄相关内容（VScript 实现）。	Adds aiming features with VScript.
+终末地 Angelina 替换 Nick	Endfield Angelina for Nick
+用明日方舟：终末地角色 Angelina 替换生还者 Nick。	Replaces Nick with Angelina from Arknights: Endfield.
+终末地 ChenQianyu 替换 Ellis	Endfield Chen Qianyu for Ellis
+用明日方舟：终末地角色 ChenQianyu 替换生还者 Ellis。	Replaces Ellis with Chen Qianyu from Arknights: Endfield.
+终末地 Endministrator 替换 Rochelle	Endfield Endministrator for Rochelle
+用明日方舟：终末地角色 Endministrator 替换生还者 Rochelle。	Replaces Rochelle with the Endministrator from Arknights: Endfield.
+终末地 Perlica 替换 Coach	Endfield Perlica for Coach
+用明日方舟：终末地角色 Perlica 替换生还者 Coach。	Replaces Coach with Perlica from Arknights: Endfield.
+BO3 Annihilator 猎枪	BO3 Annihilator hunting rifle
+Black Ops III 风格 Annihilator 猎枪武器模组。	Black Ops III-style Annihilator hunting rifle.
+为 Charger 增加彩虹拖尾效果。	Gives the Charger a rainbow trail.
+COD 现代战争风格 MP7A1 Custom 武器模组（Uzi）。	Modern Warfare MP7A1 Custom for the Uzi.
+Delta Force（三角洲）M870 替换泵动霰弹枪	Delta Force M870 for pump shotgun
+用三角洲 M870 替换泵动霰弹枪。	Replaces the pump shotgun with a Delta Force M870.
+武士刀模组（带特效）	Katana with effects
+武士刀类近战武器模组，带特效。	Katana melee weapon with visual effects.
+Kitasan Black 替换 Bill	Kitasan Black for Bill
+用赛马娘角色 Kitasan Black 替换 Bill。	Replaces Bill with Kitasan Black from Uma Musume.
+Kitasan Black 共享资源	Kitasan Black shared assets
+Kitasan Black 角色模组的共享资源包。	Shared resources for the Kitasan Black mod.
+Selestia 替换 Louis	Selestia for Louis
+用 Selestia 角色替换 Louis（Phantom Venus 系列）。	Replaces Louis with Selestia from the Phantom Venus series.
+Minecraft 弓	Minecraft bow
+Minecraft 风格弓武器模组。	Minecraft-style bow.
+Minecraft 火箭弩	Minecraft rocket crossbow
+Minecraft 风格火箭弩武器模组。	Minecraft-style rocket crossbow.
+MW 风格 SPR 定制武器模组。	Customized Modern Warfare SPR.
+MW2019 风格 M4A1 SD 武器模组。	MW2019-style M4A1 SD.
+MW2019 风格 Striker-45 武器模组（CSS MP5 样式）。	MW2019 Striker-45 in the CSS MP5 slot.
+MW22 TTI G34 替换 9mm 手枪	MW22 TTI G34 for 9mm pistol
+用 MW22 TTI G34 替换 9mm 手枪。	Replaces the 9mm pistol with an MW22 TTI G34.
+QBZ95-1 LongBow 武器模组（SCAR 样式）。	QBZ95-1 LongBow for the SCAR.
+Hunter 彩虹拖尾	Hunter rainbow trail
+为 Hunter 增加彩虹拖尾效果。	Gives the Hunter a rainbow trail.
+Umaru Jockey 音效与 BGM	Umaru Jockey audio
+为 Jockey 提供 Umaru 主题音效与 BGM。	Umaru-themed Jockey effects and music.
+Umaru（mini）样式的 Jockey 替换。	Mini Umaru model for the Jockey.
+wahoo 替换弗朗西斯	wahoo for Francis
+用 wahoo 替换弗朗西斯。	Replaces Francis with wahoo.
+Manuka 替换 Zoey	Manuka for Zoey
+用 Manuka 角色替换 Zoey（Phantom Venus 系列）。	Replaces Zoey with Manuka from the Phantom Venus series.
+麻薯替换坦克	Mashu for Tank
+用麻薯（Mashu）替换坦克。	Replaces the Tank with Mashu.
+模组测试场 · 主文件	Mod test range · Main pack
+提供用于测试和展示模组的地图主文件。本地包内标题仅为“13”。	Main map for testing and showcasing mods. The local title is “13”.
+命运 2 · 黑桃 A	Destiny 2 · Ace of Spades
+替换游戏内马格南的外观、音效和图标。	Replaces the Magnum model, sounds and icon.
+命运 2 · 伊邪那岐的重担	Destiny 2 · Izanagi’s Burden
+替换游戏内军用狙击枪的外观、音效和图标。	Replaces the military sniper model, sounds and icon.
+印花集 · KSG	Printstream · KSG
+用印花集主题模型替换游戏中的铁喷。	Replaces the chrome shotgun with a Printstream model.
+本地主机 · 关闭一致性检查	Local host · Disable consistency check
+此模组会改变本地房间的模组一致性检查设置。它不是管理器自身的选项。	This mod changes consistency checks in a local lobby. It is separate from the manager’s own settings.
+命运 2 · 最后一愿救援音乐	Destiny 2 · Last Wish rescue music
+将救援阶段的音乐替换为《最后一愿》瑞文阶段的配乐。	Uses the Riven encounter music during escape.
+Hunter · 北方栖姬模型	Hunter · Northern Princess model
+用北方栖姬外观替换 Hunter，配套声音是另一个项目。	Replaces the Hunter with Northern Princess. Sounds are available separately.
+Hunter · 北方栖姬语音	Hunter · Northern Princess voice
+将 Hunter 的大部分声音换成北方栖姬的语音，不包含模型。	Replaces most Hunter sounds with Northern Princess voice lines. Model excluded.
+
+# ChangePlan
+不支持的文件名或路径：	Unsupported file name or path:\s
+目录不存在、位于非固定磁盘或包含链接：	Folder missing, on a non-fixed drive or linked:\s
+目标超出可管理范围：	Target outside the managed area:\s
+不能移除共享平台或未登记的文件。	Cannot remove a shared platform or unregistered files.
+超出本次操作可管理的位置。	Outside the allowed area for this operation.
+目标路径异常或过长。	Invalid or excessively long target path.
+拒绝访问链接：	Refusing to follow a link:\s
+不是可访问的本地普通文件：	Expected an accessible local regular file:\s
+文件超过读取限制：	File exceeds the read limit:\s
+文件已变化或目标被占用，请重新扫描。未强制覆盖：	File changed or target in use. Rescan. Nothing overwritten:\s
+卸载\s\s\s	Uninstall\s\s\s
+移出并备份\s\s\s	Back up and remove\s\s\s
+移动\s\s\s	Move\s\s\s
+更新\s\s\s	Update\s\s\s
+新增\s\s\s	New\s\s\s
+\s字节)	\sbytes)
+预览期间来源变化，请重试。	Source changed during preview. Try again.
+同一次操作有重名目标：	Duplicate target in the same operation:\s
+只能在常规与停用目录间切换同名插件。	Only identically named plugins can move between the active and disabled folders.
+此位置不允许新增文件。	Cannot add files here.
+开关没有变化，无需写入。	No switch changes to save.
+插件来源未通过清单核对。	Plugin source failed the manifest check.
+原包内容发生变化，已停止安装。请核对\s	Package contents changed. Installation stopped. Check\s
+必须先完成独立插件前置检查。	Check standalone plugin dependencies first.
+插件在预览时已变化。	Plugin changed during preview.
+独立插件必须先放在停用目录。	A standalone plugin must start in the disabled folder.
+插件在预览时已改变。	The plugin changed during preview.
+只可移出本程序导入且经过核验的文件。	Only verified files imported by this app can be removed here.
+配置未变化或文件不支持直接编辑。	No configuration changes or direct editing unsupported.
+缺少当前组件的有效安装记录。	No valid installation record for this component.
+找不到待卸载的文件，请重新扫描。	File to uninstall not found. Please rescan.
+没有权限变化或管理员文件太大。	No permission changes or admin file too large.
+重复的写入位置。	Duplicate write target.
+重复的移动来源。	Duplicate move source.
+本地包与已确认的安装清单不同。	Local package differs from the approved manifest.
+预览与确认的文件不同。	File differs from the confirmed preview.
+变更范围与预览不符。	Changes exceed the previewed scope.
+旧管理器索引无法核对，已保持只读。	Legacy index unverified. Read-only.
+JSGME 索引已改变，请重新扫描。	JSGME index changed. Please rescan.
+
+# Choices
+别名和备注	Alias and notes
+仅保存在本机，原始文件名保持不变。	Saved locally. Original file name stays unchanged.
+显示名称  ·  留空使用原名	Display name  ·  Blank for original
+备注  ·  可在内容库搜索	Notes  ·  Searchable in Library
+保存	Save
+已保存到本机   ·\s\s\s	Saved locally   ·\s\s\s
+是	Yes
+否	No
+内容清单	Library list
+名称	Name
+原名	Original name
+来源	Source
+类别	Category
+状态	Status
+工坊 ID	Workshop ID
+文件或文件夹	File or folder
+大小（字节）	Size (bytes)
+已收藏	Favorite
+已选项目跨筛选保留。同组插件按一组计算，确认前可核对完整列表。	Selection persists across filters. Related plugins count as one group. Review the complete list before confirming.
+退出多选	Exit batch
+批量管理	Batch edit
+返回原列表  ↩	Full list  ↩
+已选\s	Selected\s
+\s组	\sgroups
+\s ·  本页\s	\s ·  Here\s
+返回之前的分类和搜索结果	Return to previous category and results
+只看已选项目，跨分类合并同组插件	Only selected items, grouping related plugins across categories
+返回原列表	Full list
+只看已选	Selected only
+还有\s	Also\s
+\s组在当前列表外，批量操作会包含所有已选组。	\sgroups outside this view. Batch actions include all selected groups.
+在列表上方统一启停或卸载。退出多选后可单独管理。	Use the controls above to switch or uninstall. Exit batch mode to manage individual items.
+勾选列表中的项目。一个功能包只计算一组。	Check items in the list. Each package counts once.
+\s组，含\s	\sgroups, including\s
+\s组仅可卸载的内容。移出这些组后可批量启停。	\sremoval-only groups. Deselect these to switch in bulk.
+\s组，每批最多卸载 256 组，请减少选择。	\sgroups. Select at most 256 groups per uninstall.
+一次最多卸载 256 组，请分批选择。	Uninstall up to 256 groups at once. Select fewer.
+选择中含受保护的项目，请先取消勾选。	Deselect protected items first.
+卸载所选各组并清理已确认的关联文件	Uninstall selected groups and remove confirmed related files
+批量启用	Enable selected
+批量停用	Disable selected
+无效的文件路径。	Invalid file path.
+正在导出  ·\s\s	Exporting  ·\s\s
+已导出\s\s\s	Exported\s\s\s
+已导出\s	Exported\s
+文件已保存到\n	File saved to\n
+\n\n在资源管理器中定位此文件吗？	\n\nShow this file in File Explorer?
+
+# Config
+Bot 与玩家加入	Bots & joining
+爆炸物提示	Explosion notices
+投掷物提示	Throwable notices
+后备弹药	Reserve ammo
+击杀与救援回血	Healing rewards
+特感血条	Infected HP
+M60 弹药修正	M60 ammo fix
+医疗物资	Medical supplies
+队友状态	Teammate status
+坦克与女巫	Tanks & Witches
+黑白提示与发光	Last-life alerts & glow
+幸存者模型显示	Survivor models
+管理投票与封禁	Admin votes & bans
+趣味投票门槛	Fun vote thresholds
+管理员指令效果	Admin effects
+Left 4 DHooks 附加内容	Left 4 DHooks add-ons
+武器操作	Weapon handling
+
+# ConfigFile
+整数	Integer
+数值	Number
+不限	No limit
+\s   ·    默认\s	\s   ·    Default\s
+请使用普通数字，小数部分最多 8 位	Use a decimal number with up to 8 fractional digits
+请输入整数	Enter an integer
+超出可用的数值范围	Number out of range
+不能小于\s	Minimum:\s
+不能大于\s	Maximum:\s
+服务器加载附加内容的方式	Server add-on loading mode
+投票封禁所需的赞成比例	Yes vote ratio to ban
+投票踢出所需的赞成比例	Yes vote ratio to kick
+投票换图所需的赞成比例	Yes vote ratio to change map
+投票封禁时长（分钟，0 为永久封禁）	Vote ban duration (minutes, 0 is permanent)
+投票切换全员语音的赞成比例	Yes vote ratio to toggle all-talk
+投票点燃玩家的赞成比例	Yes vote ratio to ignite a player
+投票切换友军伤害的赞成比例	Yes vote ratio to toggle friendly fire
+投票修改重力的赞成比例	Yes vote ratio to change gravity
+投票处决玩家的赞成比例	Yes vote ratio to slay a player
+信标光环半径	Beacon radius
+燃烧持续时间（秒）	Burn time (seconds)
+冰冻持续时间（秒）	Freeze time (seconds)
+燃烧炸弹影响对象	Fire bomb targets
+燃烧炸弹半径	Fire bomb radius
+燃烧炸弹倒计时（秒）	Fire bomb timer (seconds)
+冰冻炸弹影响对象	Freeze bomb targets
+冰冻炸弹半径	Freeze bomb radius
+冰冻炸弹倒计时（秒）	Freeze bomb timer (seconds)
+定时炸弹影响对象	Time bomb targets
+定时炸弹半径	Time bomb radius
+定时炸弹倒计时（秒）	Time bomb timer (seconds)
+强制显示基础模型（关闭时使用兼容模式）	Force base model (off uses compatibility mode)
+黑白通知方式	Last-life notification style
+黑白通知对象	Last-life notification recipients
+通知时长（秒）	Notification duration (seconds)
+幸存者黑白提示	Last-life alert
+黑白状态发光	Last-life glow
+发光可视距离	Glow visibility range
+低于该血量时光环闪烁	Flash glow below this health
+提示消息的可见距离	Notification range
+发放装备的时机	When to give equipment
+发放装备的依据	How to choose equipment
+无存活 Bot 时复活新加入的玩家	Respawn new players if no bots are alive
+旁观者加入提示	Spectator join notice
+切换武器时的部署动画速度	Weapon draw animation speed
+双持手枪射速	Dual pistol fire rate
+倒地时使用独立射速	Separate fire rate while incapacitated
+开局 Bot 数量	Starting bots
+加入生还者的人数上限	Survivor player limit
+额外玩家加入方式	Extra player join mode
+随机主武器	Random primary weapon
+随机副武器	Random secondary weapon
+随机投掷物	Random throwable
+随机医疗品	Random medical kit
+随机急救药品	Random pills or adrenaline
+\s项参数	\ssettings
+只可编辑已识别的玩法配置。	Only recognized gameplay settings are editable.
+无法无损识别配置编码，保留原文件。	Cannot detect encoding without loss. Original kept.
+配置重复	Duplicate settings
+\s内多次设置同名参数	\ssets a variable more than once
+这些参数已保留只读。请先核对重复设置的位置，再重新扫描。	These settings are read-only. Check repeated assignments, then rescan.
+配置仅供定位 ·\s	Locate only ·\s
+\s   第\s	\s   No.\s
+\s在多个文件中设值	\sis set in multiple files
+编辑位置\s\s\s\s	Edit location\s\s\s\s
+\n另见\s\s\s\s	\nAlso in\s\s\s\s
+同一变量可能受配置执行顺序影响。请核对相关文件。这里只提示重复设置，无法确定运行时的生效值。	File execution order may affect this variable. Review all entries. The active value is unknown.
+无法交叉核对配置\s\s	Cannot cross-check settings\s\s
+更新玩法参数	Update settings
+没有修改的参数。	No settings changed.
+\s个参数在当前安装中不可用，已跳过。	\ssettings unavailable here. Skipped.
+只替换下列数值，保留其余配置、注释、换行与原始编码。生效时间由插件决定，建议重启游戏后核对。	Only listed values will change. Other settings, comments, line endings and encoding stay intact. Plugins determine when changes take effect. Restart and check.
+配置已在外部修改，请重新扫描。	Configuration changed externally. Rescan.
+注意，投票封禁时长设为 0 会让投票通过后的封禁永久生效。	Warning: a vote ban duration of 0 makes successful vote bans permanent.
+\n    另有设置，可能覆盖该值\s\s\s\s	\n    Another setting may override this value.\s\s\s\s
+部分参数无法核对，已停止。	Could not verify some settings. Stopped.
+配置回读失败。	Failed to verify saved settings.
+
+# ContentActions
+作者自述	Author description
+\n包内原说明：	\nOriginal package description:\s
+按工坊 ID 匹配的中文参考说明，未验证线上版本。	Matched by Workshop ID. Online version unverified.
+包索引异常，无法安全切换。	Invalid package index. Cannot safely switch.
+清单未登记此文件。请在游戏附加内容中确认后再扫描。	No entry in the add-on list. Check Add-ons in game and rescan.
+工坊文件缺少有效的数字 ID。	Workshop file has no valid numeric ID.
+下载来源不明，保留只读。	Download source unknown. Read-only.
+旧包仅部分匹配，请先核对。	Partial package match. Check first.
+请先停用依赖此共享资源的 Bill 外观。	Disable the Bill skin that depends on this shared resource first.
+请先启用对应的共享资源包。	Enable the required shared resource pack first.
+\s· 开	\s· On
+\s· 关	\s· Off
+请先在游戏中生成有效的附加内容清单。	Generate a valid add-on list in the game first.
+附加内容清单在扫描后发生变化，请重新扫描。	Add-on list changed since scanning. Please rescan.
+该条目不属于当前扫描结果。	Item outside the current scan.
+此内容仅供查看。	This item is view only.
+同一批的插件有文件缺失或变化。	Files from the same plugin batch are missing or changed.
+请重新扫描插件状态。	Rescan plugin states.
+\s· 整批	\s· Entire batch
+没有需要变更的插件文件。	No plugin files need changes.
+只处理列出的文件。旧管理器索引不随之更新，切勿交替使用；换回 JSGME 前请按顺序撤销。插件含可执行逻辑，请仅使用可信来源。依赖与实际加载仍需进游戏确认。	Only listed files will change. The legacy index stays unchanged. Undo in reverse order before switching back to JSGME. Plugins run code. Use trusted sources and verify dependencies and loading in the game.
+只有由本程序同批导入的文件才可打包切换。	Only files imported together by this app can be switched as a batch.
+本批有文件丢失或内容已变化，请先核对。	Batch files missing or changed. Check first.
+开关状态或文件无法核对，请重新扫描。	Cannot verify files or states. Please rescan.
+请将 SMX 和 VPK 分成两批导入。	Import SMX and VPK files in separate batches.
+请选择 1 到 24 个独立 VPK 文件。单次选择按一个批次记录。	Select 1 to 24 standalone VPKs. Each selection is recorded as one batch.
+手动导入\s	Imports\s
+\s个 VPK  /\s\s	\sVPKs  /\s\s
+请选择游戏目录以外的原始下载文件，不能从旧库或工坊目录重复导入。	Select original downloads outside the game folder. Avoid reimporting from the legacy library or Workshop.
+支持独立 VPK、SMX 和普通 ZIP。散装地图及 _dir / _000 外部分卷暂不支持。	Use standalone VPK, SMX or standard ZIP files. Loose maps and split _dir / _000 volumes are unsupported.
+清单中已有同名条目或选择了同名文件：	Duplicate name in the list or selection:\s
+包目录为空、有外部分卷、异常路径或不支持的程序文件：	Package empty or contains external volumes, invalid paths or unsupported executables:\s
+地图数量超出可核对范围，已停止导入。	Too many maps to verify. Import stopped.
+发现同名地图关卡，已阻止重复导入：	Duplicate map name. Import blocked:\s
+本批文件内容重复：	Duplicate content in batch:\s
+与现有包内容相同：	Same contents as an existing package:\s
+。已跳过整批导入。	. Entire batch skipped.
+来源\s\s\s	Source\s\s\s
+复制到本地 addons 并在清单中开启。原下载文件保留。多包按同一次选择归组，不保证战役分卷齐全。VPK 可能含游戏脚本，仅导入你信任的文件。	Copy to local addons and enable in the list. Original downloads are kept. Files selected together form a batch. Campaign parts may be missing. VPKs can contain scripts. Import only trusted files.
+
+# Controller
+未完成操作  ·\s\s	Unfinished task  ·\s\s
+已复制到剪贴板	Copied to clipboard
+请输入包含 left4dead2.exe 的目录	Enter the folder containing left4dead2.exe
+内容库	Library
+插件安装	Install plugins
+游戏文件	Game files
+玩法预设	Presets
+配置编辑	Settings
+管理员	Admins
+检查中心	Diagnostics
+生成文件	Generated files
+启动与渲染	Launch & render
+\s关   ·\s\s\s	\schapters   ·\s\s\s
+\s个配套包	\ssupport packs
+常规目录\s	Active folder\s
+已匹配\s	Matched\s
+\s包，共\s	\spacks,\s
+已选项目	Selection
+切换到深色模式	Use dark theme
+切换到浅色模式	Use light theme
+搜索插件	Find plugins
+搜索插件或前置	Find plugins or dependencies
+在资源管理器中定位文件	Locate in File Explorer
+搜索战役、关卡名或 BSP 文件	Search by campaign, chapter or BSP file
+搜索名称、工坊 ID、文件或资源路径	Search by name, Workshop ID, file or resource path
+搜索战役或关卡	Find campaigns or chapters
+搜索名称或文件	Find by name or file
+请先退出游戏并核对启动程序与临时组件是否已还原。	Exit the game and verify that the original launcher and components are restored.
+收起识别依据  ⌃	Hide evidence  ⌃
+本包包含战役地图	Includes campaign maps
+本包未识别到可复制的关卡	No chapters with a valid map command
+，不含独立关卡	, no standalone chapters
+\s个关卡	\schapters
+另有\s	Another\s
+\s个 BSP 路径或名称重复或不适合生成命令，可在关联文件中查看。	\sBSP paths or names are duplicates or unsuitable for commands. See Related files.
+清理残留\s\s	Clean up\s\s
+有未保存的修改	Unsaved changes
+成功应用或重新扫描后，将丢弃尚未保存的配置、管理员或预设草稿。继续吗？	Applying changes or rescanning will discard unsaved settings, admin edits or preset drafts. Continue?
+
+# CrashStamp
+与密集尸潮的骨骼池耗尽样本位置相同。可在匹配版本勾选「大尸潮增强」复测。	Matches a known bone pool exhaustion sample in a large horde. On supported builds, try Horde boost.
+渲染时线程栈耗尽。请核对本局是否已启用「大尸潮增强」的 2 MiB 栈，并记录当时的地图和视角。	Stack exhausted during rendering. Check whether Horde boost enabled the 2 MiB stack. Note the map and camera angle.
+线程栈耗尽。需核对崩溃模块和复现条件，默认栈扩容不一定适用。	Thread stack exhausted. Check the module and reproduction steps. A larger default stack may not help.
+异常位置不能单独确定根因。	The exception location alone cannot identify the cause.
+模块未识别	Unknown module
+线程栈溢出	Stack overflow
+异常 0x	Exception 0x
+读取空地址	Null read
+读取异常	Read fault
+写入异常	Write fault
+执行异常	Execution fault
+访问异常	Access violation
+
+# CrowdPool
+当前 client.dll 与已验证的版本不符。请关闭大尸潮增强并使用常规档位。	Unverified client.dll version. Turn off Horde boost and use a standard tier.
+left4dead2_dlc3\\bin 已有 client.dll，请核对来源。管理器不会覆盖或移除其他文件。	client.dll already exists in left4dead2_dlc3\\bin. Check its source. Other files will not be overwritten or removed.
+没有找到 DLC 3 目录，请在 Steam 中检查本地文件。	DLC 3 folder missing. Verify local files in Steam.
+无法核对骨骼池临时文件版本，已保留现场。	Cannot verify temporary bone pool file version. Files kept.
+扩容副本校验失败，已取消启动。	Boost copy verification failed. Launch canceled.
+
+# Desktop
+界面缺少控件：	Missing control:
+全部内容	All content
+旧库 · 文件匹配	Legacy · matched
+旧库 · 全部包	Legacy · all packages
+Steam 创意工坊	Steam Workshop
+插件与平台	Plugins & platform
+配置文件	Config files
+地图与战役	Maps & campaigns
+本地附加内容	Local add-ons
+待核对	Review needed
+常规插件文件	Active folder
+停用插件文件	Disabled folder
+手动导入记录	Import history
+可切换的内容	Switchable
+可安装的旧包	Installable legacy
+我的收藏	Favorites
+全部插件文件	All plugin files
+有资源重叠	Resource overlaps
+程序未能继续运行。	The app could not continue.\s
+常用优先	Most used
+名称排序	Name
+最近修改	Last modified
+文件大小	File size
+全部状态	Any state
+已启用	Enabled
+已停用	Disabled
+可切换	Switchable
+可安装	Installable
+仅查看	View only
+可卸载	Removable
+已卸载	Uninstalled
+已恢复当前游戏目录。	Current game folder restored.
+路径已改变。重新扫描前，保留原目录的只读结果。	Path changed. Previous results remain read-only until you rescan.
+正在取消…	Canceling…
+偏好未保存，当前窗口仍可使用。	Could not save preferences. You can keep using this window.\s
+选择包含 left4dead2.exe 的游戏根目录	Select the folder containing left4dead2.exe
+无法打开 Steam 原页：	Could not open Steam:\s
+取消扫描	Cancel scan
+正在核对目录。扫描期间仍可查看上一次结果。	Checking the folder. Previous results remain available during the scan.
+正在读取本地文件…	Reading local files…
+未更换插件库，保留原扫描结果。	Library unchanged. Keeping the last scan.
+已断开外部插件库，游戏和安装源文件均未改动。	Library disconnected. Game and source files are unchanged.
+已连接外部插件库，尚未安装任何文件。	Library connected. No files installed.
+扫描已取消。	Scan canceled.
+仍显示上一份结果：	Still showing the previous results:\s
+扫描失败，仍显示：	Scan failed. Showing:\s
+扫描失败，请核对路径。	Scan failed. Check the path.
+\s  请重新扫描。	\s  Please rescan.
+扫描未完成	Scan incomplete
+开始扫描	Scan now
+重新扫描	Rescan
+请确认游戏路径后开始扫描	Confirm the game path and scan
+\s  ·   扫描完成\s\s	\s  ·   Scan complete\s\s
+\s秒     /\s\s\s\s\s	\ss     /\s\s\s\s\s
+\s项内容     /\s\s\s\s\s	\sitems     /\s\s\s\s\s
+\s组可切换     /\s\s\s\s\s	\sswitchable groups     /\s\s\s\s\s
+\s个包内资源	\sresources
+本地	Local
+\s个文件   ·\s\s\s	\sfiles   ·\s\s\s
+\s关	\schapters
+组已选内容	\sselected groups
+个插件文件	\splugin files
+项内容	\sitems
+已选内容里没有匹配项。可以清空搜索或返回原列表。	No matches in the selection. Clear search or return to the full list.
+没有找到受支持的内容，请核对游戏目录和扫描记录。	No supported content found. Check the game folder and scan log.
+点详情右上角的星标，将常用模组和插件放在这里。	Use the star in the details pane to keep frequently used mods and plugins here.
+拖入可信的 VPK、SMX 或 ZIP，也可用右上角的导入按钮。	Drop a trusted VPK, SMX or ZIP file, or use Import at the top right.
+没有匹配的结果。请尝试更短的关键词或重置筛选。	No matches. Try a shorter search or reset the filters.
+VPK 内部资源	VPK resources
+\s行	\srows
+\s ·  显示前 2,000 行，请缩小范围	\s ·  First 2,000 rows shown. Narrow your search.
+\s ·  部分索引	\s ·  Partial index
+没有对应文件记录。	No matching files.
+尚无可靠的功能说明。	No verified description yet.
+作者标注\s\s	Author\s\s
+查看识别依据  ⌄	Show evidence  ⌄
+\s个资源	\sresources
+修改于\s	Modified\s
+\s项资源重叠  →	\soverlaps  →
+取消收藏	Remove favorite
+加入收藏	Add favorite
+\r\n\r\nJSGME 旧包\s	\r\n\r\nJSGME legacy packages\s
+\s  ·   已匹配\s	\s  ·   Matched\s
+\s包 /\s	\spackages /\s
+\s个文件	\sfiles
+\r\nSourceMod 常规目录\s	\r\nSourceMod active folder\s
+\s  ·   停用目录\s	\s  ·   Disabled folder\s
+\r\n工坊本地包\s	\r\nLocal Workshop packs\s
+\s  ·   本地附加包\s	\s  ·   Local add-ons\s
+\r\n可编辑配置\s	\r\nEditable settings\s
+\s份   ·\s\s\s	\sfiles   ·\s\s\s
+\s个参数\r\n包内资源\s	\svariables\r\nPackage resources\s
+\s条	\sentries
+（部分索引）	\s(partial index)
+\r\n\r\n同一项可能出现在多个分类中。开关以清单或插件目录为准，未验证实际加载或线上订阅。常见原版地图默认从内容库隐藏，仍可在游戏文件中查找。	\r\n\r\nAn item may appear in several categories. Switches reflect the add-on list or plugin folder. Loading and subscriptions have not been verified. Common stock maps are hidden from the library but remain in Game files.
+扫描无额外提示。资源重叠和历史日志请查看检查中心。	No additional scan notes. See Diagnostics for resource overlaps and past logs.
+本次扫描记录	Scan log
+
+# Diagnostics
+需核对	Review
+建议检查	Check
+参考	Info
+不同\s\s\s\s	Different\s\s\s\s
+相符\s\s\s\s	Match\s\s\s\s
+\s处\n\s\s\s\s	\splaces\n\s\s\s\s
+导入并启用后，有\s	After importing and enabling,\s
+\s对内容可能互相覆盖。资源路径相同，但大小或目录 CRC 不同。\n	\spairs may overlap. Paths match but sizes or directory CRCs differ.\n
+\n仅列出前 10 对。	\nFirst 10 pairs only.
+\n如有疑问，请先取消并核对来源。	\nIf unsure, cancel and check the source.
+本次只能检查部分资源路径，无法排除其他重叠。	Only some paths could be checked. Other overlaps are possible.
+清单中两项都已启用。	Both entries are enabled in the list.
+清单中至少一项已停用或状态未知。	At least one entry is disabled or unknown.
+重复资源	Duplicate resources
+\n相同路径\s	\nMatching paths:\s
+\s处。其中\s	\s. Of these,\s
+\s处大小或目录 CRC 不同。	\sdiffer in size or directory CRC.
+\n仅列出前 40 条。	\nFirst 40 entries only.
+若游戏表现异常，可先停用其中一项再测试。资源路径重合不能单独证明发生了冲突。	If the game misbehaves, disable one item and test. A shared path alone does not prove a conflict.
+目录大小与 CRC 相同。共享资源可能是作者有意打包的，通常无需处理。	Sizes and CRCs match. Shared resources may be intentional and usually need no action.
+部分资源路径超长或超出索引上限，重叠检查结果不完整。	Some paths are too long or exceed the index limit. Overlap check incomplete.
+依赖	Dependencies
+Bill 外观缺少已启用的共享资源	Bill skin needs enabled shared resources
+已识别外观\s	Detected skin\s
+\s依赖工坊项目\s	\srequires Workshop item\s
+先在 Steam 中核对共享资源的订阅和下载。	Check the shared resource’s subscription and download in Steam first.
+请启用依赖项，或停用此外观。	Enable the dependency or disable this skin.
+\s ·  仅检测到战役清单	\s ·  Manifest only
+此包包含战役说明，但未发现 BSP 地图文件。	Campaign description found without BSP map files.
+请核对作者的分卷说明。分卷地图可能把清单和地图放在不同的 VPK 中。	Check the author’s instructions. Campaign manifests and maps may be in different VPKs.
+文件检查	File check
+\s ·  特殊文件条目	\s ·  Special files
+包内目录含脚本程序、二进制文件或异常路径。管理器没有提取或运行它们。	Package contains scripts, binaries or unusual paths. The manager did not extract or run them.
+请在包内资源中核对路径和来源，仅保留可信的内容。	Review paths and sources in package resources. Keep only trusted content.
+（	\s(
+）	)
+\s ·  插件前置未就绪	\s ·  Missing dependencies
+在插件安装中选择这个插件，预览补齐前置。	Select this plugin under Install plugins to preview adding its dependencies.
+\s ·  存在同名插件	\s ·  Plugin name collision
+核对这些文件的版本与用途，避免同名插件切换时互相覆盖。	Check file versions and purposes to avoid overwriting plugins when switching.
+已略过链接或较大的历史错误日志\s	Skipped linked or large error logs\s
+\s   ·    出现\s	\s   ·    Seen\s
+\s次	\stimes
+历史日志	Past logs
+SourceMod 错误日志中提及这个文件名。出现次数包含调用栈中的重复引用。\n\n	SourceMod error logs mention this file. Count includes repeated stack references.\n\n
+历史引用不代表当前故障。若仍有异常，可定位最新的相关日志并核对日期、插件版本与依赖。	Past references do not prove a current issue. If problems persist, check the latest relevant log, date, plugin version and dependencies.
+部分 SourceMod 历史错误日志无法读取。	Could not read some SourceMod error logs.
+备份	Backup
+有变更等待核对	Changes need review
+请打开备份与撤销，核对最近的操作。	Review the latest operation in Backups & undo.
+清单缺失	Missing file
+addonlist.txt 中登记的文件未在常规位置找到。	An addonlist.txt entry is missing from its usual location.
+请先排除 Steam 尚未完成的下载。如果已卸载，可点本页的「清理残留」核对清单和配图。	Wait for Steam downloads to finish. For uninstalled items, use Clean up to review list entries and images.
+先确认 Steam 已下载完成。暂时无法核对这条记录的归属，建议检查原始安装来源。	Check that Steam has finished downloading. Owner unknown. Check the original source.
+预览图残留	Leftover thumbnail
+在工坊目录找到了数字 ID 的预览图，没有找到对应的 VPK。	Found a numeric Workshop thumbnail without a matching VPK.
+确认下载已经完成后，可点「清理残留」核对并清理。	After downloads finish, use Clean up to review and remove it.
+清单内有记录，未在常规位置找到	Listed but missing from the usual location
+扫描提示	Scan notes
+请检查相关文件与权限。解决后重新扫描。	Check the files and permissions, then rescan.
+
+# FileBrowser
+本地模组	Local mod
+创意工坊	Workshop
+战役地图	Campaign maps
+下载地图	Downloaded maps
+游戏配置	Game configs
+插件配置	Plugin configs
+插件目录	Plugins
+停用插件	Disable plugin
+插件日志	Plugin logs
+媒体文件	Media
+按名称	Name
+最大优先	Largest first
+最新优先	Newest first
+按类型	Type
+所有类型	All types
+相对路径	Relative path
+类型	Type
+字节	Bytes
+修改时间	Modified
+记录文件状态	Take a snapshot
+记录游戏目录中每个文件的相对路径、大小和修改时间。记录用于对比，不含可以还原的文件内容。	Record relative paths, sizes and modification times in the game folder. The snapshot is for comparison only and contains no restorable files.
+\n\n将替换\s	\n\nReplaces the snapshot from\s
+\s的上次记录。	.
+\n\n开始记录吗？	\n\nTake snapshot now?
+JSGME 旧包	JSGME legacy packages
+上次记录\s\s	Last snapshot\s\s
+记录路径、大小与时间，对比之后的文件变化。	Record paths, sizes and times to compare changes later.
+退出查重	Exit duplicates
+退出对比	Exit comparison
+根目录   /\s\s\s	Root   /\s\s\s
+正在核对当前目录及子目录的模组、插件和地图…	Checking mods, plugins and maps in this folder and subfolders…
+正在记录全目录文件状态…	Taking a full folder snapshot…
+正在比对游戏文件…	Comparing game files…
+正在读取目录…	Reading folder…
+正在读取  ·  可随时取消	Reading  ·  Cancel anytime
+已读取\s	Read\s
+已记录\s	Recorded\s
+\s个文件的状态，未复制游戏文件。	\sfiles. Game files were not copied.
+读取已取消，可点击刷新。	Read canceled. Refresh to try again.
+已取消	Canceled
+无法完整读取，未产生对比结果。	Read incomplete. No comparison made.
+此范围没有匹配的重复包。	No duplicate packages match this view.
+当前筛选范围没有变化。	No changes match these filters.
+此目录为空或没有符合筛选条件的文件。	Folder empty or no matches.
+\s组相同内容    ·\s\s\s\s	\sidentical groups    ·\s\s\s\s
+\s个文件    ·    旧库副本可能仍有用途	\sfiles    ·    Legacy copies may still be useful
+与记录对比    新增\s	Since snapshot    New\s
+\s   变化\s	\s   Changed\s
+\s   缺失\s	\s   Missing\s
+\s个文件夹    /\s\s\s\s	\sfolders    /\s\s\s\s
+\s个文件    /\s\s\s\s	\sfiles    /\s\s\s\s
+\s   ·    跳过\s	\s   ·    Skipped\s
+\s个不可访问项	\sinaccessible
+\s   ·    已到索引上限	\s   ·    Index limit reached
+编辑参数	Edit settings
+查看所属内容	Show owner
+双击进入文件夹或定位文件	Double-click to open a folder or locate a file.
+只读预览	Preview
+按行筛选文本或内部文件名	Filter lines or internal file names
+筛选内容	Filter contents
+匹配\s	Matched\s
+\s行    /    共\s	\slines    /    Total\s
+计算 SHA-256   ·\s\s\s	Computing SHA-256   ·\s\s\s
+已计算 SHA-256   ·\s\s\s	SHA-256 ready   ·\s\s\s
+已取消指纹计算。	Hash canceled.
+
+# FileInspection
+此文件类型仅提供定位和校验。	This file type supports location and verification only.
+文件已经变化，请先刷新。	File changed. Refresh first.
+VPK 资源目录	VPK resources
+\s项    ·    只读索引	\sitems    ·    Read-only index
+（部分）	\s(partial)
+\s   ·    有外部分卷	\s   ·    External volumes
+文件位置\s\s\s\s	Location\s\s\s\s
+仅核对文件头与段目录，未加载插件代码。格式有效不能证明文件可信或能在当前环境运行。	Only the header and section directory were checked. Plugin code was not loaded. Valid format cannot guarantee trust or compatibility.
+\s   ·    只读数值预览	\s   ·    Read-only numeric preview
+内容不适合作为文本预览。	Unsuitable for text preview.
+文本预览    ·    不执行文件中的指令	Text preview    ·    No commands executed
+\s   ·    显示前 25,000 行	\s   ·    First 25,000 lines
+［已隐藏可能含凭据的整行］	[Line hidden because it may contain credentials]
+预览时文件发生变化，请刷新后重试。	File changed during preview. Refresh and retry.
+没有找到匹配的内容。	No matching content.
+\n显示已截断，请进一步筛选。	\nResults truncated. Refine your filter.
+正在按内容核对\s\s	Comparing contents of\s\s
+相同\s	Identical\s
+
+# Files
+游戏根目录	Game folder
+缺失	Missing
+仅可浏览游戏目录内的普通文件。	Only regular files in the game folder are accessible.
+目录外的文件或链接不可打开。	Cannot open links or files outside the folder.
+请输入当前游戏目录内的路径。	Enter a path in this game folder.
+地址必须位于当前游戏目录内。	Address must be inside this game folder.
+没有关联文件。	No linked files.
+关联文件位于当前游戏目录之外。	Linked file outside this game folder.
+文件夹	Folder
+文件	File
+请选择普通文件。	Select a regular file.
+文件已变，请刷新目录。	File changed. Refresh the folder.
+读取过程中发生变化，请重试。	File changed while reading. Retry.
+需完整扫描游戏目录后才能记录文件状态。	Scan the entire game folder before taking a snapshot.
+请刷新后再记录状态。	Refresh before taking a snapshot.
+已有其他窗口更新了文件记录。	Another window updated the snapshot.
+目录扫描不完整，暂不判断缺失。	Scan incomplete. Missing files cannot be assessed.
+无法识别原有文件记录。	Unrecognized snapshot format.
+文件记录已损坏。	Damaged snapshot.
+无效的文件记录。	Invalid snapshot.
+原有文件记录不完整。	Incomplete previous snapshot.
+新增	New
+变化	Changed
+
+# Flight
+开始时间	Start time
+渲染	Renderer
+方案	Plan
+秒	\ss
+游戏已用地址_字节	Game_address_bytes
+最大连续空闲_字节	Largest_free_block_bytes
+渲染进程私有_字节	Renderer_private_bytes
+\s· 骨骼池 4 MiB	\s· Bone pool 4 MiB
+\s· 骨骼池待确认	\s· Bone pool pending
+旅馆	Hotel
+主菜单	Main menu
+统计未完整	Partial stats
+待还原	Recovery pending
+异常退出	Abnormal exit
+工坊待核对	Check Workshop
+手动停止	Manual stop
+未完成	Incomplete
+正常退出	Normal exit
+\s· 渲染错误\s	\s· Renderer errors\s
+低1%_x10	1%_low_x10
+P99_微秒	P99_us
+渲染错误	Renderer errors
+累计帧数	Total frames
+脚本步	Script step
+阶段	Phase
+存活	Alive
+峰值	Peak
+前方	Ahead
+预留	Reserved
+已生成	Spawned
+尝试	Attempts
+等待次数	Waits
+目标	Target
+本轮上限	Stage limit
+线程栈状态无效。	Invalid thread stack status.
+原版不记录按需纹理。	Stock mode has no on-demand texture readings.
+读数列数不符。	Unexpected reading column count.
+读数无效。	Invalid reading.
+无效的纹理记录。	Invalid texture record.
+记录长度错误。	Invalid record length.
+记录列数错误。	Invalid record column count.
+骨骼池状态无效。	Invalid bone pool status.
+工坊状态无效。	Invalid Workshop status.
+记录超出范围。	Record out of range.
+尸潮记录无效。	Invalid horde record.
+时间线无效。	Invalid timeline.
+采样阶段无效。	Invalid capture phase.
+整局曲线长度错误。	Invalid full-run trend length.
+整局采样间隔无效。	Invalid full-run sample interval.
+整局曲线数据无效。	Invalid full-run trend data.
+记录格式未知，原文件已保留。	Unknown record format. Original kept.
+记录数量不符。	Record count mismatch.
+记录发生变化，已保留。	Record changed. Kept.
+有一份记录不可读，已保留原文件。	Unreadable record. Original file kept.
+记录超出限制。	Record limit exceeded.
+
+# GameStack
+启动程序和已验证版本不匹配，无法临时扩容线程栈。	Launcher version not verified. Cannot increase the thread stack for this session.
+启动文件或备份与本局不符，已保留现场。请检查 bin\\DeskRender 中的原件。	Launcher or backup differs from this run. Files kept. Check originals in bin\\DeskRender.
+无法核对启动副本版本，保留原件与还原记录。	Launcher copy unverified. Original and recovery record kept.
+线程栈副本校验失败，未启动游戏。	Stack copy verification failed. Game not started.
+
+# GeneratedFiles
+在启用目录	In active folder
+同名插件待核对	Check same-name plugin
+已移除	Removed
+未安装	Not installed
+插件已移除	Plugin removed
+尚未确定	Unknown
+\s等\s	\sand more\s
+\s个	\sitems
+可能共用	Possibly shared
+谨慎处理	Handle with care
+数据库	Databases
+日志	Logs
+翻译	Translations
+游戏数据	Game data
+配置	Settings
+插件	Plugin
+组件	Component
+数据文件	Data file
+已不在	Gone
+未发现	Not found
+随包有变化	Bundled file changed
+安装自带	Bundled
+记录后新增	New since snapshot
+已有变化	Modified
+记录时已有	In snapshot
+已存在	Exists
+预期路径	Expected
+安装文件	Installed
+未归属	Unassigned
+运行文件	Runtime
+管理器的安装记录包含这个文件。	This file appears in the manager’s installation record.
+插件也有写入线索，可能在运行时更新。\n	Plugin code may also update it at runtime.\n
+此文件在记录后出现变化，未匹配到已知写入路径。可能来自游戏、其他插件或手动操作。	Changed since the snapshot. No known write path matches. May come from the game, another plugin or manual edits.
+代码指向该路径，当前未找到对应文件。	Plugin code refers to this path. No file found yet.
+在记录后出现，路径与插件的写入调用一致。	Appeared after the snapshot at a path used by a plugin write call.
+记录时就有此文件，之后大小或修改时间发生变化。	Existed at snapshot time. Size or modification time changed.
+路径与插件写入调用一致，无法确认最初由谁创建。	Matches a plugin write path. Original creator unknown.
+\n按动态路径规则匹配。	\nMatched using a dynamic path rule.
+\n发现同名插件，但当前版本或内容无法与旧记录对应。请核对后再处理。	\nPlugin name matches but version or contents do not match the record. Review first.
+\n已知安装包也含此路径，请核实原件。	\nA known package also includes this path. Check the original.
+关联插件已从磁盘移除。	Linked plugin removed from disk.
+可能由多个插件或版本共用。	May be shared by plugins or versions.
+这是动态路径。? 表示一位数字，* 表示可变部分。游戏结束后按 F5 核对实际位置。	Dynamic path. ? matches one digit and * matches a variable part. Press F5 after playing to check.
+当前没有可定位的文件。是否生成还取决于插件设置、加载状态和触发条件。	No file to locate yet. Creation depends on plugin settings, loading and triggers.
+数据库可能保存玩家进度，请先完整备份。	Databases may contain player progress. Back them up in full first.
+可能包含权限或服务器设置，请保留。	May contain permissions or server settings. Keep this file.
+日志可能包含玩家信息，本页不读取正文。	Logs may contain player data. This page skips their contents.
+请通过插件卸载或备份与撤销处理。	Use Uninstall or Backups & undo.
+归属不明，先核对用途。	Unknown origin. Check the file’s purpose first.
+路径关联无法证明写入者。清理前请退出游戏并保留备份。	A matching path cannot identify the writer. Exit the game and back up before cleanup.
+动态路径过多，只列出已核对的部分。	Too many dynamic paths. Showing verified entries only.
+关联文件过多，只列出已核对的部分。	Too many linked files. Showing verified entries only.
+生成文件记录无法读取，已保留原件。仍可查看当前路径。	Cannot read generated file records. Original kept. Current paths remain available.
+游戏目录已重建，之前的记录未参与对比。	Game folder recreated. Previous records excluded from comparison.
+部分位置无法核对。已跳过链接、无权访问或超出范围的文件，列表可能不完整。	Some locations could not be checked. Links, inaccessible files and out-of-scope paths were skipped. Results may be incomplete.
+搜索插件或路径	Find plugin or path
+搜索插件、文件名或路径	Find plugins, files or paths
+查看目录	Open folder
+游戏文件 ↗	Game files ↗
+需要留意	Review needed
+分类	Category
+找到文件	File found
+完整路径或规则	Full path or pattern
+关联来源	Linked source
+依据	Evidence
+清理提醒	Cleanup advice
+部分记录需要复核	Some records need review
+自\s	Since\s
+\s起    ·    新增\s	\s·    New\s
+\s   ·    变化\s	\s   ·    Changed\s
+记录游戏前的文件状态	Take a snapshot before playing
+有插件已移除，关联文件仍留在磁盘上。	Removed plugins left files on disk.
+退出游戏后按 F5 对比。卸载后可筛选“插件已移除”。	Press F5 after exiting to compare. Filter by “Plugin removed” after uninstalling.
+可先查看已知路径。记录后再按 F5，区分新增文件和已有文件。	Review known paths now. Take a snapshot and press F5 later to see new files.
+更新基准	New baseline
+记录当前	Snapshot
+用当前状态替换对比起点。建议先导出清单。	Replace the baseline with the current state. Export the list first.
+记录文件的大小和修改时间，不会修改游戏。	Record sizes and modification times without changing the game.
+全部插件	All plugins
+\s ·  已移除	\s ·  Removed
+运行	Runtime
+随包	Bundled
+预期	Expected
+显示全部	Show all
+复核残留\s\s	Leftovers\s\s
+返回全部插件和状态	Return to all plugins and states
+查看关联插件已移除、磁盘上仍有的文件。会清空当前搜索和插件筛选。	Show files left by removed plugins. Clears the search and plugin filters.
+没有符合当前条件的文件。	No files match these filters.
+暂未找到与插件写入路径匹配的文件。	No matching plugin writes found.
+暂无仍在磁盘上的安装记录。	No recorded installation files remain.
+没有尚未找到的预期路径。	All expected paths accounted for.
+切到“全部插件”查看未归属文件。	Select All plugins for unassigned files.
+暂未发现其他变化。	No other changes found.
+记录当前状态后，才能对比未知来源的变化。	Take a snapshot to track changes from unknown sources.
+导出符合筛选的全部分类，共\s	Export all filtered categories,\s
+\s条路径，包含关联依据。	\spaths with evidence.
+查找插件留下的文件	Find files left by plugins
+暂未找到对应的文件。部分插件的写入位置只能在运行时确定，请切到全部插件查看未归属的变化。	No file found yet. Some paths are only known at runtime. Select All plugins to review unassigned changes.
+运行文件与插件代码的写入位置相符。预期路径只作参考。管理器不会自动删除这些文件。	Runtime files match write locations in plugin code. Expected paths are hints. The app will not delete these files automatically.
+暂时无法确认来源	Source unknown
+安装包   ·\s\s\s	Package   ·\s\s\s
+文件位置	Location
+预期路径规则	Expected path pattern
+复制规则	Copy pattern
+复制路径	Copy path
+文件来源	Source
+随附安装包	Bundled package
+关联插件	Linked plugin
+预期路径没有对应的文件。	No file at the expected path.
+文件已变化，请按 F5 重新扫描。	File changed. Press F5 to rescan.
+更新对比基准？	Update baseline?
+将从现在开始对比，当前的新增和变化标记会重置。已记录的插件关联仍会保留。\n\n需要留存这份结果时，请先导出清单。	Compare from now on? New and changed markers reset. Plugin links stay in place.\n\nExport the list first if you need these results.
+为新的游戏目录建立记录？	Start a snapshot for this new game folder?
+此目录已重新创建。继续会替换原有的生成文件记录，包括旧的插件关联。游戏文件和操作备份都不会改变。	Folder recreated. Continuing replaces previous snapshots and old plugin links. Game files and backups stay intact.
+正在记录文件大小和修改时间…	Recording file sizes and modification times…
+已记录文件状态，游戏结束后按 F5 对比。	Snapshot saved. Press F5 after playing to compare.
+
+# GeneratedRecord
+生成文件记录不属于当前目录。	Generated file records belong to a different folder.
+生成文件记录日期无效。	Invalid snapshot date.
+生成文件记录不完整。	Incomplete generated file record.
+生成文件路径或时间无效。	Invalid generated file path or time.
+插件关联记录过多。	Too many plugin links.
+插件标识损坏。	Damaged plugin ID.
+路径线索数量异常。	Invalid path hint count.
+路径线索无效。	Invalid path hint.
+生成文件记录末尾有多余信息。	Unexpected data after generated file records.
+文件记录不完整或数量过多，保留原始记录。	Snapshot incomplete or too large. Original kept.
+游戏目录已重建，请重新扫描。	Game folder recreated. Rescan.
+记录体积过大。	Snapshot too large.
+生成文件记录过大。	Generated file snapshot too large.
+记录不可用，请重新扫描。	Snapshot unavailable. Rescan.
+另一个窗口已更新记录，请重新扫描。	Another window updated the snapshot. Rescan.
+插件已变化，请重新扫描。	Plugin changed. Rescan.
+文件在记录前已改变，请刷新列表。	File changed before capture. Refresh the list.
+游戏目录已重建，请在生成文件页重新记录。	Game folder recreated. Take a new snapshot in Generated files.
+生成文件记录未更新，请到生成文件页复核。	Snapshot not updated. Review Generated files.
+
+# Help
+插件生成文件	Generated files
+插件安装与前置	Plugin dependencies
+管理员与本机 UID	Admins & local ID
+地图和战役	Maps & campaigns
+插件和旧包	Plugins & packages
+导入 VPK 与 SMX	Import VPK & SMX
+查找和批量切换	Search & batch edit
+第一次使用	Getting started
+L4D2 Desk   ·   使用指南	L4D2 Desk   ·   User guide
+按标题或正文搜索  (Ctrl + F)	Search titles or text  (Ctrl + F)
+搜索指南	Search guide
+使用指南	User guide
+没有找到相关章节	No matching topics
+换一个关键词，或清空搜索框查看全部章节。	Try a different search or clear the field to show all topics.
+
+# HordePlan
+黑色狂欢节 · 高速公路	Dark Carnival · Highway
+沼泽激战 · 乡村	Swamp Fever · Plank Country
+暴风骤雨 · 密尔城	Hard Rain · Milltown
+教区 · 码头	The Parish · Waterfront
+短暂时刻 · 河畔	The Passing · Riverbank
+牺牲 · 码头	The Sacrifice · Docks
+毫不留情 · 公寓	No Mercy · Apartments
+坠机险途 · 小巷	Crash Course · Alleys
+死亡丧钟 · 收费公路	Death Toll · Turnpike
+静寂时分 · 花房	Dead Air · Greenhouse
+血腥收获 · 森林	Blood Harvest · Woods
+刺骨寒溪 · 高山小溪	Cold Stream · Alpine Creek
+临死一搏 · 废物场	The Last Stand · Junkyard
+不支持这个战役起点。	Unsupported campaign start.
+本地守护	Local guard
+分批尸潮	Waves
+阶梯压测	Stress test
+尸潮模式或数量不受支持。	Unsupported horde mode or count.
+分批和阶梯测试使用固定起点。	Wave and stress tests have fixed start points.
+无法识别尸潮方案。	Unknown horde plan.
+尸潮参数格式无效。	Invalid horde parameters.
+限制过高的导演上限，不主动刷怪	Limit excessive Director caps without spawning
+分批生成\s	Spawn in waves:\s
+\s只，保留队友火力	\sinfected, teammates fire normally
+分三档增加负载，控制队友开火，结束后自动退出	Three stages, controlled teammate fire, automatic exit
+本次标识无效。	Invalid run ID.
+缺少或无法读取内置尸潮脚本。	Built-in horde script missing or unreadable.
+等待读数	Waiting
+正在补充	Refilling
+等待空位	Waiting for slots
+已完成	Complete
+守护中	Guard active
+已停止 · 场景不符	Stopped · Wrong scene
+等待可用出生点	Waiting for spawn points
+已停止 · 达到限制	Stopped · Limit reached
+已停止 · 上限不可用	Stopped · No limit available
+已停止 · 找不到出生点	Stopped · No spawn points
+已手动结束	Stopped manually
+无法核对本地脚本指纹。	Cannot verify local script hash.
+无法核对本地脚本记录。	Cannot verify local script record.
+脚本版本发生变化。	Script version changed.
+已还原渲染组件。临时读数不完整，已保留，请检查\s	Renderer restored. Incomplete readings kept. Check\s
+
+# HordeUI
+确认本局设置	Confirm launch settings
+开始快测	Run test
+启动尸潮	Start horde
+返回	Back
+运行中请勿更新或验证游戏文件。	Avoid updating or verifying game files during this run.
+\s  ·   测试后自动退出	\s  ·   Auto-exit
+\s  ·   启动前自检	\s  ·   Self-test
+本局使用窗口模式，仅限未启用 VAC 的服务器。如需进入受 VAC 保护的服务器，请先退出游戏，等待原版组件还原后，再通过 Steam 正常启动。	Windowed. Use only on servers with VAC disabled. For a VAC-protected server, exit the game, wait for the original files to be restored and relaunch through Steam.
+尸潮规则	Horde rules
+调低过高的导演上限，不刷怪、不清场。换图后守护结束。	Lowers excessive Director limits without spawning or clearing infected. Ends on map change.
+分三档加压，队友暂停开火。	Three stages. Teammates stop firing.
+无敌、无限弹药，停止导演刷怪。	Invulnerability and unlimited ammo. Director spawns off.
+本局开启作弊指令，临时运行 VScript，帧率上限 120。	Local cheats and temporary VScript enabled. 120 FPS cap.
+大尸潮增强   ·   仅本局	Horde boost   ·   This run
+骨骼池扩至 4 MiB，默认线程栈扩至 2 MiB。	4 MiB bone pool and 2 MiB default thread stack.
+确认两项生效后才运行脚本。	The script waits for both checks to pass.
+不改变刷怪量。	Spawn count unchanged.
+高负载仍可能卡顿或崩溃。	Heavy load may still cause stalls or crashes.
+高清纹理按需加载   ·   仅本局	HD textures on demand   ·   This run
+首屏加载后再回收闲置贴图。后台预取下一批原图，错过时同步补读，仍可能短暂停顿。不匹配的贴图照常加载。	Release idle textures after initial loading. Prefetch originals in the background. Misses load synchronously and can briefly stall. Unmatched textures load normally.
+left4dead2.exe 和 bin\\dxvk_d3d9.dll	left4dead2.exe and bin\\dxvk_d3d9.dll
+退出后自动还原	Automatic recovery on exit
+临时替换\s	Temporarily replaces\s
+，原件保存在 bin\\DeskRender。	. Originals in bin\\DeskRender.
+客户端另用临时副本。	Uses a temporary client copy too.
+异常中断后可在启动页手动还原。	After an interruption, restore manually from Launch & render.
+查看帧率	Show FPS
+查看尸潮	Show horde
+末次存活	Last alive
+当前存活	Alive now
+导演上限	Director cap
+生成成功	Spawns
+游戏内渲染   ·   32 位	In game   ·   32-bit
+原版渲染   ·   32 位	Stock   ·   32-bit
+独立渲染   ·   64 位	Renderer   ·   64-bit
+未连接独立进程	No external process
+随游戏进程运行	In game process
+未检测	Not detected
+仅查看游戏地址空间	Game address space only
+原版对照仅记录游戏地址空间	Stock mode records game address space only
+未连接独立渲染组件，无法读取桥接帧率。	No external renderer connected. Bridge FPS unavailable.
+\s· 等待本地战役	\s· Waiting for campaign
+先在主菜单等待工坊加载，再进图。暂停、读图或脚本未就绪时可能没有读数。	Wait for Workshop in the main menu before loading a map. Readings may pause during loading, pause or script startup.
+\s  ·   已生成\s	\s  ·   Spawned\s
+\s  ·   目标\s	\s  ·   Target\s
+\s  ·   导演上限\s	\s  ·   Director cap\s
+读数暂停	Paused
+阶梯完成，等待游戏退出	Stages complete. Waiting for game exit
+末次\s	Last\s
+存活\s	Alive\s
+\s  ·   峰值\s	\s  ·   Peak\s
+\s  ·   前方\s	\s  ·   Ahead\s
+\s  ·   预留\s	\s  ·   Reserved\s
+尸潮控制	Horde controls
+检查并启动	Check & start
+仅本次关闭 VAC，启用本地作弊指令。退出后清理脚本。	VAC off and local cheats on for this run only. Script removed on exit.
+不额外刷怪，只限制导演生成。	Limit Director spawns without adding infected.
+边打边补充，直到达到总数。	Refill during play until the total is reached.
+分三档加压，结束后自动退出。	Three stages, then automatic exit.
+180  ·  轻量	180  ·  Light
+300  ·  均衡	300  ·  Balanced
+420  ·  高负载	420  ·  Heavy
+720  ·  自动增强	720  ·  Auto boost
+780  ·  自动增强	780  ·  Auto boost
+战役起点	Campaign start
+预计三档	Three stages
+同场预算	Budget
+计划总数	Total planned
+当前选择。	Current selection.
+本机战役起点\s\s	Local campaign start\s\s
+\s    ·     本地单人     ·\s\s\s\s\s	\s    ·     Local solo     ·\s\s\s\s\s
+\s    ·     沿用已启用的模组	\s    ·     Current mods
+三档目标	Stage targets
+只调低过大的上限，保留更低的设置	Lower high caps only. Keep lower limits.
+累计\s	Total\s
+\s只，分批进入战场	\sinfected in waves
+约 42 秒游戏时间，逐档增加负载	About 42 game seconds with rising load
+约 32 秒游戏时间，逐档增加负载	About 32 game seconds with rising load
+不主动刷怪，不清场。存活和近 6 秒减员共用预算。其他脚本可能绕过导演上限。只守护选定的第一张地图，换图后结束。	No spawning or clearing. Living infected and losses in the last 6 seconds share the budget. Other scripts may exceed the Director cap. Guard ends on map change.
+每批最多尝试\s	Up to\s
+\s只。存活量与近 6 秒减员合计达到预算后暂停补充。打完由你退出，长时间没有进展会停止。	\sattempts per wave. Pauses when living infected plus losses over 6 seconds reach the budget. Exit manually when done. Stops after prolonged inactivity.
+队友停止移动和开火，测试结束后等待游戏自动退出。读图和等待时间取决于帧率，未达到目标会保留实际读数。	Teammates stay still and hold fire. Wait for automatic exit. Loading and wait times vary with FPS. Actual counts are saved even if below target.
+\s本局启用无敌和无限弹药，停止导演自动刷怪。	\sInvulnerability and unlimited ammo for this run. Director spawns disabled.
+本局自动启用 4 MiB 骨骼池和 2 MiB 线程栈。	Automatic 4 MiB bone pool and 2 MiB thread stack this run.
+本局启用大尸潮增强。	Horde boost active this run.
+累计目标小于同场预算。	Total below concurrent budget.
+请等待工坊加载和自动进图。	Wait for Workshop and automatic map loading.
+未找到可用的战役起点。请在 Steam 核对本地文件。	No campaign start found. Verify local files in Steam.
+缺少可用的高速公路地图。请先核对游戏文件，或在本地守护选择其他起点。	Highway unavailable. Verify game files or choose another start in Local guard.
+核对压测设置	Review stress test
+核对启动设置	Review launch
+
+# Installation
+独立文件  ·  已检查	Standalone  ·  Checked
+手动导入  ·  SMX	Imported  ·  SMX
+本地扩展  ·  Windows	Local extension  ·  Windows
+本地补丁  ·  SourceScramble	Local patch  ·  SourceScramble
+需处理	Review
+缺前置	Missing dependencies
+选择 JS-MODS 或它的上一级目录，管理器只读取安装源。	Select JS-MODS or its parent folder. Source files are read only.
+选择外部插件库 JS-MODS 或包含它的目录	Choose external JS-MODS or its parent folder
+基础组件	Platform
+检查独立插件的前置	Check standalone dependencies
+SourceMod 插件 (*.smx)|*.smx	SourceMod plugin (*.smx)|*.smx
+已检查独立 SMX，尚未写入游戏。	Standalone SMX checked. Game unchanged.
+已按文件内容匹配本地完整包，避免重复安装。	Matched the full local package by contents to avoid a duplicate installation.
+已识别的插件、前置与平台	Plugins, dependencies and platform
+Windows 插件平台已就绪	Windows plugin platform ready
+首次安装会自动带上平台	First install includes the platform
+需要检查 Windows 插件平台	Check Windows plugin platform
+已核对 MetaMod + SourceMod 文件，实际加载请在游戏中确认。	MetaMod and SourceMod files verified. Check loading in game.
+从下方选择插件，缺少的平台和必需前置会一起安装。	Choose a plugin below. Missing platform files and required dependencies install together.
+请检查游戏目录和本地库。	Check the game folder and local library.
+外部插件库不可用	External library unavailable
+尚未找到 Windows 插件平台	Windows plugin platform missing
+连接包含 Windows 平台的插件库后，就能随插件一起安装。	Connect a library with the Windows platform to install it alongside a plugin.
+外部库\s\s	External\s\s
+本地插件	Local plugins
+\s ·  优先本地\s	\s ·  Local first\s
+重选插件库…	Reselect…
+管理插件库…	Manage library…
+选择插件库…	Select library…
+\n更换或断开，不删除文件。	\nReplace or disconnect without deleting files.
+从游戏外的文件夹读取插件包	Read packages outside the game folder
+只装平台	Platform only
+查看问题	Review
+没有匹配的插件，请换个关键词或筛选状态。	No matching plugins. Try another search or filter.
+未发现本地插件。\n也可以选择单个 SMX 检查前置。	No local plugins.\nOpen an SMX file to inspect dependencies.
+可选装	Optional
+一起安装	Install together
+插件库中没有可识别的插件	No recognized plugins in this library
+添加本地插件	Add local plugins
+选择 JS-MODS 文件夹，或打开一个 SMX 文件。安装前会检查平台和必需前置，原件留在游戏外。	Choose a JS-MODS folder or an SMX file. Platform and dependencies are checked before installation. Originals stay outside the game.
+定位文件	Locate
+查看文件	Files
+\s 已就绪	\s Ready
+核对加载入口和平台文件。保留已有配置，不会修改游戏的启动选项。	Check the loader and platform files. Current settings and game launch options stay unchanged.
+含 Windows DLL，仅在信任本地来源时安装。	Includes Windows DLLs. Install only from a trusted source.
+已检查本地包的补丁配置和安装位置。	Local patch settings and target paths checked.
+已检查\s\s	Checked\s\s
+回调	Callback
+\s ·  含回调接口	\s ·  Includes callbacks
+\s ·  SMX 声明	\s ·  SMX metadata
+\s ·  外部插件库	\s ·  External library
+处理后重新扫描，再检查前置。	Resolve issues and rescan, then recheck requirements.
+下一步预览清单，确认后写入。	Review the file list next. Confirm to write.
+文件已核对，请在游戏中确认加载。	Files verified. Check loading in game.
+查看已安装	View installed
+
+# Journal
+[未完成]\s	[Incomplete]\s
+请把管理器解压到游戏目录之外，保留旁边的备份文件夹。	Extract the manager outside the game folder. Keep the backup folder next to it.
+备份区与游戏目录重叠。	Backup and game folders overlap.
+备份状态冲突，已停止。	Backup state conflict. Stopped.
+上次操作未完成。请先进入“备份与撤销”恢复。	Previous operation incomplete. Recover it in Backups & undo first.
+还原点与当前目录不匹配。	Restore point belongs to a different folder.
+还原点数据无效。	Invalid restore point data.
+无效的操作记录。	Invalid operation record.
+安装还原点与清单不一致。	Installation restore point differs from the manifest.
+管理员操作与目标不符。	Admin operation does not match the target.
+目标与操作不符。	Operation does not match the target.
+插件导入目标无效。	Invalid plugin import target.
+配置文件超出允许范围。	Configuration outside the allowed area.
+安装还原点的目录数有误。	Invalid folder count in the installation restore point.
+还原点中存在范围外的目录。	Folder outside the permitted area in the restore point.
+还原点有多余数据。	Unexpected data at the end of the restore point.
+有未完成的变更。请打开“备份与撤销”检查恢复计划。	Unfinished changes. Check the recovery plan in Backups & undo.
+\n与导入记录的指纹不符，来源待核实。	\nFile differs from the import record. Check its source.
+由本程序导入，文件内容与记录一致。\n原文件：	Imported by this app. File matches the record.\nOriginal file:\s
+\n批次：	\nBatch:\s
+\n清单状态不代表实际加载。\n	\nList status alone cannot confirm loading.\n
+未能读取本机备份记录：	Could not read local backup records:\s
+变更记录过大。	Change record too large.
+测试程序不允许对真实安装写入。	Tests cannot write to a real installation.
+请先关闭游戏、专用服务器和 JSGME。检查到：	Close the game, dedicated server and JSGME first. Detected:\s
+另一个管理器窗口正在操作，请稍后重新扫描。	Another manager window is busy. Rescan later.
+备份已损坏，或当前 Windows 账户无法读取。	Backup damaged or unreadable under this Windows account.
+备份内容不匹配，已停止。	Backup contents do not match. Stopped.
+预览之后配置有变动。	Settings changed since preview.
+变更为空或超过单批上限。	Empty change set or batch limit exceeded.
+管理记录或 JSGME 索引已变化，请重新扫描。	Manager records or JSGME index changed. Rescan.
+预览后目录已有变化，请重新检查前置。	Folder changed since preview. Recheck dependencies.
+导入凭据已变化，不能移出。	Import record changed. Cannot remove.
+卸载目标已变化。	Uninstall target changed.
+文件预览已失效。	File preview expired.
+新增项来源无效。	Invalid source for new file.
+缺少已核对的插件平台。	Verified plugin platform missing.
+插件停用目录异常。	Invalid disabled plugin folder.
+无法新建目录或目录已被占用。请重新扫描。	Cannot create folder or target busy. Please rescan.
+备份编号超出范围。	Backup ID out of range.
+备份目录已存在。	Backup folder already exists.
+应用后校验失败。	Verification failed after applying changes.
+旧管理器记录已变化。	Legacy records changed.
+操作未完成，请保留备份，在“备份与撤销”中检查。\n	Operation incomplete. Keep the backup and check Backups & undo.\n
+操作未完成，已回退本次变更。\n	Operation incomplete. Changes rolled back.\n
+外部修改或文件缺失，停止恢复，不覆盖当前内容：	External changes or missing files. Recovery stopped without overwriting:\s
+旧管理器索引已变，不能自动撤销。请先核对旧库与备份。	Legacy index changed. Check the library and backup before undoing manually.
+备份标记缺失。	Backup marker missing.
+文件已被其他程序还原或移走，请先核对。	File already restored or moved by another program. Check it first.
+恢复期间文件已改变。	File changed during recovery.
+恢复后校验失败。	Verification failed after recovery.
+可撤销记录已改变，请刷新后重试。	Undo record changed. Refresh and try again.
+
+# LaunchGuide
+增强待确认	Boost pending
+骨骼池 4 MiB · 栈 2 MiB · 已加载	4 MiB bone pool · 2 MiB stack · Loaded
+骨骼池 4 MiB · 已加载	4 MiB bone pool · Loaded
+仅观察 · 启动项由游戏决定	Monitor only · Game launch options
+窗口模式   ·   仅限未启用 VAC 的服务器	Windowed   ·   VAC-disabled servers only
+窗口模式，仅限未启用 VAC 的服务器。	Windowed. VAC-disabled servers only.
+从外部启动的游戏不受此页选项控制。	Options here do not control games launched elsewhere.
+本页启动时会添加 -insecure。进入受 VAC 保护的服务器前，请退出游戏以关闭外置渲染，等待原版组件还原后，再通过 Steam 正常启动游戏。	This page adds -insecure. Before joining a VAC-protected server, exit the game to stop external rendering. Wait for restoration, then relaunch through Steam.
+启动方式对比	Compare modes
+游戏本体始终是 32 位	The game always runs in 32-bit
+外置渲染仅限未启用 VAC 的服务器。进入受保护的服务器前，请退出游戏，等待还原后通过 Steam 启动。	External rendering requires VAC to be off. For protected servers, exit the game, wait for restoration, then launch through Steam.
+点击「选用」切换渲染方式。回到主界面后再启动游戏。	Choose a renderer here, then launch from the main window.
+当前仅可查看。请在游戏退出并完成还原后再选择启动方式。	View only. Exit the game and wait for recovery before choosing a mode.
+启动方式	Launch mode
+适用场景	Best for
+运行方式与准备	How it works and what you need
+Steam 启动	Play on Steam
+沿用 Steam 设置	Steam options
+原生 D3D9	Native D3D9
+独立渲染	External renderer
+独立渲染 · DXVK	External · DXVK
+正常游玩、加入服务器。	Regular play and joining servers.
+保留游戏原有渲染，排查模组或崩溃。	Check mods or crashes with stock graphics.
+高清贴图、模型多，游戏地址空间紧张。	HD textures and models using too much game address space.
+对比两种图形接口的稳定性和帧时间。	Compare stability and frame times across APIs.
+从左侧启动。不会附加实验组件或更改 VAC 选项。	Launch from the sidebar. No experimental components or VAC changes.
+只记录地址占用与退出情况，没有独立渲染帧率。	Records address space and exit status. No external FPS readings.
+由独立进程处理图形资源。组件已内置。	Included renderer handles graphics in a separate process.
+需要 Vulkan 驱动和 DXVK 3.2.1 官方包。启动前自动自检。	Needs Vulkan drivers and the official DXVK 3.2.1 archive. Tests before launch.
+左侧入口	Sidebar
+运行中	Running
+已选择	Selected
+选用	Use
+窗口模式   ·   原版对照和两种外置渲染	Windowed   ·   Stock and two external renderers
+仅限未启用 VAC 的服务器。旅馆模式先等工坊加载，快测结束后自动退出。	VAC-disabled servers only. Hotel waits for Workshop. Quick test exits automatically.
+「大尸潮增强」临时启用 4 MiB 骨骼池和 2 MiB 默认线程栈。单独开启不改刷怪量。720 和 780 档自动开启。	Horde boost temporarily uses a 4 MiB bone pool and 2 MiB default stack. Spawn rates stay unchanged. The 720 and 780 tiers enable it automatically.
+
+# LegacyScanner
+需要本地游戏根目录	Local game folder required
+无法安全访问游戏目录：	Cannot safely access the game folder:\s
+旧库读取中断：	Legacy library read interrupted:\s
+外部插件库不可用。	External library unavailable.
+请选择本机固定磁盘上的插件库文件夹。	Choose a plugin library on a local fixed drive.
+外部库需与游戏目录分开。游戏内的 JS-MODS 已自动扫描。	Keep the external library outside the game folder. The built-in JS-MODS folder is scanned automatically.
+不安全的路径分段	Unsafe path segment
+跳过重解析点：	Skipped reparse point:\s
+文件与目录类型不符：	Unexpected file or folder type:\s
+未能核对\s	Could not verify\s
+：	:\s
+旧索引或日志过大	Legacy index or log is too large
+旧库位置必须是游戏根目录内独立的一级子目录	The legacy library must be a separate folder directly under the game root.
+旧库核对\s\s	Legacy library check\s\s
+跳过链接或异常目录名	Skipped a link or invalid folder name
+一次最多选择含 1024 个插件包的目录。	Select a folder with up to 1,024 plugin packages.
+没有找到插件包。请选择包含多个插件文件夹的 JS-MODS 目录。	No plugin packages found. Choose the JS-MODS folder containing the plugin folders.
+核对外部插件库\s\s	Checking external library\s\s
+此处没有识别出可用的 Windows 安装包，请检查插件库层级。	No Windows packages found. Check the selected library level.
+\s ·  已跳过链接或异常路径	\s ·  Skipped link or invalid path
+已跳过链接或异常路径：	Skipped link or invalid path:\s
+\\  ·  范围外，未核验	\\  ·  Out of scope, unchecked
+\s ·  目录未能读取	\s ·  Folder unreadable
+一致	Identical
+\s· 停用目录	\s· Disabled folder
+\s· 常规目录	\s· Active folder
+目标缺失	Target missing
+内容不同	Content differs
+未核验	Unchecked
+JSGME 旧包：	JSGME package:\s
+未见有效序号	No valid number
+序号\s	No.\s
+未见可读安装日志	No readable installation log
+安装日志与包内路径相符\s	Installation log matches package paths\s
+\n同路径、长度及 SHA-256 一致\s	\nMatching path, size and SHA-256:\s
+\s项	\sitems
+\s ·  缺少\s	\s ·  Missing\s
+\s ·  不同\s	\s ·  Different\s
+\s ·  未核验\s	\s ·  Unchecked\s
+。	.
+外部插件库  ·\s\s	External library  ·\s\s
+\n匹配 SMX：常规目录\s	\nMatching SMX in active folder:\s
+，停用目录\s	, disabled folder:\s
+\nLinux 平台发行记录仅作历史线索，不计入当前 Windows 平台或插件归属。	\nLinux releases are listed for reference only. Windows platform and plugin ownership use Windows packages.
+\n文件一致不代表已在游戏中加载。	\nA file match alone cannot confirm in-game loading.
+来自外部插件库  ·\s\s	From external library  ·\s\s
+来自 JSGME 旧库：	From JSGME library:\s
+反查 SourceMod 常规与停用目录…	Checking active and disabled SourceMod folders…
+SourceMod 插件，旧包归属待确认。	SourceMod plugin. Legacy package unknown.
+未在可核验的 Windows 旧包中找到同路径、同内容的文件。目录位置不代表实际加载状态。	No identical file with the same path in verified Windows packages. Folder placement alone cannot confirm loading.
+
+# Library
+地图战役   ·\s\s\s	Campaigns   ·\s\s\s
+图	M
+坊	W
+设	C
+基	S
+件	P
+包	A
+请输入本地绝对路径，例如 D:\\SteamLibrary\\steamapps\\common\\Left 4 Dead 2	Enter an absolute local path, e.g. D:\\SteamLibrary\\steamapps\\common\\Left 4 Dead 2
+请选择本地游戏根目录（内含 left4dead2 子目录）。不扫描网络、符号链接或联接路径。	Select a local game folder containing left4dead2. Network paths, symbolic links and junctions are skipped.
+读取 JSGME 与 SourceMod…	Reading JSGME and SourceMod…
+旧管理器索引不可用，保持只读：	Legacy index unavailable. Read-only:\s
+检查附加内容与战役…	Checking add-ons and campaigns…
+整理开关、资源覆盖与本地设置…	Checking switches, resource overrides and local settings…
+此旧包还没有中文用途说明，请核对原包名与关联文件。	No description available. Check the package name and related files.
+用途根据旧包标签整理，非本次游戏加载结果。	Based on legacy labels. Actual loading has not been verified.
+
+# ManagementUI
+选择一批可信文件，或一个 ZIP	Choose trusted files or one ZIP
+模组、插件与压缩包 (*.vpk, *.smx, *.zip)|*.vpk;*.smx;*.zip|地图与模组 (*.vpk)|*.vpk|独立插件 (*.smx)|*.smx|ZIP 压缩包 (*.zip)|*.zip	Mods, plugins and archives (*.vpk, *.smx, *.zip)|*.vpk;*.smx;*.zip|Maps and mods (*.vpk)|*.vpk|Plugins (*.smx)|*.smx|ZIP archives (*.zip)|*.zip
+正在校验或写入，请等待操作完成。	Checking or writing files. Wait for completion.
+导入一批 VPK、SMX 或一个 ZIP。可拖入窗口，模组与插件请分开。	Drop VPKs, SMXs or one ZIP here. Keep mods and plugins separate.
+\nVPK 暂不可用\s\s\s\s	\nVPK unavailable\s\s\s\s
+无法切换	Cannot switch
+来源或依赖无法可靠确认，保留只读。	Source or dependencies unverified. View only.
+先预览，只更新清单，保留订阅与文件。	Preview first. Only the list changes. Files and subscriptions stay in place.
+先核对影响，确认后再变更。	Review the impact and confirm before applying.
+开关不可用，仍可核对后卸载本地副本。	Switch unavailable. You can still review and remove the local copy.
+停用保留文件。卸载只清理本地，退订请到工坊原页。	Disabling keeps files. Uninstalling removes local files only. Unsubscribe in the Workshop.
+停用保留文件。卸载会备份并清理文件及清单记录。	Disabling keeps files. Uninstalling backs up and removes files and list entries.
+停用保留配置。卸载前可查看整组插件及关联文件。	Disabling keeps settings. Review the whole plugin group and related files before removal.
+等待清单同步	Waiting for list sync
+清单未列出这项。等工坊加载完成，退出游戏后重新扫描。	Missing from list. Let Workshop finish loading, then exit and rescan.
+正在处理，请稍候。	Working. Please wait.
+路径或内容已变化，请重新扫描。	Path or content changed. Rescan.
+旧管理器记录无法核对，暂时只读。	Legacy records unverified. View only.
+检查前置…	Check dependencies…
+。查看前置后一起启用。	. Review dependencies and enable them together.
+\n卸载保护\s\s	\nRemoval safeguard\s\s
+备份与撤销	Backups & undo
+变更预览	Preview changes
+游戏目录\s\s\s	Game folder\s\s\s
+\n备份目录\s\s\s	\nBackup folder\s\s\s
+关闭	Close
+取消	Cancel
+我已确认该账号需要高权限，游戏、服务端和 JSGME 均已关闭。	This account needs elevated permissions. The game, dedicated server and JSGME are closed.
+我已核对恢复范围，游戏、服务端和 JSGME 均已关闭。	I checked what will be restored. The game, dedicated server and JSGME are closed.
+我已核对变更与来源，并关闭游戏、专用服务器和 JSGME。	I checked the changes and sources. The game, dedicated server and JSGME are closed.
+\n\n确认后会创建一个还原点。保留旧库原件，切换回 JSGME 管理前请先按顺序撤销。	\n\nConfirm to create a restore point. Keep original packages. Undo changes in reverse order before using JSGME again.
+查看文件清单	View file list
+新建目录  ·\s\s	New folders  ·\s\s
+文件变更  ·\s\s	File changes  ·\s\s
+返回摘要	Summary
+放回已移出的文件\s\s\s	Put removed files back\s\s\s
+还原原始配置\s\s\s	Restore original settings\s\s\s
+还原清单原始字节\s\s\s	Restore exact add-on list\s\s\s
+移回\s\s\s	Move back\s\s\s
+备份后移出游戏\s\s\s	Back up and remove from game\s\s\s
+取消预览	Cancel preview
+正在核对文件、备份与来源，尚未修改游戏…	Checking files, backups and sources. Game unchanged…
+当前目录暂无待撤销的操作	Nothing to undo for this folder
+恢复上次未完成的操作	Recover interrupted operation
+撤销最近一次操作	Undo last change
+首次确认变更时才会创建备份。已撤销的记录不再参与恢复。	Backups begin when you first confirm a change. Undone entries are excluded from recovery.
+\n\n只处理本程序记录的文件。遇到外部修改会停止，不覆盖现有内容。\n还原点：	\n\nOnly recorded files will be handled. Recovery stops if it finds external changes. No overwrite.\nRestore point:\s
+\n\n更早的操作（按顺序逐次撤销）\n	\n\nEarlier changes (undo latest first)\n
+确认恢复	Restore
+确认撤销	Confirm undo
+\n\n变更前会校验来源和现有文件。请保留程序旁的 L4D2Desk-Data 文件夹，不要与旧管理器同时改动。	\n\nThe app verifies sources and existing files before changes. Keep L4D2Desk-Data next to the app. Avoid simultaneous edits in the legacy manager.
+清理残留	Clean up
+备份并清理	Back up & clean
+备份并卸载	Back up & uninstall
+备份并应用	Back up & apply
+确认高权限授权	Grant elevated access
+移除	Remove
+确认移除管理员	Remove admin
+确认保存权限	Save permissions
+确认安装	Install
+确认停用	Disable
+确认启用	Enable
+正在复核已写入的文件…	Rechecking written files…
+正在应用\s\s\s\s	Applying\s\s\s\s
+\s   ·    请勿关闭程序或启动游戏。	\s   ·    Keep the app open and the game closed.
+已关闭预览，未执行变更。	Preview closed. No changes made.
+处理中…	Working…
+正在核验、备份和应用。请勿关闭程序或启动游戏。	Verifying, backing up and applying. Keep the app open and the game closed.
+已撤销最近一次操作，文件已核对。	Last change undone. Files verified.
+已清理失效的清单记录	Removed stale list entries
+已清理\s	Cleaned\s
+，已更新清单	. List updated
+。若仍在订阅，Steam 可能重新下载。	. Steam may download it again if still subscribed.
+。可在备份中撤销。	. Undo in Backups & undo.
+变更已应用，文件已核对。重启游戏后请确认实际效果。	Changes applied and verified. Restart the game to check the result.
+已取消预览，未写入。	Preview canceled. Nothing written.
+操作未完成，请核对提示。	Operation incomplete. Check the message.
+操作未完成	Operation incomplete
+需要核对临时目录	Check temporary folder
+
+# Navigation
+没有找到该文件或目录。	File or folder not found.
+
+# Notebook
+\s开启   ·\s\s\s	\sOn   ·\s\s\s
+\s停用	\sOff
+请输入 1 到 42 个字符的名称。	Enter a name of 1–42 characters.
+请选择有效的开关或数值参数。	Select valid switches or numeric settings.
+预设标识无效。	Invalid preset ID.
+个人设置的项目数量不正确。	Invalid item count in preferences.
+无效的内容标识。	Invalid content ID.
+个人设置格式不同，无法安全修改。	Unsupported preference format. Cannot edit safely.
+个人设置存在无法识别的额外数据。	Unexpected data in preferences.
+已达到 20,000 项标记或 150 套预设的上限。	Limit reached (20,000 marks or 150 presets).
+个人设置已超过 8 MB，请精简预设。	Preferences exceed 8 MB. Reduce preset size.
+个人设置已超过 8 MB。	Preferences exceed 8 MB.
+个人设置不可写，请检查备份目录并重新扫描。	Cannot write preferences. Check the backup folder and rescan.
+其他窗口正在保存，请稍后重试。	Another window is saving. Try again shortly.
+请在当前内容库中选择条目。	Select an item from the current library.
+已有同名预设，请更换名称。	Preset name already used. Choose another.
+找不到这套预设，请重新扫描。	Preset not found. Please rescan.
+
+# Parameters
+UZI|MP5|MAC|木喷|铁喷|M16|三连发|AK47|SG552|一代连喷|二代连喷|木狙|军狙|鸟狙|AWP|M60|榴弹	Uzi|MP5|Silenced SMG|Pump shotgun|Chrome shotgun|M16|Burst rifle|AK-47|SG 552|Auto shotgun|Combat shotgun|Hunting rifle|Military sniper|Scout|AWP|M60|Grenade launcher
+小手枪|马格南|电锯|斧头|平底锅|砍刀|棒球棒|撬棍|球拍|警棍|武士刀|吉他|小刀|球棍|铁铲|草叉|盾牌	Pistol|Magnum|Chainsaw|Fire axe|Frying pan|Machete|Baseball bat|Crowbar|Cricket bat|Tonfa|Katana|Guitar|Knife|Golf club|Shovel|Pitchfork|Shield
+燃烧瓶|土制炸弹|胆汁瓶	Molotov|Pipe bomb|Bile jar
+医疗包|电击器|燃烧弹药包|高爆弹药包	First aid kit|Defibrillator|Incendiary ammo|Explosive ammo
+止痛药|肾上腺素	Pain pills|Adrenaline
+放弃所有未保存修改	Discard all unsaved edits
+撤回这次对所有配置文件的编辑，保留磁盘中的值。继续吗？	Discard edits across all config files and keep the values on disk?
+已将本文件中提供了默认值的参数填入草稿。预览确认后才会写入。	Defaults loaded into the draft where available. Preview and confirm to write.
+\s份配置   ·\s\s\s	\sconfigs   ·\s\s\s
+\s个数值参数	\snumeric settings
+\s个匹配参数	\smatches
+跟随配置|禁用|允许	Use config|Disable|Allow
+仅目标|目标队伍|所有人	Target only|Team|Everyone
+不干预|手动加入|自动加入|手动和自动	No change|Manual|Auto|Both
+总是复活|不复活|允许复活	Always respawn|Never|Allow
+每次出生|创建或复活	Every spawn|Join or respawn
+不发装备|按槽位|按队伍水平	None|By slot|By team level
+不提示|聊天栏|屏幕中央|弹出菜单	Off|Chat|Center|Menu
+关闭|开启	Off|On
+关闭|更多|无限	Off|More|Unlimited
+兼容模式|强制显示	Compatible|Force visible
+关闭|聊天窗|屏幕中下|游戏提示	Off|Chat|Lower center|Game hint
+幸存者|感染者|双方	Survivors|Infected|Both
+屏幕中心|屏幕中下	Center|Lower center
+出生装备	Starting gear
+勾选允许随机分配的装备。全部取消表示该槽位不发装备。	Check items to allow random selection. Clear all to leave this slot empty.
+填入草稿	Use in draft
+全选	Select all
+选中全部装备	Select all equipment
+清空	Clear
+不发放此类装备	No equipment in this slot
+没有匹配的参数	No matching settings
+更换关键词或清除搜索，未保存的修改仍保留。	Try a new search or clear it. Unsaved changes will be kept.
+变量名  ·\s\s	Variable  ·\s\s
+参数说明  ⌄	Details  ⌄
+收起说明  ⌃	Hide details  ⌃
+其他配置也设置了此项\s\s\s\s	Also set in other config files\s\s\s\s
+还原	Revert
+还原至文件中的\s	Restore file value\s
+默认	Default
+填入默认值\s	Use default\s
+选装备	Gear
+按名称勾选装备，不用手算数值	Select items by name to calculate the value automatically.
+% 赞成	% yes
+\s   ·    原值\s	\s   ·    Original\s
+没有匹配的参数。	No matching settings.
+请检查\s	Check\s
+\s个参数   ·\s\s\s	\ssettings   ·\s\s\s
+修改后可一次预览多个文件的变更。	Preview changes across files after editing.
+\s项修改待保存	\sunsaved changes
+
+# Permissions
+预留位置	Reserved slot
+基础管理	Basic admin
+踢出玩家	Kick
+封禁玩家	Ban
+解除封禁	Unban
+处置玩家	Slay
+更换地图	Change map
+修改变量	Change cvars
+执行配置	Run configs
+管理聊天	Chat
+发起投票	Start votes
+设置密码	Set password
+远程控制	Remote console
+作弊命令	Cheats
+自定义1	Custom 1
+自定义2	Custom 2
+自定义3	Custom 3
+自定义4	Custom 4
+自定义5	Custom 5
+自定义6	Custom 6
+
+# PluginCatalog
+内置安装清单无效。	Invalid built-in manifest.
+禁止写入受保护的插件。	Protected plugin. Write blocked.
+独立插件目标过长。	Standalone plugin target too long.
+文件不在内置安装清单。	File missing from built-in manifest.
+安装目标路径异常或过长。	Invalid or excessively long install path.
+同名文件占用安装目录。	Installation folder blocked by a file of the same name.
+
+# PluginDetails
+从本地管理员配置读取用户组、权限和权限覆盖规则。	Reads groups, permissions and overrides from local admin files.
+向管理员列出可用命令和帮助信息。	Lists commands and help available to admins.
+提供 SourceMod 管理菜单，其他插件可在这里添加菜单项。	Provides the SourceMod admin menu and entries from other plugins.
+限制短时间内重复发送的聊天消息。	Limits repeated chat messages.
+提供基础封禁管理命令。	Provides basic ban commands.
+提供管理员聊天、通知与公告功能。	Adds admin chat, notices and announcements.
+管理玩家的文字聊天和语音发言权限。	Controls player access to text and voice chat.
+提供服务器管理、玩家管理等基础命令。	Provides basic server and player management commands.
+提供当前地图、剩余时间等常用信息查询。	Shows the current map, time remaining and other common details.
+提供基础的管理员投票功能。	Provides basic admin votes.
+供其他插件保存和读取玩家偏好设置。	Lets other plugins store and retrieve player preferences.
+提供可由管理员调用的娱乐效果。	Adds fun effects triggered by admins.
+提供娱乐玩法的投票命令。	Adds votes for special gameplay effects.
+提供对指定玩家执行管理操作的命令。	Lets admins perform actions on specific players.
+为具有相应权限的玩家保留服务器席位。	Reserves server slots for players with the required permissions.
+提供由管理员触发的游戏内声音播放功能。	Lets admins play sounds in the game.
+预先从 SQL 数据库载入管理员权限信息。	Preloads admin permissions from SQL.
+异步从 SQL 数据库查询管理员权限信息。	Queries SQL for admin permissions asynchronously.
+通过投票选择下一张地图。	Selects the next map by vote.
+允许玩家为下一轮地图投票提名候选地图。	Lets players nominate candidates for the next map vote.
+随机选择服务器的下一张地图。	Chooses the next map at random.
+汇总玩家的换图请求，满足条件后发起换图投票。	Starts a map vote once enough players request a change.
+提供管理 SQL 管理员记录的命令。	Adds commands to manage admin records in SQL.
+为关联插件提供角色模型与外观管理的基础功能。	Provides model and appearance management for dependent plugins.
+用外观提示队友已处于黑白状态。	Shows when a teammate is on their last life.
+管理 Source Scramble 扩展使用的配置，供依赖它的功能包使用。	Manages Source Scramble settings for dependent packages.
+负责组合包中的 M60 游戏内补给规则。	Controls M60 resupply in this bundle.
+负责组合包中的榴弹发射器游戏内补给规则。	Controls grenade launcher resupply in this bundle.
+此文件与以下旧包中的同路径文件 SHA-256 一致：\n	SHA-256 matches the same file path in these legacy packages:\n
+\s ·  整包	\s ·  Full package
+\n目录位置不代表插件已在游戏中加载。	\nFolder placement alone cannot confirm in-game loading.
+多个旧包包含同一份文件，无法确定是由哪一个包安装的。	Several packages contain this file. Its original installer is unknown.
+按模块名称与旧包归属整理，非运行检测。	Based on module name and package membership. Not tested in game.
+这是所属功能包的用途，不是单独加载测试结果。	Describes the package as a whole. This file has not been tested separately.
+
+# PluginRemoval
+已部署模块被改名，请先核对原始版本。	Deployed module renamed. Check original version.
+组件内容已改变，无法确认所有权。	Contents changed. Cannot verify ownership.
+原有插件或扩展与本次安装共用文件，请通过备份与撤销回退。	An existing plugin or extension shares these files. Use Backups & undo.
+没有本工具安装的可移除文件。	No removable files installed by this app.
+部署清单发生变化，请重新检查。	Deployment manifest changed. Recheck.
+组件已变化或受保护，请重新扫描。	Component changed or protected. Rescan.
+这组包含修改过的专属配置，将加密备份后移除。	Edited settings exclusive to this group will be encrypted, backed up and removed.
+
+# PluginRules
+旧包目录包含链接，不能操作。	Legacy package folder contains a link. Operation blocked.
+旧包内包含链接，不能操作。	Legacy package contains a link. Operation blocked.
+包内有不受支持的目录：	Unsupported folder in package:\s
+仅允许自动换图的专用数据配置。	Only the auto map changer’s data configuration is allowed.
+包内有不受支持的路径或类型：	Unsupported path or type in package:\s
+包内文件过多或重名。	Too many files or duplicate names in package.
+文件存在硬链接或无法核验：	File hard-linked or unverified:\s
+文件为链接或无法验证链接数：	File linked or link count unknown:\s
+文件异常过大或插件为空。	File unusually large or plugin empty.
+发现重复的插件路径。	Duplicate plugin path.
+目标目录不存在或包含链接：	Target folder missing or linked:\s
+此包不属于允许操作的普通插件。	This package is outside the supported set of regular plugins.
+无法核对旧库索引，请重新扫描。	Cannot verify legacy index. Rescan.
+旧包目录与扫描时的库位置不符。	Legacy folder differs from the scanned library.
+包内文件不完整或已变化，请重新扫描。	Package files missing or changed. Rescan.
+插件文件与目录记录的功能不符，或包含共享核心、额外插件。	Plugin files do not match the listed function, or the package contains a shared core or extra plugins.
+多个包争用同一文件：	Multiple packages claim the same file:\s
+关联文件与插件不对应：	Related file does not match the plugin:\s
+常规和停用目录同时有同名插件，不能覆盖。	Same plugin in active and disabled folders. No overwrite.
+同一功能的插件分散在不同状态，不能拆分操作。	Related plugins have mixed states. Cannot split the group.
+不自动修复残缺包、未知文件或旧管理器已有安装记录的包。	No automatic repair for incomplete packages, unknown files or packages already recorded by the legacy manager.
+同名插件的 SHA-256 与旧包不同，保留只读。	SHA-256 differs from the legacy package. View only.
+插件位置有冲突或在扫描后发生变化。	Plugin location conflicts or changed after scanning.
+插件归属不唯一。	Plugin owner is ambiguous.
+保留现有文件，不覆盖或合并安装：	Keeping existing file. No overwrite or merge:\s
+关联文件缺失或内容不同：	Related file missing or different:\s
+基础平台及其自带组件受保护。	Base platform and bundled components are protected.
+此内容不使用插件开关。	This content has no plugin switch.
+旧包来源无法唯一核验，仅供查看。	Legacy package source is ambiguous. View only.
+仅支持已核对的普通可选功能；基础库、敏感操作、互斥版本及复杂包受保护。	Only verified optional plugins are supported here. Core libraries, sensitive actions, conflicting versions and complex packages are protected.
+保留只读：	View only:\s
+\n已在停用目录核对同名 SMX，SHA-256 与旧包常规目录一致：\n	\nDisabled SMX matches the active legacy file by name and SHA-256:\n
+按停用文件与旧包常规目录的内容匹配，用途来自旧包说明。	Disabled file matches the active legacy file. Description from legacy package.
+停用目录中的同名 SMX 与旧包「	Disabled SMX matches the active file in “
+」的常规插件 SHA-256 一致。恢复会处理整组插件。	” by SHA-256. Restoring affects the whole group.
+所选插件不属于本次可操作的扫描结果。	Selection is outside the current manageable scan results.
+所选插件、位置或操作已改变，请重新扫描。	Plugin, location or action changed. Rescan.
+插件状态或文件数量已变化，请重新扫描。	Plugin state or file count changed. Rescan.
+扫描后文件已变化，请重新扫描：	File changed after scanning. Rescan:\s
+预览时文件发生了变化，请重新扫描。	File changed during preview. Rescan.
+仅可卸载已部署的插件。	Only deployed plugins can be uninstalled.
+此组有修改过的配置。完整卸载会同时备份并移除它们。	This group has edited settings. A full uninstall backs up and removes them too.
+本地旧包：	Local legacy package:\s
+\n已核对本次扫描的 SHA-256；本地匹配不能验证作者身份或插件安全性。	\nSHA-256 verified for this scan. A local match proves neither authorship nor plugin safety.
+仅新增本包所列的缺失文件；不覆盖原文件，不安装额外依赖。	Adds missing listed files only. Existing files are kept and extra dependencies are excluded.
+整组切换\s	Switch group\s
+\s个 SMX；配置、源码与其他关联文件留在原位。	\sSMX files. Settings, source and related files stay in place.
+已检测到自定义配置，保留修改。	Custom settings detected. Edits kept.
+
+# PluginSetup
+Windows 插件平台	Windows plugin platform
+MetaMod:Source 与 SourceMod，负责加载游戏插件。	MetaMod:Source and SourceMod load game plugins.
+需要处理	Action required
+已就绪	Ready
+安装平台	Install platform
+补齐前置	Add dependencies
+安装并启用	Install & enable
+一起启用	Enable together
+启用插件	Enable plugin
+未导入	Not imported
+待安装	To install
+安装\s	Install\s
+跳过已就绪\s	Already active ·\s
+所需文件已在启用位置	Required files already active
+前置关系形成循环，请核对\s	Dependency cycle. Check\s
+SMX 元数据未通过检查。	Invalid SMX metadata.
+常规与停用目录存在同名文件，请手动核对。	Duplicate name in active and disabled folders. Review manually.
+位于插件子目录，请按原包说明核对。	Plugin in a subfolder. Check the original instructions.
+缺少本机导入记录，请先核对该文件的来源。	No local import record. Check the source first.
+需要导入 Windows 版 MetaMod 与 SourceMod。	Windows MetaMod and SourceMod required.
+本地库中没有这个前置，请先导入对应的完整插件包。	Dependency missing from library. Import the full package first.
+已有其他版本的平台文件，无法确认兼容性。保留\s	Different platform files installed. Compatibility unknown. Keeping\s
+已核对 MetaMod、SourceMod 及加载入口	MetaMod, SourceMod and loader verified
+安装源与清单不一致，可能缺文件、增加了组件或目录含链接。	Source differs from manifest. Check for missing files, extra components or links.
+无法核对本地包路径。	Cannot verify local package path.
+发现相同内容的多份插件，请保留一个版本。	Duplicate plugin contents. Keep one copy.
+常规与停用目录同时存在\s	Found in both active and disabled folders:\s
+同一插件已放在子目录，请先手动核对。	Same plugin in a subfolder. Review manually.
+已安装插件的代码信息无法读取。	Cannot read installed plugin metadata.
+同一插件出现多个版本。	Multiple versions of this plugin.
+停用目录中有同名文件。	Same file name in disabled folder.
+已根据内容识别改名文件\s	Renamed file identified by contents:\s
+另一目录有不同版本的\s	Another folder has a different version of\s
+发现已改名的内置模块，请先核对平台文件。	Renamed built-in module found. Check platform files.
+已存在不同内容，请先核对\s	Content differs. Check\s
+已安装插件的代码信息无法确认。	Cannot verify installed plugin metadata.
+，请导入完整本地包。	. Import the full local package.
+来源内容与清单不同，未授权自动写入\s	Source differs from manifest. Automatic write blocked:\s
+包内有混合的停用、启用或缺失状态，请先核对。	Mixed active, disabled or missing files in package. Check first.
+JSGME 仍有启用记录，先在原管理器核对，避免两边同时管理。	JSGME still lists this as active. Check there first to avoid managing it twice.
+前置由旧管理器接管，请先在原管理器核对。	Managed by the legacy app. Check the dependency there.
+此组件需要按原包整组启用。	Enable this component with the full package.
+库声明与实际提供的接口不匹配，请核对版本。	Library and provided interfaces disagree. Check the version.
+有多个文件声明了同一个库，请只保留一份。	Multiple files declare the same library. Keep one.
+存在多种可选版本，请先单独选装其中一个。	Several variants available. Choose one first.
+未找到能提供此库的插件，请导入作者指定的 SMX。	No plugin provides this library. Import the SMX specified by the author.
+内置平台不含这项扩展或默认将其停用，需按作者说明核对。	Extension missing or disabled by default. Check the author’s instructions.
+\s ·  平台组件	\s ·  Platform component
+平台组件缺失、已停用或版本不同，请核对\s	Platform component missing, disabled or different. Check\s
+停用目录中有同名平台组件，请核对。	Same platform component name in disabled folder. Check first.
+SourceScramble 补丁配置	SourceScramble patch settings
+接口\s	Interface\s
+接口 GetWitchNumber · 脚本按需调用	GetWitchNumber · used on demand
+接口 MC_SetNextMap · 脚本按需调用	MC_SetNextMap · used on demand
+访问 sv_maxplayers，需按服务器环境核对	Uses sv_maxplayers. Check server settings.
+内置\s	Built-in\s
+已安装互斥版本\s	Conflicting version installed:\s
+，请先卸载该版本。	. Remove it first.
+已发现另一种动态大厅组件，请先核对。	Another dynamic lobby component found. Check first.
+已按包内文件清单及 SHA-256 识别改名目录。	Renamed folder identified by package manifest and SHA-256.
+基础平台已就绪。若由本工具安装，可在备份与撤销中回退。	Base platform ready. If installed here, use Backups & undo to revert.
+组件包含扩展或补丁，不能只移动 SMX。	Includes extensions or patches. Moving the SMX alone is unsupported.
+\n前置检查\s\s\s	\nDependencies\s\s\s
+已按 SMX 内容核对所属包「	SMX contents match package “
+」。\n前置检查\s\s\s	”.\nDependencies\s\s\s
+包内附有管理员账号及权限设置，已保护。请先在管理员页核对自己的 Steam 身份。	Bundled admin accounts and permissions protected. Check your own Steam ID under Admins.
+此包替换内置封禁插件并带数据库，请先手动核对现有数据。	Replaces a built-in ban plugin and includes a database. Review existing data manually.
+请从游戏目录外选择独立 SMX，已有文件请在列表中选择。	Choose a standalone SMX outside the game folder. Select existing files from the list.
+此名称受保护，或文件类型不受支持。	Protected name or unsupported file type.
+本地有多个匹配版本，请从列表中手动选一个。	Multiple matches. Select one manually.
+本地已登记同名组件，内容不同。请核对原包版本。	Different component with the same name registered. Check the package version.
+已存在同名或同内容的插件，请从列表中选择。	Plugin with same name or contents found. Select it from the list.
+独立插件 · 仅检查静态声明与已知接口，请确认来源可信。	Standalone plugin · Static declarations and known interfaces only. Verify the source.
+请重新选择本机插件。	Reselect a local plugin.
+插件状态已变化。	Plugin state changed.
+「	“
+」仍被\s	” is still used by\s
+\s使用，请先停用依赖它的插件，或将它们一起选中。	\s. Disable dependent plugins first or select them too.
+安装环境已变化，请重新扫描。	Installation environment changed. Rescan.
+扫描后文件发生变化，请重新检查。	File changed after scanning. Check again.
+文件已经就绪，无需重复安装。	Files ready. Reinstall unnecessary.
+不能同时安装两种互斥版本，请保留一种。	Conflicting versions selected. Keep one.
+同一批次要求启用和停用同一个前置，请调整选择。	Same dependency requested both on and off. Adjust selection.
+外部插件库\s\s\s\s	External library\s\s\s\s
+\n只复制本次选用的文件，保留外部原件。	\nCopy selected files only. Keep external originals.
+仅移到停用目录，保留配置和其他配套文件。	Move to disabled folder only. Settings and related files stay in place.
+当前插件不可停用。	This plugin cannot be disabled now.
+插件已变化。	Plugin changed.
+保留\s\s\s\s	Keep\s\s\s\s
+\s   ·    已就绪	\s   ·    Ready
+前置不完整，已停止。	Missing required dependencies. Stopped.
+安装\s\s\s\s	Install\s\s\s\s
+\s   ·    独立 SMX	\s   ·    Standalone SMX
+\n仅安装此文件及已识别的必需前置。额外配置、动态依赖和游戏版本仍需核对作者说明。	\nOnly this file and known required dependencies will be installed. Check extra settings, dynamic dependencies and game version with the author’s guide.
+保留已有配置\s\s\s\s	Keep existing settings\s\s\s\s
+停用插件在预览期间发生变化。	Disabled plugin changed during preview.
+\s   ·    从停用目录移回	\s   ·    Return from disabled folder
+含本机 DLL 和加载配置。仅在信任来源时确认。不会运行插件、下载文件或更改 Steam 启动选项。	Contains native DLLs and loader settings. Only confirm for a trusted source. No plugin execution, downloads or Steam launch changes.
+可选项保持原状。已就绪表示磁盘文件通过核对，游戏内加载仍需单独确认。	Optional items kept as is. Ready means files verified on disk. Confirm loading in game.
+按清单操作\s\s\s\s	Follow manifest\s\s\s\s
+\s ·  新建\s	\s ·  Create\s
+\s个目录	\sfolders
+没有需要写入的文件。	No files to write.
+
+# Preferences
+设置版本不符	Settings version mismatch
+设置不完整	Incomplete settings
+插件库目录过长。	Library path too long.
+偏好文件格式不可用。本次选择仅在当前窗口生效。	Unsupported preferences. This selection only applies to the current window.
+请先选择游戏目录。	Select a game folder first.
+
+# PresetFile
+预设含有不支持的标识。	Preset contains an unsupported ID.
+参数标识或数值有误。	Invalid setting ID or value.
+预设文件超过 1 MB。	Preset exceeds 1 MB.
+请选择 .l4d2preset 预设文件。	Select a .l4d2preset file.
+无法识别这份预设的版本。	Unknown preset version.
+预设只允许独立的开关和数值项。	Only individual switches and numeric values are allowed.
+预设中的开关无效或重复。	Invalid or duplicate preset switch.
+预设中的参数无效或重复。	Invalid or duplicate preset setting.
+预设项目数量过多。	Too many preset items.
+预设包含无法识别的内容。	Unrecognized preset data.
+
+# Profiles
+将启用	Will enable
+将停用	Will disable
+新增 · 保留	New · Keep
+全部开关	All switches
+仅看差异	Differences
+工坊与本地	Workshop & local
+已勾选	Checked
+已将文件中的当前参数填入预设草稿，未包含配置页尚未保存的编辑。	Draft updated with current values from disk. Unsaved edits in Settings are excluded.
+导入玩法预设	Import preset
+L4D2 Desk 预设 (*.l4d2preset)|*.l4d2preset	L4D2 Desk preset (*.l4d2preset)|*.l4d2preset
+已导出预设\s\s\s\s	Preset exported\s\s\s\s
+已导出预设	Preset exported
+预设含名称、内容标识、所选开关与勾选的参数，不含实际游戏文件。\n\n	Includes the name, content IDs, switches and selected settings. Game files are excluded.\n\n
+\n\n在资源管理器中定位文件吗？	\n\nShow in File Explorer?
+删除预设	Delete preset
+仅删除本机的「	Delete the local preset “
+」和未保存的草稿。游戏中的文件和开关保持不变。继续吗？	” and unsaved draft? Game files and switches stay unchanged.
+预设已删除，游戏开关保持不变。	Preset deleted. Game states unchanged.
+我的玩法	My preset
+\s副本	\sCopy
+输入新名称后点击保存预设。原预设会保留。	Enter a new name and save. The original preset is kept.
+应用未保存的草稿	Apply unsaved draft
+这次会按当前勾选内容预览。应用后会重新扫描，未保存的预设草稿将丢弃。继续吗？	Preview the current selection? The rescan after applying will discard your unsaved preset draft.
+应用玩法预设   /\s\s\s	Apply preset   /\s\s\s
+尚未保存预设	Unsaved preset
+切换后将丢弃当前草稿。继续吗？	Switching presets discards the current draft. Continue?
+已读入预设草稿。先核对差异，再保存或应用。没有下载文件或修改游戏。	Draft loaded. Review changes before saving or applying. No downloads or game changes.
+更新同名预设	Replace preset
+将用当前的全部开关替换「	Replace all switches in “
+」，包括后来新增的项目。此操作只更新本机预设。继续吗？	” with the current selection, including recent additions? This updates only the local preset.
+已保存预设「	Saved preset “
+」。游戏开关保持不变。	”. Game states unchanged.
+\s个参数  ·\s\s	\ssettings  ·\s\s
+\s项变化	\schanges
+\s ·  跳过\s	\s ·  Skipped\s
+只保存开关	Switches only
+导入草稿。	Imported draft.
+勾选为启用。全开和全关只影响筛选结果。保存预设不改游戏文件。	Check to enable. All on/off affects filtered items only. Saving a preset leaves game files untouched.
+\s项暂不可用，应用时跳过。	\sunavailable. Skipped when applying.
+\s  后装项目默认保持不变。	\s  Newer items stay unchanged by default.
+草稿  ·\s\s	Draft  ·\s\s
+\s组开关    /    已选\s	\sgroups    /    Selected\s
+
+# Removal
+模组	Mod
+预览图	Thumbnail
+源码	Source code
+数据	Data
+已核对清理范围，并关闭游戏、专用服务器和 JSGME。	I reviewed the cleanup scope and closed the game, dedicated server and JSGME.
+会先备份，可撤销	Backed up first · Undo available
+先将文件备份到程序旁的 L4D2Desk-Data。与游戏同盘时，磁盘空间不会等量增加。	Backups go to L4D2Desk-Data next to the app. If it shares a drive with the game, free space will increase by less than the removed size.
+仅清理失效的清单记录	Only stale list entries
+\s  ·   更新清单	\s  ·   Update list
+\s  ·   备份约\s	\s  ·   Backup ≈\s
+前往退订  ↗	Unsubscribe ↗
+仅清理本地文件。保留订阅时 Steam 可能重新下载，请在工坊原页取消订阅。	Local removal only. Steam can download subscribed items again. Unsubscribe in the Workshop.
+本次保留   ·\s\s\s	Keeping   ·\s\s\s
+\s个关联文件   ·   可在“生成文件”中复核	\srelated files   ·   Review in Generated files
+\s   可能共用	\s   Possibly shared
+\s个文件也会保留。	\smore files will be kept.
+同名附属文件   ·   未确认归属，勾选后才会一并移除	Same-name files   ·   Owner uncertain. Check to remove them too.
+更新清单	Update list
+选择残留	Select leftovers
+这里只列出主文件已缺失的项目。请先确认下载或同步已经结束。	Only items missing their main file appear here. Confirm downloads and sync have finished.
+清空已选	Clear all
+下一页	Next
+上一页	Previous
+按文件名或工坊 ID 搜索，切换筛选会保留选择。	Find by file name or Workshop ID. Filters keep your selection.
+搜索文件名或工坊 ID	Find file or Workshop ID
+预览清理\s\s\s	Preview cleanup\s\s\s
+选前\s	First\s
+再选\s	Add\s
+全选匹配	All matches
+已选满 256 项。请先清理这一批，或取消部分勾选。	256 selected. Clean up this batch first or deselect some items.
+\s项，含搜索结果外的\s	\sitems, including\s
+\s项。预览会列出所有选中项目。	\soutside the results. Preview includes all selected items.
+没有匹配的残留文件。	No matching leftovers.
+
+# RenderBridge
+未找到本机游戏。	Local game not found.
+无法新建专用目录。已有内容将保留，请查看\s	Cannot create a dedicated folder. Existing files kept. Check\s
+缺少内置渲染组件，请使用完整发布版。	Embedded renderer missing. Use the complete release.
+当前目录缺少 bin 文件夹	Missing bin folder
+上次渲染组件尚未还原	Previous renderer not restored
+原版渲染文件缺失、版本不符或已有第三方组件	Original renderer missing, unsupported or replaced by a third-party component
+当前游戏版本尚未适配	Unsupported game version
+检测到其他 D3D9 组件，暂不混用	Another D3D9 component detected. Cannot combine.
+渲染进程仍在运行。	Renderer still running.
+原版对照不加载 Vulkan 桥。	Stock baseline skips the Vulkan bridge.
+骨骼池文件与游戏目录不匹配。	Bone pool file belongs to another game folder.
+线程栈与骨骼池不属于同一游戏目录。	Thread stack and bone pool refer to different folders.
+大尸潮档位需要先启用大尸潮增强。	Horde boost required at this tier.
+bin\\DeskRender 已有其他文件，未改动。	bin\\DeskRender contains other files. No changes.
+缺少同局骨骼池记录，未改动游戏。	Missing bone pool record for this run. Game unchanged.
+渲染记录与当前目录不匹配。请保留原件，勿覆盖。	Render record belongs to another folder. Keep the originals and avoid overwriting.
+渲染进程仍在退出，请稍后重试。	Renderer still exiting. Retry shortly.
+游戏文件已被外部修改，未覆盖。原件保留在\s	External changes detected. Original kept in\s
+日志与本次渲染不符，已保留。	Log belongs to another session. Kept.
+请检查骨骼池临时文件，已保留还原记录。	Check temporary bone pool files. Recovery record kept.
+已还原原版。渲染目录中仍有其他文件，请检查\s	Original restored. Other files remain in the render folder. Check\s
+快测只支持本地旅馆地图。	Quick test only supports the local hotel map.
+原版对照不能选用外置渲染或按需加载。	Stock baseline cannot use external rendering or on-demand loading.
+尸潮不能与旅馆模式同时运行。	Horde and hotel modes are mutually exclusive.
+请使用 Steam 登记的游戏目录。	Select the game folder registered with Steam.
+请先打开 Steam 并登录。	Start Steam and sign in.
+原版对照不加载外部渲染或按需纹理。	Stock baseline skips external rendering and on-demand textures.
+无法核对「	Cannot verify map “
+」地图，请先在 Steam 检查本地文件。	”. Verify local files in Steam first.
+游戏没有启动。	Game failed to start.
+启动参数不正确。	Invalid launch options.
+原版对照不支持纹理按需加载。	Stock baseline does not support on-demand textures.
+Vulkan 自检未通过。请检查显卡驱动，或选择 Direct3D 9。	Vulkan test failed. Check the graphics driver or select Direct3D 9.
+渲染自检仍在退出，已保留临时目录\s	Test still exiting. Temporary folder kept:\s
+自检超时，请检查显卡驱动。	Test timed out. Check graphics drivers.
+未检测到 DXVK 的 Vulkan 设备。	No DXVK Vulkan device detected.
+渲染自检未通过。	Renderer test failed.
+
+# RenderMonitor
+待确认	Pending
+常规加载	Standard loading
+恢复异常	Restore error
+开启预取	Prefetch on
+开启	On
+\s· 纹理待确认	\s· Textures pending
+\s· 纹理未匹配	\s· Texture mismatch
+\s· 纹理异常	\s· Texture error
+\s· 纹理预取	\s· Prefetch
+\s· 纹理按需	\s· On demand
+未找到可用贴图，已沿用常规加载。	No supported textures found. Using standard loading.
+等待纹理读数。	Waiting for texture readings.
+已释放\s	Released\s
+释放峰值\s	Peak release\s
+\sMiB   ·   预取命中\s	\sMiB   ·   Prefetch hits\s
+\s次   ·   同步补读\s	\stimes   ·   Sync loads\s
+按需纹理   ·   当前释放\s	On demand   ·   Released\s
+按需纹理释放峰值\s	Peak texture release\s
+\sMiB   ·   恢复\s	\sMiB   ·   Restores\s
+\s  ·   失败\s	\s  ·   Failed\s
+\n提前备好并取用\s	\nPrefetch used\s
+\s次，后台读完后恢复\s	\stimes. Restored after background read\s
+\s次。\n单帧恢复最长\s	\stimes.\nMax restore time per frame\s
+\sms。	\sms.
+纹理读数无效。	Invalid texture reading.
+
+# RenderRuns
+\s· 骨骼 4 MiB	\s· Bones 4 MiB
+\s· 骨骼待确认	\s· Bones pending
+\s· 栈 2 MiB	\s· Stack 2 MiB
+\s· 栈待确认	\s· Stack pending
+片段	Clip
+旅馆起步	Hotel start
+菜单起步	Menu start
+本次性能记录不完整。	Incomplete performance record.
+等待有效的画面统计。	Waiting for frame data.
+无效的采样长度。	Invalid capture length.
+性能记录不完整，已保留原文件。可先备份管理器数据目录里的 render-runs.log。	Performance record incomplete. Original kept. Back up render-runs.log in the data folder first.
+另一个窗口正在保存性能数据，请稍后重试。	Another window is saving performance data. Try later.
+
+# RenderTools
+贴图排查	Textures
+导出列表	Export list
+正在读取 VPK 里的贴图信息…	Reading VPK textures…
+不限贴图类型	All textures
+含 2K 及以上	2K or higher
+含 4K 及以上	4K or higher
+含动画贴图	Animated
+未能识别	Unrecognized
+搜索模组名、VPK 文件名或工坊编号	Find mod, VPK or Workshop ID
+搜索模组名、文件名或工坊编号	Find mod, file or Workshop ID
+预览停用	Preview disable
+勾选当前筛选内可停用的模组，保留筛选外的选择	Select eligible mods in this view and keep selections outside the filter.
+清空选择	Clear selection
+只读取文件，不会解压贴图或更改模组。	Reads files without extracting textures or changing mods.
+按包内贴图体积排序	By texture size
+正在扫描…	Scanning…
+在内容库定位	Show in Library
+预览停用\s\s	Preview disable\s\s
+\s个，合计\s	\s·\s
+，含筛选外\s	, outside filter:\s
+当前仅查看。请在游戏退出且内容库可写时预览停用。	View only. Exit the game and ensure the library is writable to preview disabling.
+勾选要排查的模组，再预览停用。不会卸载文件。	Check mods, then preview disabling them. Files stay installed.
+选择左侧模组，查看体积最大的贴图。	Select a mod to see its largest textures.
+\s张贴图   ·\s\s\s	\stextures   ·\s\s\s
+\s张 ≥ 2K   ·\s\s\s	\sat 2K+   ·\s\s\s
+动画\s	Animated\s
+\s张   ·   尺寸未知\s	\stextures   ·   Unknown size\s
+部分文件头或分卷不可用，仅计入目录标记的体积。	Some headers or volumes unavailable. Only directory sizes counted.
+体积最大	Largest
+的 8 张	\s8 textures
+的贴图	\stexture
+按长边 2048 / 4096 像素分组，4K 计入 2K 及以上。体积按 VPK 目录统计，实际占用取决于加载场景和画质。	Grouped by longest side at 2,048 and 4,096 px. 4K counts toward 2K+. VPK directory sizes differ from runtime usage, which depends on the scene and graphics settings.
+\s个模组   ·   按包内贴图体积从大到小	\smods   ·   Largest textures first
+包内\s	In pack\s
+\s张贴图    /\s\s\s\s	\stextures    /\s\s\s\s
+\s张 ≥ 2K    /\s\s\s\s	\sat 2K+    /\s\s\s\s
+\s个包读取失败	\spacks unreadable
+\s     ·      体积不代表内存用量	\s     ·      File size differs from memory use
+未在附加内容 VPK 中找到贴图	No textures found in add-on VPKs
+没有匹配的模组\n可切换状态、分辨率或清空搜索	No matching mods\nChange status or resolution, or clear search.
+排查未完成	Inspection incomplete
+清单状态	List state
+包内贴图字节	Texture bytes
+贴图数	Textures
+长边≥2048	Long edge ≥2048
+长边≥4096	Long edge ≥4096
+动画	Animated
+最大贴图	Largest texture
+读取问题	Read issues
+未知	Unknown
+游戏或内容库正在使用，未停用任何模组。	Game or library in use. No mods disabled.
+排查贴图 · 停用所选模组	Texture check · Disable selected mods
+本次渲染已结束，未完成的片段未保存。	Render session ended. Incomplete capture discarded.
+保存采样失败，可点击结束采样重试。	Could not save. Select Stop capture to retry.
+正在采样   ·\s\s\s	Capturing   ·\s\s\s
+\s秒后自动保存，无需切回管理器。	\ss to auto-save. You can stay in game.
+仅观察地址空间	Address space only
+原版 D3D9   ·   仅记录地址空间	Stock D3D9   ·   Address space only
+等待帧数据	Waiting for frames
+开始采样	Start capture
+准备中  ·  取消	Starting · Cancel
+提前结束\s\s\s	End early\s\s\s
+\s秒	\ss
+结束采样\s\s\s	Stop capture\s\s\s
+手动采样建议持续 30 秒以上。定时采样会先等待 5 秒再计时。	Capture manually for at least 30 seconds. Timed capture waits 5 seconds before starting.
+等待切回游戏，点击可取消。	Switch back to the game. Click to cancel.
+结束后保存这段数据。在「性能对比」中查看。	Stop and save this sample, then open Compare runs.
+尚无足够帧数据，请等待下一次刷新。	Not enough frames yet. Wait for the next update.
+片段已保存   ·\s\s\s	Capture saved   ·\s\s\s
+\sFPS   ·   点击「性能对比」查看	\sFPS   ·   See Compare runs
+已取消本次定时采样。	Timed capture canceled.
+请切回游戏。5 秒后开始定时采样，完成后自动保存。	Switch back to the game. Capture starts in 5 seconds and saves automatically.
+采样已开始，建议持续 30 秒以上。完成后点击「结束采样」。	Capturing. Aim for at least 30 seconds, then click Stop capture.
+性能记录	Performance log
+本机结束时间	Local end time
+接口	Interface
+采样范围	Scope
+分辨率	Resolution
+尺寸切换数	Size changes
+帧间隔数	Frame intervals
+累计微秒	Elapsed us
+等待微秒	Wait us
+同步次数	Sync count
+超过1/60秒	Over 1/60 s
+超过1/30秒	Over 1/30 s
+地址占用峰值字节	Peak address bytes
+最小连续空闲字节	Min largest free bytes
+渲染端私有峰值字节	Peak renderer private bytes
+地址采样次数	Address samples
+平均FPS	Avg FPS
+高清纹理按需加载	HD textures on demand
+本局贴图释放峰值字节	Peak released texture bytes
+本局累计恢复次数	Restores
+本局累计恢复失败次数	Restore failures
+本局预备贴图取用次数	Staged texture hits
+本局预读完成后恢复次数	Restores after prefetch
+本局同步补读次数	Sync reads
+单帧纹理恢复峰值微秒	Peak frame restore us
+性能对比	Compare runs
+导出全部	Export all
+还没有渲染记录	No render records yet
+从管理器启动 64 位渲染，正常退出后会自动记录整局数据。\n只想对比实战表现，可以进图后点「开始采样」，在同一路段运行一段时间再结束。\n\n记录仅保存在本机，按游戏目录分别保留最近 30 条。	Launch a 64-bit renderer here. Exit normally to record the full run.\nFor gameplay only, click Start capture after loading the map. Follow the same route and stop the capture.\n\nThe last 30 records per game folder stay on this computer.
+\s条   ·   选择相同场景和画质。整局数据含菜单与读图，片段按最近一次刷新的计数截取。	\srecords   ·   Match scenes and settings. Full runs include menus and loading. Clips use the latest counters.
+交换	Swap
+等待第二次采样	Awaiting second capture
+帧率按累计间隔计算。内存约每 1.5 秒观察一次，单位 MiB。绿色代表该指标方向更好。	FPS uses total frame intervals. Memory sampled about every 1.5 s in MiB. Green indicates a better value.
+观测指标	Metric
+待对比	Pending
+B 相对 A	B vs. A
+累计时长	Duration
+\s个百分点	\spp
+平均 FPS	Avg FPS
+平均帧时间	Avg frame
+超过 16.67 ms	Over 16.67 ms
+超过 33.33 ms	Over 33.33 ms
+每帧同步等待	Sync wait/frame
+每帧同步次数	Syncs/frame
+最小连续空闲区	Min. largest free block
+本局贴图释放峰值	Peak texture release
+贴图数据量	Texture bytes
+本局累计恢复	Total restores
+本局预取命中	Prefetch hits
+本局同步补读	Sync reads
+单帧恢复最长	Max restore/frame
+目前只有一条记录。再次采样后即可对比。	One record so far. Capture again to compare.
+请选择两条不同的记录。	Select two different records.
+按需加载状态不同。比较内存请看渲染端私有峰值，并核对场景、画质和增强选项。	On-demand settings differ. Compare peak private memory with matching scenes, graphics and enhancements.
+预取状态不同。未记录的指标显示为横线。请结合慢帧和私有占用比较。	Prefetch settings differ. Dashes indicate missing metrics. Compare slow frames and private memory.
+场景、增强选项或分辨率不同。星号表示途中改过分辨率，比较时请核对设置。	Scene, enhancements or resolutions differ. An asterisk marks a resolution change during the run.
+快测包含启动和读图。请保持相同画质、模组与前台状态，地图中途退出会缩短记录。	Quick tests include startup and loading. Match quality, mods and window focus. Early exits shorten the run.
+有片段不足 30 秒，建议延长采样。	One capture is under 30 seconds. Try a longer one.
+请核对场景、模组和限帧设置。接口并非影响帧率的唯一因素。	Check scene, mods and FPS cap. Many factors affect FPS.
+
+# Rendering
+游戏主菜单	Main menu
+死亡中心 · 旅馆	Dead Center · Hotel
+旅馆快测	Hotel test
+64 位 D3D9	64-bit D3D9
+64 位 Vulkan	64-bit Vulkan
+原版对照	Stock baseline
+手动结束	Manual stop
+定时 30 秒	30 seconds
+定时 60 秒	60 seconds
+原版对照已就绪	Stock baseline ready
+使用游戏自带的 D3D9，记录地址空间和异常退出，不替换渲染文件。	Use the built-in D3D9 and record address space and abnormal exits. Renderer files stay in place.
+自检或还原正在收尾，请稍候。	Finishing the self-test or recovery. Please wait.
+选择 DXVK 官方压缩包，无需解压	Select the original DXVK archive without extracting it
+原版 D3D9	Stock D3D9
+游戏运行中	Game running
+等待连接	Connecting
+\s  ·   同场预算\s	\s  ·   Budget\s
+仅观察当前游戏的地址空间。	Monitoring game address space only.
+保留原版渲染，记录游戏地址空间。	Stock graphics. Tracking game address space.
+图形资源由独立进程处理。	A separate process handles graphics resources.
+正在等待独立渲染进程。	Waiting for external renderer.
+\s只	\sinfected
+\n按核对过的贴图数据量计算。实际内存请看渲染进程私有占用。	\nBased on verified texture data. For actual memory use, check renderer private bytes.
+本地游戏	Local game
+进入死亡中心的旅馆，自动采样后退出游戏。	Enter Dead Center’s hotel, capture and exit automatically.
+使用游戏自带的 D3D9，只记录内存和退出状态。	Stock D3D9 tracks only memory and exit status.
+通过 DXVK 在独立进程中渲染，启动前自动自检。	Use DXVK in a separate process. Self-test before launch.
+独立渲染可为高清贴图和模型腾出游戏地址空间。	External rendering can free game address space for HD textures and models.
+已选 · 仅本局	On · This run
+仅本局	This run
+不可用	Unavailable
+已选	Selected
+支持 64 位 D3D9 和 Vulkan。	Supports 64-bit D3D9 and Vulkan.
+仅本局预取，未命中时同步补读。	Prefetch this run. Load misses synchronously.
+后台预取贴图，保留原画质。	Prefetch at original quality.
+骨骼池 4 MiB，线程栈 2 MiB。	4 MiB bone pool, 2 MiB thread stack.
+扩展骨骼池和线程栈，保留刷怪量。	Increase bone pool and stack. Keep spawn counts.
+本局记录中	Recording
+开始旅馆快测	Run hotel test
+启动原版对照	Start stock
+启动游戏	Start game
+先等工坊加载，再进旅馆。快测结束后游戏自动退出。	Wait for Workshop, then enter the hotel. Game exits when the test ends.
+在本机启动原版 D3D9 并记录地址空间	Start stock D3D9 locally and track address space
+仅这次运行开启，退出后自动还原	For this run only. Files restore automatically on exit.
+正在检查游戏目录	Checking game folder
+检查原版组件及运行状态。	Checking original files and running processes.
+查看	View
+含提交画面批次\s	Includes frame submission batches\s
+。等待含渲染端工作与驱动耗时。	. Waits include renderer and driver time.
+最近 5 秒内采集\s	In the last 5 seconds:\s
+\s帧。合并\s	\sframes. Batched\s
+\s次调用，完成\s	\scalls and completed\s
+\s次缓冲上传。	\sbuffer uploads.
+64 位渲染中	64-bit renderer live
+启动或还原中	Launching or restoring
+上次观测	Last sample
+等待启动	Ready to launch
+结束	End
+当前	Current
+暂时无法获取地址空间	Address space unavailable
+启动游戏后显示实时占用	Live usage appears after launch
+当前资源\s	Live\s
+\s  ·   已创建\s	\s  ·   Created\s
+\s  ·   错误\s	\s  ·   Errors\s
+帧数与资源统计约每 3 秒刷新	Frame and resource counters update about every 3 seconds.
+当前资源为仍在使用的对象数量。已创建包括释放过的对象。累计绘制\s	Live resources are still in use. Created includes released objects. Draws:\s
+\s次，上传\s	\s. Uploaded\s
+启动独立渲染后可查看。	Available after launching external rendering.
+自检中…	Testing…
+渲染自检	Renderer test
+紧张	Critical
+注意	Caution
+尸潮	Horde
+采样	Capture
+32 位地址空间趋紧，建议本局结束后检查贴图。	32-bit address space is low. Inspect textures after this run.
+正在自检	Testing renderer
+比较原生和跨进程渲染画面，并检查 256 MiB 测试纹理的写入和回读。	Comparing native and external images and verifying writes and readback for 256 MiB of textures.
+正在还原	Restoring
+核对原件和本次组件的指纹。	Checking original and session file hashes.
+地址空间趋紧	Low address space
+从「诊断工具」打开「贴图排查」查看高分辨率资源，完成本局后再预览停用。	Open Tools → Textures to find large resources. Preview disabling them after this run.
+正在核对大尸潮增强	Checking horde boost
+等待确认扩容组件。720 和 780 档会在核对通过后开始。	Waiting for component checks. The 720 and 780 tests start after verification.
+原版对照中	Stock baseline running
+记录 32 位地址空间，游戏退出后可在「稳定性记录」中查看。原版没有桥接帧率数据。	Tracking 32-bit address use. See Stability log after exiting. Stock mode has no bridge FPS readings.
+旅馆快测中	Hotel test running
+保持游戏在前台。测试结束时游戏会自动退出并还原原版组件。	Keep the game in front. The test exits and restores original files automatically.
+\s渲染中	\sRendering
+正在收集帧时间。退出游戏后自动还原。	Capturing frame times. Files restore on game exit.
+性能数据取最近 5 秒。退出游戏后自动还原，关闭管理器不影响还原。	Last 5 seconds shown. Files restore on game exit even if the manager closes.
+等待独立渲染进程	Waiting for renderer
+游戏已启动，暂未检测到渲染进程。若一直无变化，请退出游戏并检查组件。	Game launched. No external renderer detected yet. If this persists, exit the game and check components.
+正在观察当前游戏	Monitoring game
+仅查看地址空间。切换渲染方式前请先退出游戏。	Address space only. Exit before switching renderers.
+正在切换渲染组件	Switching renderer
+启动和还原需要几秒钟，请勿重复打开游戏。	Launch and recovery take a few seconds. Do not start the game twice.
+上次的临时组件尚未还原	Previous session needs recovery
+请在常规启动前完成还原。将核对启动程序、渲染文件与临时组件，遇到冲突会保留原件。	Restore before a regular launch. The app verifies the launcher, graphics files and temporary components. Conflicts preserve originals.
+运行环境正在使用	Environment busy
+请先退出游戏、专用服务器、渲染进程或 JSGME。	Exit the game, dedicated server, renderer or JSGME first.
+请选择 Steam 安装目录	Select the Steam game folder
+模拟目录仍可运行自检。启动游戏仅支持本机 Steam 登记的目录。	Self-test works in a mock folder. Launching requires a local installation registered with Steam.
+未修改游戏目录。请按 F5 重新检查。	Game unchanged. Press F5 to recheck.
+请先处理未完成的文件操作	Resolve pending file changes first
+请先登录 Steam	Sign in to Steam
+检测到 Steam 后会自动更新。也可以先运行自检。	This updates when Steam is detected. You can run a self-test first.
+已选大尸潮增强	Horde boost selected
+仅本局使用临时副本，不主动刷怪或限制数量。	Temporary copies for this run only. No new spawns or limits.
+更换组件包	Change package
+单次快测 · 游戏会自动退出	Quick test · Exits automatically
+先在主菜单等待工坊加载，再进入旅馆。测试时请保持游戏在前台。	Wait for Workshop at the main menu, then enter the hotel. Keep the game in front.
+选择组件包	Select package
+Vulkan · 启动前将自动自检	Vulkan · Self-test before launch
+Vulkan 需要官方 DXVK 组件	Vulkan needs the official DXVK archive
+已定位\s	Found\s
+。校验通过后才会临时加载。	. Loads temporarily after verification.
+请选择\s	Select\s
+，无需解压。使用说明中有官方下载地址。	\swithout extracting it. The guide links to the official download.
+原版组件已核对	Original files verified
+进入受 VAC 保护的服务器前，请退出游戏，等原版组件还原后再通过 Steam 启动。	For VAC-protected servers, exit the game, wait for restoration and relaunch through Steam.
+暂时无法读取运行状态	Runtime status unavailable
+正在准备渲染组件	Preparing renderer
+正在校验安装目录和原版文件。	Checking installation and original files.
+已还原原版文件	Original files restored
+在「稳定性记录」查看本局骨骼池、线程栈和内存记录。	See Stability log for this run’s bone pool, thread stack and memory.
+工坊清单待核对	Review Workshop list
+未确认全部已启用的工坊条目。本局保留在「稳定性记录」，不参与自动对照。请检查工坊下载与附加内容。	Some enabled Workshop items could not be verified. Run kept in Stability log and excluded from automatic comparisons. Check downloads and add-ons.
+未确认全部增强组件	Some enhancements unverified
+临时文件已还原。请检查本局记录和游戏版本。	Temporary changes restored. Check the session record and game version.
+原版客户端文件发生变化	Original client changed
+本次扩容副本已清理。请检查是否有 Steam 更新，暂时不要启用扩容。	Temporary copies removed. Check for Steam updates and leave enhancements off for now.
+本局结束，记录已保存	Run complete and saved
+打开「稳定性记录」可查看本轮读数和历史。	Open Stability log for this run and history.
+本局已结束，稳定性记录未完整保存	Run finished with incomplete logs
+请检查管理器旁的数据目录，原文件保留。	Check the data folder next to the app. Original files kept.
+本局检测到渲染错误	Renderer errors detected
+原版组件已还原。「稳定性记录」中保留了错误次数，本局不参与性能和尸潮对比。	Original files restored. See Stability log for error counts. Run excluded from performance and horde comparisons.
+本局统计未完整	Partial statistics
+原版组件已还原。已保留采样记录，本局不参与性能和尸潮对比。	Original files restored. Samples kept. Run excluded from performance and horde comparisons.
+本局数据待核对	Review session data
+请在「稳定性记录」查看本局的组件和纹理状态。	Check components and textures in Stability log.
+本次尸潮未完整结束	Horde test incomplete
+请在「稳定性记录」核对脚本读数。确认已加载战役、处于本地模式且没有其他玩家加入。	See script readings in Stability log. Check that a campaign is loaded locally and no other players joined.
+已还原并保存旅馆快测记录	Hotel test saved. Files restored.
+原版组件已还原，整局数据已保存	Original files restored and run saved
+打开「性能对比」，可查看最近 30 条整局与片段记录。	Compare runs shows the last 30 sessions and captures.
+原版组件已还原，性能记录未保存	Original files restored. No performance record.
+可能是运行时间过短、数据不完整或本地记录文件不可写。	Session may be too short, data incomplete or records unwritable.
+游戏异常退出，已核对原版组件	Abnormal exit. Originals checked.
+未检测到完整画面提交	No complete frame submission
+打开「稳定性记录」，核对最近一次读数和本地崩溃位置。	Open Stability log to check the latest readings and local crash location.
+请检查窗口模式和本机显卡。	Check windowed mode and graphics hardware.
+未能完成渲染会话	Render session incomplete
+请检查运行环境和还原提示。	Check the environment and recovery messages.
+还原原版组件	Restore originals
+核对游戏目录内的备份，恢复启动程序和原版渲染，清理本次骨骼池副本、尸潮脚本和读数。其他文件会保留。继续吗？	Check game backups and restore the original launcher and renderer? This removes this run’s bone pool copy, horde script and readings. Other files are kept.
+未能完成还原	Recovery incomplete
+已恢复原版组件	Original files restored
+可以从左下角通过 Steam 启动。	You can now use Play on Steam at bottom left.
+独立渲染自制图形，并核对 256 MiB 测试纹理。	Testing custom graphics and 256 MiB of textures in the external renderer.
+渲染自检未通过	Renderer test failed
+\s个像素一致	\smatching pixels
+画面对照通过	Images match
+，256 MiB 测试纹理回读正常。	. 256 MiB texture readback passed.
+本次测试的 32 位地址占用增量比原生	This test’s 32-bit address growth vs. native was\s
+少	lower by\s
+多	higher by\s
+约\s	about\s
+\sMiB。	\sMiB.
+\s渲染自检通过	\sRenderer test passed
+
+# Reports
+检查报告	Diagnostic report
+分组	Group
+提示	Notice
+对象	Subject
+详情	Details
+建议	Advice
+无效的还原点。	Invalid restore point.
+全部结果	All findings
+需要关注	Needs attention
+仅供参考	Info only
+待恢复	Recovery pending
+最近	Latest
+更早	Earlier
+\s条结果    /\s\s\s\s	\sresults    /\s\s\s\s
+\s条需关注    /\s\s\s\s	\sto review    /\s\s\s\s
+\s条参考	\sinfo
+查看\s\s\s	View\s\s\s
+定位相关配置文件	Locate config file
+定位历史日志文件	Locate old log
+尚无可撤销操作	Nothing to undo
+首次确认变更前会自动备份。请保留程序旁边的 L4D2Desk-Data 文件夹，并使用同一 Windows 账户。	Backups start before the first confirmed change. Keep L4D2Desk-Data next to the app and use the same Windows account.
+这次操作未完成。请先检查恢复范围，再尝试恢复。	Operation incomplete. Check the recovery scope before restoring.
+撤销前会检查当前文件与备份。检测到外部改动时会停止，保留现有文件。	Current files and backups will be checked before undoing. External changes stop recovery and preserve the files.
+请先依次撤销更新的还原点，再处理这条记录。	Undo newer restore points in order before this one.
+恢复内容\n\n	Recovery details\n\n
+预览恢复	Preview recovery
+撤销最近操作	Undo last change
+
+# Shell
+L4D2 Desk  ·  求生之路 2 文件管理器	L4D2 Desk  ·  Left 4 Dead 2 Manager
+求生之路 2  ·  管理器	Left 4 Dead 2
+交给 Steam，沿用你的启动项。此入口不加载管理器的渲染桥和大尸潮增强。	Launch through Steam with your usual options. This skips the external renderer and horde enhancements.
+更多管理 · 插件文件、生成文件、旧包库、手动导入、游戏文件、配置编辑、管理员	Manage plugin files, generated files, legacy packages, imports, game files, settings and admins
+更多管理	More tools
+插件文件	Plugin files
+旧包库	Legacy library
+手动导入	Imports
+管理员与本机 Steam 账号	Admins and local Steam accounts
+游戏根目录，修改后按 Enter 扫描	Game folder. Press Enter to scan after editing.
+选择游戏根目录	Choose the game folder
+重新扫描游戏目录  (F5)	Rescan the game folder  (F5)
+选择独立 VPK、SMX 或 ZIP，也可直接拖入窗口	Select a VPK, SMX or ZIP file, or drop it here.
+导入文件	Import
+搜索用法和快捷键  (F1)	Search the guide and shortcuts  (F1)
+扫描记录	Scan log
+选择游戏根目录后开始扫描。扫描只读取本地文件。	Select the game folder and scan. Scanning only reads local files.
+关闭提示	Dismiss
+查看备份  →	Backups  →
+清除输入	Clear field
+内容范围	Library scope
+按状态筛选	Filter by status
+更改排序	Sort by
+重置搜索、筛选和排序	Reset search, filters and sorting
+将当前列表导出为 CSV	Export this list to CSV
+跨分类选择，一次预览切换或卸载	Select across categories. Preview changes or removal together.
+等待扫描	Ready to scan
+全选可用项	Select all eligible
+核对全部已选组	Review all selected groups
+卸载…	Uninstall…
+选择整组内容，可在预览中核对文件	Select the entire group. Check the files in the preview.
+尚未安装插件	No plugins installed
+选择想用的插件，管理器会检查平台和所需前置。	Select a plugin to check the platform and dependencies it needs.
+去安装插件	Install plugins
+确认游戏目录，扫描你的模组和插件	Check the game folder, then scan for mods and plugins.
+内容详情	Details
+从左侧选择项目，查看说明、文件和可用操作。	Select an item on the left to see its description, files and actions.
+收藏	Favorite
+设置别名和备注	Edit alias and notes
+概览	Overview
+关联文件	Related files
+只查看这个插件相关的文件	Show only files related to this plugin
+工坊原页 ↗	Workshop ↗
+查看主包  →	Main pack  →
+切换到含 BSP 的主包，不更改启用状态	View the main package containing BSP files. This keeps its current state.
+复制命令	Copy command
+复制 map 地图名，不执行命令	Copy the map command without running it
+可复制命令的关卡	Chapters with map commands
+编辑相关配置	Edit settings
+查看卸载记录  →	Removal log  →
+配置管理员  →	Set admins  →
+原始名称与作者	Original name and author
+复制完整路径	Copy full path
+筛选关联文件与包内资源	Filter files and package resources
+在游戏文件中查看	Show in game files
+同批切换	Apply to batch
+将同一批手动导入的模组统一切到目标状态	Apply the same state to all mods from this import.
+核对主文件、关联内容和备份，再确认卸载	Review the main file, related content and backup before confirming removal.
+刷新文件列表	Refresh file list
+导出当前文件列表	Export this file list
+含子目录	Subfolders
+递归查找此目录下的所有文件。选中游戏根目录时会扫描全游戏。	Search all subfolders. At the game root, this scans the whole installation.
+搜索文件或目录，可用 ext:vpk	Find files or folders, e.g. ext:vpk
+全目录变化	All changes
+记录	Snapshot
+记录路径、大小和修改时间，仅用于比对	Record paths, sizes and modified times for comparison only.
+对比	Compare
+比较当前文件与上次记录的差异	Compare current files with the last snapshot.
+查找重复包	Find duplicates
+核对当前文件夹和子目录中的同内容 VPK、BSP 和 SMX，可能需要一些时间	Check this folder and its subfolders for identical VPK, BSP and SMX files. This can take a while.
+快速访问	Quick access
+后退  (Alt + ←)	Back  (Alt + ←)
+前进  (Alt + →)	Forward  (Alt + →)
+上一级 (Alt + ↑)	Up  (Alt + ↑)
+在资源管理器打开此目录	Open this folder in File Explorer
+粘贴游戏内的文件夹或文件路径 (Ctrl + L)	Paste a file or folder path inside the game  (Ctrl + L)
+输入游戏内路径，回车定位，Esc 取消	Enter a game path. Enter to go, Esc to cancel.
+大小	Size
+文件名	Name
+双击进入文件夹，按 Enter 定位文件	Double-click a folder to open it. Press Enter to locate a file.
+计算 SHA-256	SHA-256
+预览资源索引、插件结构或支持的文本  (空格)	View the resource index, plugin structure or supported text  (Space)
+已保存的预设	Saved presets
+保存一套模组与插件开关，换玩法时一起切换。	Save mod and plugin states together and switch them as a set.
+从当前状态新建	Use current setup
+导入预设	Import preset
+读取 .l4d2preset 到草稿，不下载文件或修改游戏	Open a .l4d2preset draft without downloading files or changing the game.
+导出预设	Export preset
+导出当前组合，不包含本机路径、备注或游戏文件	Export this setup without local paths, notes or game files.
+删除所选预设	Delete selected preset
+保存预设	Save preset
+另存为	Save as
+为这套玩法起个名字	Name your preset
+包含玩法参数	Include settings
+可选。保存本机文件中已识别的数值，配置页里尚未保存的编辑不会被记录。	Optional. Save recognized values from local files. Unsaved edits in Settings are excluded.
+更新为当前值	Use current values
+将现有配置文件中的参数填入预设草稿	Copy values from existing configuration files into the draft.
+全关	All off
+把当前筛选结果设为停用，仅修改草稿	Disable all filtered items in the draft only.
+全开	All on
+把当前筛选结果设为启用，仅修改草稿	Enable all filtered items in the draft only.
+搜索开关	Find switches
+勾选为启用，取消勾选为停用	Check to enable. Uncheck to disable.
+当前范围没有开关	No switches in this view
+预览应用	Preview
+重置草稿	Reset draft
+选择 SMX 文件…	Open SMX…
+检查电脑上的独立插件，确认后才安装	Check a local standalone plugin. Installation requires confirmation.
+取消并返回	Cancel and go back
+断开外部库	Disconnect
+只取消关联，不删除文件	Disconnect without deleting files
+外部插件库	External library
+连接并扫描	Connect & scan
+浏览…	Browse…
+可直接粘贴文件夹路径，按回车连接	Paste a folder path and press Enter to connect
+选择或粘贴 JS-MODS 文件夹路径	Select or paste the JS-MODS folder path
+筛选状态	Filter by status
+搜索本地库中的插件、前置和 SMX 文件名	Find plugins, dependencies and SMX names in the local library.
+选择本地插件，或打开一个 SMX 文件检查前置。	Select a local plugin or open an SMX file to check dependencies.
+添加你的第一个插件	Add your first plugin
+选择本机的 JS-MODS 文件夹，或打开一个 SMX 文件。安装前会检查平台和必需前置。	Select a local JS-MODS folder or open an SMX file. The manager checks platform requirements and dependencies before installation.
+查看本地包的文件和来源	View the local package contents and source.
+查看此插件在游戏中的文件与写入位置	View this plugin’s files and write locations in the game.
+前置检查	Dependencies
+可选配合  ·  不会自动启用	Optional  ·  Enable manually
+玩法参数	Game settings
+管理员与本机 UID   →	Admins & local ID  →
+浏览配置目录	Config folder
+在资源管理器中定位配置文件	Locate the configuration file in File Explorer
+本页恢复默认	Reset page
+只调整本文件中有明确默认值的可编辑参数，仍需预览并确认	Reset editable values with known defaults in this file. Preview and confirm to apply.
+查找所有配置中的说明、文件名或变量名	Search descriptions, file names and variables in all settings.
+搜索全部配置和参数	Search all settings and variables
+预览保存	Preview
+放弃修改	Discard
+此目录没有识别到可编辑的玩法配置。\n你仍可在游戏文件中查看配置目录。	No editable game settings found here.\nYou can still browse the config folder in Game files.
+重新读取本机 Steam 账号	Reload local Steam accounts
+本机身份	Local identity
+按 Steam 当前账号和本机游戏记录排列	Sorted by active Steam account and local play records
+Steam AccountID，账号数字编号	Steam AccountID (numeric)
+复制 UID	Copy UID
+常用于 SourceMod 管理员简表	Commonly used in the SourceMod simple admin list
+复制 SteamID2	Copy SteamID2
+Steam 的 U:1 编号格式	Steam ID in U:1 format
+复制 SteamID3	Copy SteamID3
+Steam 数字个人主页编号	Numeric Steam profile ID
+复制 SteamID64	Copy SteamID64
+＋ 新增	＋ Add
+在资源管理器中定位管理员文件	Locate the admin file in File Explorer
+Steam 账号	Steam account
+填入本机 Steam 账号	Use local Steam account
+填入本机	Use local ID
+将左侧账号填入草稿，尚未授权	Copy the selected account to the draft. This grants no permissions.
+输入 UID、Steam ID 或数字主页链接	Enter a UID, Steam ID or numeric profile URL
+查看已有记录  →	View record  →
+权限方案	Permission set
+范围为 0 至 999。免疫级别会影响管理员之间能否相互操作，具体规则取决于服务端。	Range 0–999. Immunity affects which admins can target one another. Exact rules depend on the server.
+免疫等级	Immunity
+权限明细	Permissions
+投票与封禁设置  →	Votes & bans  →
+指令效果  →	Commands  →
+仅限本机 SourceMod 服务器。免疫等级影响管理员之间的操作，数值越大等级越高。	Local SourceMod servers only. Higher immunity levels can restrict which admins may act on others.
+重置	Reset
+移除管理员…	Remove admin…
+检查失效的附加内容记录和遗留的工坊预览图	Check stale add-on records and leftover Workshop thumbnails.
+导出报告	Export report
+搜索问题、资源路径或插件名	Find issues, resource paths or plugins
+当前范围没有检查结果	No findings in this view
+此处只检查本地文件和可识别的依赖，游戏内加载情况还需实际确认。	These checks cover local files and known dependencies. Verify actual loading in the game.
+检查详情	Finding details
+记下文件大小和修改时间，以后扫描时对比。不会修改游戏。	Record file sizes and modification times to compare on later scans. This leaves the game unchanged.
+导出清单	Export list
+将当前筛选的所有分类导出为 CSV，包含路径与关联依据	Export all filtered categories, paths and supporting evidence to CSV.
+重置筛选	Reset filters
+查看全部插件和状态	Show all plugins and states
+按文件状态或清理注意事项筛选	Filter by file status or cleanup advice
+查看一个插件，包括已移除的插件	Show one plugin, including removed plugins
+搜索插件、文件名、类型或路径  (Ctrl+F)	Find plugins, files, types or paths  (Ctrl+F)
+磁盘上找到的文件，路径符合插件代码的写入线索	Files found at paths that match write operations in plugin code
+管理器有安装记录、现在仍存在的随包文件	Files that still exist and have an installation record
+代码中出现的写入路径，当前还没有找到文件	Write paths found in code with no matching file on disk yet
+对比后发现的其他变化，可能来自游戏、其他插件或手动操作	Other changes since the snapshot. These may come from the game, other plugins or manual edits.
+如何对比	Compare files
+1   首次用管理器安装插件时自动记录。已有插件可以在这里手动记录。	1   First-time plugin installs take an automatic snapshot. For existing plugins, take one here.
+2   玩过游戏后按 F5，查看哪些文件新增或发生变化。	2   Press F5 after playing to see new and changed files.
+3   卸载后筛选“插件已移除”。共用文件请先备份，确认用途后再处理。	3   After uninstalling, filter by “Plugin removed”. Back up shared files and check what uses them before cleanup.
+在资源管理器中选中当前文件，不会执行它	Select this file in File Explorer without running it.
+在管理器的游戏文件页查看	View in the Game files page
+比较 Steam、原版对照、64 位 D3D9 和 Vulkan。选择方式不会启动游戏。	Compare Steam, stock D3D9 and 64-bit D3D9 or Vulkan. Selecting a mode does not start the game.
+定时模式先留 5 秒切回游戏，再开始采样。	Timed captures give you 5 seconds to switch back to the game.
+采样时长	Duration
+进入稳定场景后开始，结束采样后可对比两段记录	Start in a stable scene, then compare two completed captures.
+高清模组较多时，建议先试 64 位 D3D9。	Using many HD mods? Try 64-bit D3D9 first.
+渲染方式	Renderer
+D3D9 和 Vulkan 在独立的 64 位进程中渲染。原版对照保留游戏自带的 D3D9。	D3D9 and Vulkan use a separate 64-bit process. Stock mode keeps the game’s own D3D9.
+启动位置	Start at
+只有旅馆快测会自动退出游戏。	Only the hotel quick test exits the game automatically.
+大尸潮增强	Horde boost
+限已验证的游戏版本。临时使用本机生成的启动副本和客户端副本，退出后还原。不会主动刷怪或限制感染者数量。	Verified builds only. Uses local copies of the launcher and client, then restores files on exit. It neither spawns nor caps infected.
+为大量感染者同屏和切图增加空间，保留原有刷怪量。	Give large crowds and map changes more room. Spawn counts stay the same.
+仅本局启用。后台读取并逐层核对本地 VPK，提前准备可能用到的贴图。未命中时按原画质同步补读，仍可能短暂停顿。	For this run, read and verify local VPKs in the background and prefetch textures. Cache misses load at original quality and may cause brief stalls.
+在帧率和尸潮统计之间切换，采样不受影响	Switch between frame and horde statistics without interrupting capture.
+本局仅限未启用 VAC 的服务器。	Only servers with VAC disabled.
+提交帧率，按最近 5 秒的成功提交间隔计算	Frame rate from successful frame submissions over the last 5 seconds
+最慢 1% 帧的平均耗时换算为帧率。至少需要 100 帧。	Frame rate derived from the mean duration of the slowest 1% of frames. Requires 100 frames.
+两次成功提交画面的平均间隔	Average interval between successful frame submissions
+99% 的帧间隔在这个时间以内	99% of frame intervals fall within this time.
+每帧等待渲染端的总时间，含驱动和提交画面所用时间	Total renderer wait per frame, including driver and presentation time
+同步等待	Sync wait
+每帧等待渲染端返回结果的平均次数	Average number of waits for a renderer response per frame
+每帧同步	Syncs/frame
+普通感染者存活数，停止采样后显示末次读数	Living common infected. Shows the last reading after capture ends.
+本次脚本统计到的最大存活数量	Most living infected recorded by the script this run
+本局峰值	Peak alive
+正前方 90° 和 1,800 个游戏单位内的估算，未检查遮挡	Estimate within 90° ahead and 1,800 game units. Ignores occlusion.
+前方估算	In front
+最近约 6 秒消失的数量，用于预留空间	Infected that disappeared in the last 6 seconds. Used to reserve slots.
+近期预留	Reserved
+脚本成功提交的生成次数，守护时显示当前导演上限	Successful script spawn requests. In guard mode this shows the current Director limit.
+该值用于控制补充节奏，外部脚本可能绕过限制	Controls the refill rate. Other scripts can exceed this limit.
+游戏地址空间	Game address space
+最近 90 秒	Last 90 seconds
+最大连续空闲区	Largest free block
+单次大块分配还取决于可用的连续区间	Large allocations also require enough contiguous free space.
+本次观测峰值	Peak this run
+运行环境	Runtime
+游戏客户端   ·   32 位	Game client   ·   32-bit
+图形接口	Graphics API
+累计提交帧数	Frames submitted
+渲染自检、贴图排查、性能对比和使用说明	Renderer tests, texture inspection, performance comparison and help
+诊断工具	Tools
+查看最近 90 秒采样、异常退出和本地崩溃记录	Review 90-second samples, abnormal exits and local crash records.
+本地守护、分批尸潮与阶梯压测	Local guard, wave spawning and staged stress tests
+选择 DXVK 官方发布包 dxvk-3.2.1.tar.gz	Select the official DXVK archive dxvk-3.2.1.tar.gz
+校验画面和纹理回读，无需启动游戏	Verify images and texture readback without starting the game.
+按包内 VTF 大小查找高分辨率贴图，支持预览批量停用	Find large VTF textures in packages and preview disabling them together.
+对比两次渲染的帧率、卡顿、同步和内存峰值	Compare FPS, stalls, waits and peak memory across two runs.
+使用说明	Guide
+查看启动、增强与还原说明	Read about launch options, enhancements and recovery.
+还原点	Restore points
+从最近一次操作开始，按顺序逐次撤销。	Undo changes one at a time, starting with the latest.
+本机备份位置	Local backups
+打开备份目录	Open backups
+
+# SmxImports
+没有可用的 SMX 文件头，或文件超过 16 MB。	Missing SMX header or file over 16 MB.
+这不是已识别的 SourcePawn 插件文件。	Unrecognized SourcePawn plugin file.
+暂不支持此 SMX 版本或压缩格式。	Unsupported SMX version or compression.
+SMX 目录越界。	SMX directory out of bounds.
+SMX 文件长度与目录不符。	SMX length differs from its directory.
+SMX 段范围不正确。	Invalid SMX section range.
+SMX 数据覆盖了目录。	SMX data overlaps the directory.
+SMX 段名损坏。	Corrupt SMX section name.
+SMX 目录含重复段。	Duplicate SMX section.
+SMX 缺少代码段。	SMX code section missing.
+SMX 缺少必需的段。	Required SMX section missing.
+\s个段  ·\s\s	\ssections  ·\s\s
+一次可导入 1 至 24 个独立 SMX。	Import 1–24 standalone SMX files at once.
+请先确认本机已安装 SourceMod，并存在小写的 plugins\\disabled 目录。	Check that SourceMod and the lowercase plugins\\disabled folder exist.
+导入到停用目录   /\s\s\s	Import as disabled   /\s\s\s
+\s个 SMX	\sSMX files
+本次只复制到 SourceMod 的 disabled 目录。需要时再手动启用。不会安装依赖、读取脚本正文或运行插件。	Copies to the SourceMod disabled folder only. Enable manually later. No dependency installation, script reading or execution.
+请从游戏目录外选择源文件，避免重复管理。	Choose source files outside the game folder to avoid duplicates.
+基础插件名称受保护，或文件类型不受支持。	Protected base plugin name or unsupported file type.
+旧包库已有同名插件，请从旧包库核对该文件。	This plugin name exists in the legacy library. Check there first.
+常规目录存在同名插件。	Same plugin name in active folder.
+本批存在内容相同的插件。	Identical plugins in this batch.
+插件目录中存在同名插件。	Same plugin name in plugin folder.
+目录中已存在同内容插件\s\s\s	Identical plugin already in folder\s\s\s
+SMX 是可执行的游戏插件。格式和指纹核对不能证明可信或兼容。含多个依赖、扩展或配置文件的整套插件需要按作者的安装说明处理。	SMX files run code. Format and hash checks cannot establish safety or compatibility. Follow the author’s instructions for dependencies, extensions and settings.
+\n文件与最新导入记录不一致，保留只读。	\nFile differs from the latest import record. View only.
+由 L4D2 Desk 导入的独立 SourceMod 插件。请按作者说明核对依赖及游戏兼容性。	Standalone SourceMod plugin imported by L4D2 Desk. Check requirements and game compatibility with the author’s guide.
+\n原文件\s\s\s	\nOriginal file\s\s\s
+\n内容与本机导入记录一致。插件加载结果需要在游戏中确认。	\nMatches the local import record. Confirm loading in the game.
+当前位于	Currently in the\s
+常规	Normal
+目录。	\sfolder.
+独立插件的身份或导入记录无法核对。	Cannot verify standalone plugin or import record.
+插件内容发生变化，请重新扫描。	Plugin contents changed. Rescan.
+另一个插件目录已存在同名文件。	Same file name in the other plugin folder.
+预览期间插件已变化。	Plugin changed during preview.
+
+# SmxNeeds
+SMX 元数据偏移不正确。	Invalid SMX metadata offset.
+SMX 元数据缺少终止符。	SMX metadata terminator missing.
+SMX 压缩格式不受支持。	Unsupported SMX compression.
+SMX 压缩数据提前结束。	Compressed SMX data ended early.
+SMX 展开数据超出目录范围。	Unpacked SMX data exceeds directory bounds.
+SMX 压缩数据校验失败。	SMX compression check failed.
+SMX 函数表范围异常。	Invalid SMX function table range.
+SMX 函数名偏移无效。	Invalid SMX function name offset.
+SMX 公共变量目录不完整。	Incomplete SMX public variable directory.
+SMX 数据段范围不正确。	Invalid SMX data section range.
+SMX 变量名无效。	Invalid SMX variable name.
+SMX 前置记录超出范围。	SMX requirement out of bounds.
+SMX 前置记录无效。	Invalid SMX requirement.
+SMX 前置名称不受支持。	Unsupported SMX dependency name.
+SMX 库标识超出范围。	SMX library ID out of bounds.
+\s回调	\sCallback
+
+# Status
+停用模组	Disable mod
+启用模组	Enable mod
+恢复插件	Restore plugin
+安装旧包	Install legacy
+平台	Platform
+其他	Other
+外部文件	External file
+脚本	Scripts
+旧库候选	Legacy candidate
+已匹配	Matched
+Linux 历史线索	Linux history
+完全匹配	Exact match
+部分匹配	Partial match
+未能核验	Unverified
+记录待核对	Review record
+常规目录	Active folder
+停用目录	Disabled folder
+归属待确认	Owner unknown
+索引待核对	Check index
+SQLite 辅助文件	SQLite sidecar
+扩展声明	Extension
+库声明	Library
+
+# SteamIdentity
+Steam 当前账号	Active Steam account
+有 L4D2 记录	L4D2 history
+本机 Steam 目录	Local Steam folder
+当前账号未匹配，请手动核对。	No active account match. Verify manually.
+候选账号较多，仅列出前 128 项。请核对或手动填写。	Showing the first 128 accounts. Check the list or enter one manually.
+按本机 Steam 运行信息匹配，请核对账号。	Matched using local Steam state. Verify the account.
+有 L4D2 记录，当前登录状态未知。	L4D2 history found. Current sign-in unknown.
+从本机记录中选择要用的账号。	Select an account from local records.
+未找到本机账号，可手动输入 Steam ID。	No local account found. Enter a Steam ID.
+未读取到 Steam 目录，可手动输入。	Steam folder unavailable. Enter manually.
+
+# Storage
+无法确认文件大小，请重新扫描。	Cannot verify file size. Rescan.
+写入游戏约\s	Game writes ≈\s
+备份原文件约\s	Backup ≈\s
+撤销时另需约\s	Extra for undo ≈\s
+磁盘\s	Drive\s
+\s可用空间不足。含备份及回退预留，约需\s	\shas insufficient space. Including backup and rollback, required ≈\s
+，剩余\s	, available\s
+
+# TextureReview
+尺寸未知	Unknown size
+\s帧	\sframes
+启用	Enable
+停用	Disable
+\s  ·   读取失败	\s  ·   Read failed
+\s张	\stextures
+\s张 ≥ 4K	\sat 4K or higher
+\s张 ≥ 2K	\sat 2K or higher
+\s张未知	\sunknown
+加入停用预览	Preview disabling
+无法读取包索引，请先重新扫描。	Cannot read package index. Rescan first.
+这个模组已停用。	This mod is already disabled.
+当前无法安全切换这个模组。	Cannot safely switch this mod now.
+仅查看。请在游戏退出且内容库可写时预览停用。	View only. Exit the game and make sure the library is writable before previewing.
+分卷已发生变化，请重新扫描。	Volume changed. Please rescan.
+文件已更新，请重新扫描。	File updated. Please rescan.
+分卷已更新，请重新扫描。	Volume updated. Please rescan.
+读取贴图头\s\s\s	Reading texture headers\s\s\s
+
+# TraceUI
+整局资源趋势	Full session trends
+稳定性时间线	Stability timeline
+暂无数据	No data
+此项没有可用读数	No reading available
+原版没有独立渲染进程	Stock has no external renderer
+原版对照不采集桥接帧率	No bridge FPS in stock mode
+所选时段没有有效样本	No valid samples in this period
+采样最低\s	Minimum\s
+\s    采样最高\s	\s    Maximum\s
+整局  ·  每\s	Full run  ·  Every\s
+\s秒\s\s\s	\ss\s\s\s
+\s个样本     ·     末次\s	\ssamples     ·     Last\s
+稳定性记录	Stability log
+刷新	Refresh
+最近 18 局。默认显示末尾 90 秒，勾选「整局趋势」可对比连续换图前后的资源。	Last 18 runs. Shows the last 90 seconds by default. Enable Full run to compare resources across map changes.
+导出本局 CSV	Export CSV
+仅保存在本机。导出只含数值和方案，不含转储、账号或聊天内容。	Stored locally. Exports include metrics and plan only. No dumps, accounts or chats.
+记录中断	Interrupted
+采集中	Recording
+选择从管理器启动的试玩或对照记录	Select a test or baseline started from the manager.
+游戏记录	Session log
+游戏地址占用	Game address use
+最大连续空闲	Largest free block
+渲染端私有内存	Renderer private bytes
+帧率	FPS
+低 1% 帧率	1% low FPS
+P99 帧时间	P99 frame
+普通感染者存活	Common infected alive
+前方感染者估算	Estimated ahead
+近期减员预留	Reserved for recent losses
+累计生成成功	Successful spawns
+当前渲染资源	Live render resources
+累计创建资源	Total resources created
+整局趋势	Full run
+每 10 秒保留一个读数。长局自动合并采样，最多 180 点。只有新版记录包含整局曲线。	One sample every 10 seconds. Long runs combine samples up to 180 points. Only newer logs include full trends.
+时间线指标	Metric
+暂无管理器采样。可单独查看游戏保留的崩溃记录。	No samples from the manager. Local crash records may still be available.
+暂无记录。从「启动与渲染」启动一局或运行阶梯压测即可采集。	No records. Start a game or staged stress test from Launch & render.
+本机崩溃记录\s\s\s\s	Local crashes\s\s\s\s
+游戏根目录中暂无可识别的崩溃转储。	No recognized crash dumps in the game folder.
+游戏崩溃转储	Game crash dump
+\s   ·    与所选记录匹配	\s   ·    Matches selected run
+\s   ·    未关联到所选记录	\s   ·    Unrelated to selected run
+异常码 0x	Exception 0x
+最近\s	Latest\s
+\s份中有\s	\sdumps,\s
+\s份位置与异常类型一致。	\swith matching location and exception type.
+仅在本机读取转储摘要。	Dump summaries read locally only.
+导出趋势 CSV	Export trend
+导出末尾 CSV	Export end
+\s  ·   含已释放对象	\s  ·   Includes released objects
+游戏地址占用峰值	Peak game address use
+连续空闲最低值	Min. largest free block
+渲染端私有峰值	Peak renderer private
+普通感染者峰值	Peak common infected
+脚本约每 0.25 秒统计一次峰值，比每秒一次的曲线采样更密。	The script samples peaks about every 0.25 seconds. The graph samples once per second.
+游戏退出码	Game exit code
+记录状态	Log status
+中断	Interrupted
+原版不记录桥接帧率	Stock mode has no bridge FPS
+渲染错误\s	Renderer errors\s
+未收到场景读数	No scene readings
+读数已停止更新	Updates stopped
+末次状态 ·\s	Last state ·\s
+\s   ·    预算\s	\s   ·    Budget\s
+\s   ·    导演上限\s	\s   ·    Director cap\s
+\s   ·    生成成功\s	\s   ·    Spawned\s
+\s   ·    等待\s	\s   ·    Waiting\s
+记录时长\s	Duration\s
+\s秒    ·\s\s\s\s	\ss    ·\s\s\s\s
+\n释放量是贴图数据量，并非实测显存。	\nReleased bytes refer to texture data, not measured VRAM.
+同一进程和时间段发现\s	Same process and period:\s
+）。	).
+本局仍在采集，点「刷新」查看最新记录。	Recording. Refresh to see the latest samples.
+未确认最终统计写入完整。已保留采样，本局不参与性能和尸潮对比。	Final write unverified. Samples kept. Run excluded from performance and horde comparisons.
+未收到正常收尾记录。这里保留的是最近一次保存的采样。	No normal completion record. Showing the most recent saved samples.
+请先在「启动与渲染」检查临时文件还原状态。	Check recovery status under Launch & render first.
+游戏异常退出，未找到可按进程和时间匹配的转储。	Game exited abnormally. No dump matched the process and time.
+未能核对启动前启用的全部工坊条目。本局保留读数，不参与自动对照。请检查附加内容和工坊下载。	Some enabled Workshop items were unverified. Samples kept but excluded from automatic comparison. Check add-ons and Workshop downloads.
+已手动停止本局脚本。记录只统计停止前的尸潮读数。	Script stopped manually. Horde data ends at that point.
+未确认所有增强组件生效。请检查游戏版本及还原状态。	Some enhancements unverified. Check the game version and recovery status.
+未收到完整的结束标记。请检查是否进入「	Missing end marker. Check whether you entered “
+」、暂停游戏或提早换图。	”, paused or changed maps early.
+本局纹理状态待核对，请查看上方读数。	Review this run’s texture readings above.
+渲染端报告过错误。请用同一场景对照原版，检查是否仍然复现。	Renderer reported errors. Compare the same scene in stock mode.
+本地守护只调低当前地图的导演上限。其他脚本可以直接生成普通感染者。	Local guard only lowers the Director cap on the current map. Other scripts can still spawn infected.
+峰值来自实际存活读数。前方为方向估计，预留包含近期减员，生成成功不代表同时在场。	Peak is the observed living count. Ahead is estimated by direction. Reserved includes recent losses. Spawns are cumulative.
+地址占用是游戏进程使用的虚拟地址空间。分配大块资源时还要看最大连续空闲。	Address use measures the game’s virtual address space. Large allocations also depend on the largest contiguous free block.
+相近	Similar
+少\s	lower by\s
+多\s	higher by\s
+同档参考\s\s\s\s	Same tier\s\s\s\s
+\s   ·    峰值\s	\s   ·    Peak\s
+\s只，地址占用\s	\sinfected, address use\s
+。本局地址峰值	. Current run peak\s
+。请核对模组和画质是否一致。	. Compare with the same mods and graphics settings.
+\s本局曾出现地址空间紧张。	\sLow address space during this run.
+
+# Uninstall
+缺失文件的清单记录	List entry for missing file
+同名预览图	Matching thumbnail
+文件不在卸载范围内。	File outside uninstall scope.
+无法确认文件的原始名称。	Cannot verify original file name.
+共享或受保护文件不会卸载。	Shared or protected files will be kept.
+关联文件缺失，请重新扫描。	Related file missing. Rescan.
+存在重复的部署文件。	Duplicate deployed file.
+包索引不完整，请先核对。	Package index incomplete. Check first.
+旧包包含其他内容或没有完整匹配。	Legacy package contains other content or only partially matches.
+附加内容清单异常，暂不卸载。	Invalid add-on list. Uninstall blocked.
+工坊文件名不是数字 ID。	Workshop file name is not a numeric ID.
+文件与导入记录不一致，请先核对来源。	File differs from import record. Check source.
+模组在扫描期间发生变化。	Mod changed during scan.
+无法确认分卷归属。	Unknown volume owner.
+不支持此分卷编号。	Unsupported volume number.
+分卷缺失或不完整。	Volume incomplete or missing.
+分卷请从目录包卸载。	Uninstall split volumes via the directory VPK.
+存在另一个旧包声明同一文件。	Another package claims the same file.
+组件归属不唯一或属于基础平台。	Component shared or part of the base platform.
+插件与历史导入记录不一致，请先核对。	Plugin differs from import records. Review first.
+卸载分组存在同名内容。	Duplicate names in uninstall group.
+本管理器已卸载部署文件。旧包安装源仍保留，可从备份与撤销核对。\n	Deployed files removed by this manager. Original package kept. See Backups & undo.\n
+当前仅保留旧包安装源。可从卸载记录查看恢复范围。	Only the original package remains. See the removal log for recovery details.
+残留检查未完成，已跳过无法确认的项目。	Cleanup check incomplete. Unverified items skipped.
+文件超出卸载范围。	File outside removal scope.
+文件已变化，请重新扫描：	File changed. Rescan:\s
+文件只读或属于系统，请先核对：	Read-only or system file. Check first:\s
+发现新文件，请重新扫描。	New file detected. Rescan.
+检查期间文件有变，请重新扫描。	File changed during check. Rescan.
+请先预览卸载范围。	Preview uninstall scope first.
+选择超过 512 项文件变更，请分批处理。	More than 512 file changes selected. Split into batches.
+清单解析失败或已变化，请先核对。	List changed or failed to parse. Check first.
+预览时清单已改变。	List changed during preview.
+Bill 外观仍依赖这组共享资源，请同时选择外观或保留共享资源。	The Bill skin needs these resources. Select the skin too or keep the resources.
+检测到新的依赖项，请重新扫描。	New dependency detected. Rescan.
+工坊编号不正确。	Invalid Workshop ID.
+移除\s	Remove\s
+\s条附加内容记录，其他开关与注释保持原样。	\sadd-on entries. Other switches and comments stay unchanged.
+没有需要移除的清单记录。	No list entries to remove.
+请选择本次检查发现的 1 至 256 项残留。	Select 1–256 leftovers from this check.
+清理残留   ·\s\s\s	Clean up   ·\s\s\s
+未找到可清理的文件或记录。	No files or records to clean up.
+请使用当前的扫描结果。	Use current scan results.
+包含受保护或不属于本次扫描的项目。	Includes protected or unscanned items.
+请分批卸载，每批最多 256 组。	Uninstall up to 256 groups at once.
+卸载并清理   ·\s\s\s	Uninstall & clean   ·\s\s\s
+仅卸载已部署的副本。保留旧包库、安装日志和 JSGME 索引。交回旧管理器前，请先在此撤销卸载。	Remove deployed copies only. Keep library, installation log and JSGME index. Undo this removal here before returning to the legacy manager.
+项目身份已改变，请重新扫描。	Item identity changed. Rescan.
+另一目录出现同名插件。	Same plugin name appeared in the other folder.
+SMX 已被替换，请重新扫描。	SMX replaced. Rescan.
+导入记录与文件不符。	File differs from import record.
+旧包清单已改变。	Legacy manifest changed.
+旧包来源与目标已不一致。	Legacy source and target no longer match.
+包引用的分卷已经改变。	Referenced volume changed.
+保留共享或无法确认的文件\n	Keeping shared or uncertain files\n
+\s个部署文件	\sdeployed files
+本次涉及超过 512 个文件，请分批选择。	More than 512 files. Select smaller batches.
+文件先备份至程序旁，随后从游戏目录移除。卸载不清空备份、下载源、个人预设及其他程序的记录。	Back up files next to the app, then remove them from the game folder. Keep backups, downloads, presets and other apps’ records.
+
+# Vpk
+清单条目过多	Too many list entries
+包内含\s	Contains\s
+\s个地图文件	\smap files
+及战役清单。	\sand a campaign manifest.
+，尚未找到战役清单。\s	. No campaign manifest found.\s
+包含战役清单，未见地图文件。可能需要其他分卷。	Campaign manifest found without maps. Additional volumes may be required.
+包内资源涉及：	Includes:\s
+、	,\s
+。具体用途以作者说明为准。	. See the author’s description for details.
+未识别到用途说明，可核对原始下载页。	No description found. Check the original download page.
+VPK 索引字符串过长或不完整	VPK index string too long or incomplete
+非标准 VPK 文件头	Unexpected VPK header
+尚不支持此 VPK 版本	Unsupported VPK version
+VPK 目录过大或越界	VPK directory too large or out of bounds
+VPK 数据区不完整	Incomplete VPK data
+索引过大	Index too large
+VPK 资源条目过多	Too many VPK resources
+VPK 文件条目不完整	Incomplete VPK file entry
+VPK 资源数据缺失	Missing VPK resource data
+
+# VulkanPackage
+请从 DXVK 官方发布页选择\s	Select the official DXVK release\s
+DXVK 压缩包校验未通过。请选择官方原始\s	DXVK archive check failed. Choose the original\s
+，不要解压或重新打包。	\swithout extracting or repacking it.
+DXVK 压缩包不完整。	Incomplete DXVK archive.
+DXVK 归档大小字段有误。	Invalid DXVK archive size field.
+DXVK 包中未找到可用的 64 位 Direct3D 9 组件。	No usable 64-bit Direct3D 9 component in DXVK archive.
+
+# Workspace
+地图主包  ·\s\s	Main pack  ·\s\s
+上次操作未完成，请先打开备份与撤销。	Previous operation incomplete. Open Backups & undo first.
+个人设置或备份不可用，保留原文件。	Preferences or backups unavailable. Original files kept.
+内容标识重复，无法确定开关归属。	Duplicate content ID. Switch owner unknown.
+
+# Import
+启动方式怎么选	Choosing a mode
+卸载和清理残留	Uninstall & cleanup
+升级和数据位置	Updates & data
+键盘快捷键	Keyboard shortcuts
+
+# Import
+检查更新	Check for updates
+识别插件文件夹，也可直接拖入窗口	Scan a plugin folder or drop it here
+导入文件夹	Import folder
+选择 VPK、SMX、ZIP 或 7Z，也可将文件或文件夹拖入窗口	Choose VPK, SMX, ZIP or 7Z files, or drop files or folders here
+选择文件…	Choose file…
+选择 ZIP、7Z、SMX 或 VPK，预览后再安装	Choose a ZIP, 7Z, SMX or VPK and preview before installing
+开始识别	Scan source
+选文件夹…	Choose folder…
+可粘贴文件或文件夹路径，按回车识别	Paste a file or folder path and press Enter to scan
+粘贴插件文件夹或文件路径	Paste a plugin folder or file path
+选择插件或拖入文件、文件夹，先检查前置，再预览安装。	Pick a plugin or drop a file or folder here to check requirements and preview the install.
+拖入插件文件夹、ZIP、7Z 或 SMX。整合包、JS-MODS 和包内的 left4dead2 都能识别，安装前会检查平台和必需前置。	Drop a folder, ZIP, 7Z or SMX here. Choose the whole bundle, JS-MODS or a plugin’s left4dead2 folder. We’ll check the platform and dependencies first.
+找到多个 JS-MODS，请选择要连接的那一个。	More than one JS-MODS folder found. Select the one you want to use.
+请选择安装源，不能把另一份游戏当成插件包。	Select a plugin source. Another game installation cannot serve as a plugin.
+未找到插件包。请选择整合包、JS-MODS、插件目录或其中的 left4dead2。	No packages found. Choose a bundle, JS-MODS, a plugin folder or its left4dead2 folder.
+压缩包过大或展开比例异常。	Archive size or expansion ratio exceeds the limit.
+压缩包内的路径过长或重名。	Archive paths are too long or duplicated.
+压缩包目录层级或文件名过长。	The archive has too many folder levels or overly long names.
+压缩包为空或体积超过限制。	The archive is empty or too large.
+此 Windows 版本没有可用的 7Z 读取组件。请先解压，再选择整合包文件夹。	This version of Windows cannot read 7Z here. Extract it first, then select the bundle folder.
+无法完整读取 7Z。请使用未加密的完整压缩包，或解压后选择文件夹。	Could not read the entire 7Z. Choose an unencrypted, complete archive or select an extracted folder.
+请选择 ZIP 或 7Z 压缩包。	Select a ZIP or 7Z archive.
+正在识别压缩包中的插件…	Finding plugins in the archive…
+压缩包内同一插件有多个副本。请解压后选择其中一个。	Multiple copies of a plugin were found. Extract the archive, then choose one.
+压缩包内没有匹配清单的完整 Windows 插件包。请核对版本或解压后选择安装源。	No complete Windows package matches the catalog. Check the version or choose an extracted source folder.
+临时目录已存在，请重试。	The staging folder already exists. Try again.
+正在核对压缩包文件\s	Verifying archive files\s
+插件包中的文件过大。	A file in this plugin package is too large.
+插件包文件与内置清单不符，未写入游戏。	A plugin file differs from the catalog. The game was left untouched. File\s
+压缩包内容发生变化，请重新选择。	The archive changed. Select it again.
+暂存路径过长或无效。请把管理器放在较短的路径下再试。	The staging path is too long or invalid. Move the manager to a shorter path and try again.
+已跳过未匹配 Windows 清单的插件包。数量为\s	Packages skipped because they did not match the Windows catalog ·\s

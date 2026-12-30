@@ -18,7 +18,7 @@ namespace L4D2Desk
         internal readonly List<string> NewFolders=new List<string>();
         internal readonly List<Change> Steps = new List<Change>();
         internal bool Pending => State != "done";
-        internal string Describe => (Pending ? "[未完成] " : "") + Title + "\n" + string.Join("\n",Steps.Select(x => x.Detail));
+        internal string Describe => (Pending ? Ui.T("[未完成] ") : "") + Title + "\n" + string.Join("\n",Steps.Select(x => x.Detail));
     }
     internal static class Journal
     {
@@ -28,10 +28,10 @@ namespace L4D2Desk
         {
             string home=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             Dir(home);
-            Assert(!(home+"\\").StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase),"请把管理器解压到游戏目录之外，保留旁边的备份文件夹。");
+            Assert(!(home+"\\").StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase),Ui.T("请把管理器解压到游戏目录之外，保留旁边的备份文件夹。"));
             var top=Path.Combine(home,"L4D2Desk-Data");
             var folder=Path.Combine(top,Key(root));
-            Assert(!(root+"\\").StartsWith(top+"\\",StringComparison.OrdinalIgnoreCase),"备份区与游戏目录重叠。");
+            Assert(!(root+"\\").StartsWith(top+"\\",StringComparison.OrdinalIgnoreCase),Ui.T("备份区与游戏目录重叠。"));
             if(Exists(top)) Dir(top);
             if(Exists(folder)) Dir(folder);
             return folder;
@@ -47,7 +47,7 @@ namespace L4D2Desk
         {
             Dir(folder);
             var states=new[]{"done","pending","reverting","undone"}.Where(x=>Exists(Path.Combine(folder,x))).ToArray();
-            Assert(states.Length<=1,"备份状态冲突，已停止。");
+            Assert(states.Length<=1,Ui.T("备份状态冲突，已停止。"));
             return states.FirstOrDefault(); // no manifest: interrupted before game operations began
         }
         public static string HeadId(string root)
@@ -56,7 +56,7 @@ namespace L4D2Desk
             {
                 var state=Status(dir);
                 if(state==null || state=="undone") continue;
-                Assert(state=="done","上次操作未完成。请先进入“备份与撤销”恢复。");
+                Assert(state=="done",Ui.T("上次操作未完成。请先进入“备份与撤销”恢复。"));
                 return Load(root,dir,state).Id;
             }
             return "";
@@ -68,20 +68,20 @@ namespace L4D2Desk
             {
                 var t=new Receipt {Id=Path.GetFileName(folder),Folder=folder,State=state};
                 var version=reader.ReadString();
-                Assert((version=="L4D2.2" || version=="L4D2.3") && Library.Ignore.Equals(reader.ReadString(),root) && reader.ReadString()==t.Id,"还原点与当前目录不匹配。");
+                Assert((version=="L4D2.2" || version=="L4D2.3") && Library.Ignore.Equals(reader.ReadString(),root) && reader.ReadString()==t.Id,Ui.T("还原点与当前目录不匹配。"));
                 t.Title=reader.ReadString();t.LegacyFolder=reader.ReadString();t.LegacyHash=reader.ReadString();
-                int n=reader.ReadInt32(); Assert(n>0 && n<=(version=="L4D2.3"?2048:512),"还原点数据无效。");
+                int n=reader.ReadInt32(); Assert(n>0 && n<=(version=="L4D2.3"?2048:512),Ui.T("还原点数据无效。"));
                 for(int i=0;i<n;i++)
                 {
                     var c=new Change {Kind=reader.ReadString(),From=reader.ReadString(),To=reader.ReadString(),Before=reader.ReadString(),After=reader.ReadString(),Size=reader.ReadInt64(),Source=reader.ReadString()};
                     Assert(c.Kind=="move" || c.Updating || c.Addition || (c.Removing && c.After=="-" && c.Before.Length==64 &&
-                        (c.Kind=="retire"?PluginSetup.MayRetire(c.To):c.Kind=="erase"?Uninstall.Allowed(c.To):LocalVpk(c.To) || SmxImports.PathAllowed(c.To))),"无效的操作记录。");
-                    if(c.Kind=="bundle")Assert(version=="L4D2.3" && c.Before=="-" && PluginCatalog.Approved(c.To,c.After),"安装还原点与清单不一致。");
-                    else Assert((c.Kind=="admins")==Library.Ignore.Equals(c.To,AdminList),"管理员操作与目标不符。");
-                    Assert((c.Kind=="list")== (c.To==Checklist),"目标与操作不符。");
+                        (c.Kind=="retire"?PluginSetup.MayRetire(c.To):c.Kind=="erase"?Uninstall.Allowed(c.To):LocalVpk(c.To) || SmxImports.PathAllowed(c.To))),Ui.T("无效的操作记录。"));
+                    if(c.Kind=="bundle")Assert(version=="L4D2.3" && c.Before=="-" && PluginCatalog.Approved(c.To,c.After),Ui.T("安装还原点与清单不一致。"));
+                    else Assert((c.Kind=="admins")==Library.Ignore.Equals(c.To,AdminList),Ui.T("管理员操作与目标不符。"));
+                    Assert((c.Kind=="list")== (c.To==Checklist),Ui.T("目标与操作不符。"));
                     if(c.Kind=="activate")PluginCatalog.SideLocation(root,c.To);
-                    if(c.Kind=="plugin")Assert(SmxImports.PathAllowed(c.To) && c.To.StartsWith(PluginDir+@"disabled\",StringComparison.Ordinal),"插件导入目标无效。");
-                    if(c.Kind=="cfg") Assert(ConfigFile.Allowed(c.To),"配置文件超出允许范围。");
+                    if(c.Kind=="plugin")Assert(SmxImports.PathAllowed(c.To) && c.To.StartsWith(PluginDir+@"disabled\",StringComparison.Ordinal),Ui.T("插件导入目标无效。"));
+                    if(c.Kind=="cfg") Assert(ConfigFile.Allowed(c.To),Ui.T("配置文件超出允许范围。"));
                     if(c.Kind=="move") ChangePlan.CheckMove(c.From,c.To);
                     t.Steps.Add(c);
                 }
@@ -89,15 +89,15 @@ namespace L4D2Desk
                 {
                     var possible=new HashSet<string>(t.Steps.Where(c=>c.Kind=="bundle").SelectMany(c=>PluginCatalog.Parents(c.To)),Library.Ignore);
                     int count=reader.ReadInt32();
-                    Assert(possible.Count>0 && count>=0 && count<=possible.Count,"安装还原点的目录数有误。");
+                    Assert(possible.Count>0 && count>=0 && count<=possible.Count,Ui.T("安装还原点的目录数有误。"));
                     for(int i=0;i<count;i++)
                     {
                         var rel=reader.ReadString();
-                        Assert(PluginCatalog.Folders.Contains(rel) && possible.Remove(rel),"还原点中存在范围外的目录。");
+                        Assert(PluginCatalog.Folders.Contains(rel) && possible.Remove(rel),Ui.T("还原点中存在范围外的目录。"));
                         t.NewFolders.Add(rel);
                     }
                 }
-                Assert(reader.BaseStream.Position==reader.BaseStream.Length,"还原点有多余数据。");return t;
+                Assert(reader.BaseStream.Position==reader.BaseStream.Length,Ui.T("还原点有多余数据。"));return t;
             }
         }
         public static List<Receipt> History(string root)
@@ -143,7 +143,7 @@ namespace L4D2Desk
             try
             {
                 var active=History(r.Root);
-                if(active.Any(t=>t.Pending))r.Warnings.Add("有未完成的变更。请打开“备份与撤销”检查恢复计划。");
+                if(active.Any(t=>t.Pending))r.Warnings.Add(Ui.T("有未完成的变更。请打开“备份与撤销”检查恢复计划。"));
                 SmxImports.Annotate(r,active);
                 var imported=active.Where(x=>!x.Pending).SelectMany(t=>t.Steps.Where(c=>c.Kind=="add" && c.To.EndsWith(".vpk",StringComparison.OrdinalIgnoreCase)).Select(c=>new {Op=t,Item=c}));
                 foreach(var pair in imported)
@@ -152,14 +152,14 @@ namespace L4D2Desk
                     if(!Authorizes(active,pair.Op.Id,c.To,c.After))continue;
                     var e=r.Items.FirstOrDefault(x=>Library.Ignore.Equals(x.Path,Path.Combine(r.Root,c.To)));
                     if(e==null || e.Source!="本地")continue;
-                    if(Hash(e.Path)!=c.After){e.Attention=true;e.Evidence+="\n与导入记录的指纹不符，来源待核实。";continue;}
+                    if(Hash(e.Path)!=c.After){e.Attention=true;e.Evidence+=Ui.T("\n与导入记录的指纹不符，来源待核实。");continue;}
                     e.Source="手动导入";e.Attention=e.Status=="索引待核对" || !e.Enabled.HasValue;
                     e.ImportId=pair.Op.Id;
-                    e.Evidence="由本程序导入，文件内容与记录一致。\n原文件："+c.Source+"\n批次："+pair.Op.Title+"\n清单状态不代表实际加载。\n"+e.Evidence.Substring(Math.Max(0,e.Evidence.IndexOf('\n'))).Trim();
+                    e.Evidence=Ui.T("由本程序导入，文件内容与记录一致。\n原文件：")+c.Source+Ui.T("\n批次：")+pair.Op.Title+Ui.T("\n清单状态不代表实际加载。\n")+e.Evidence.Substring(Math.Max(0,e.Evidence.IndexOf('\n'))).Trim();
                     e.Tags+=" 手动导入 "+c.Source;
                 }
             }
-            catch(Exception ex){r.Warnings.Add("未能读取本机备份记录："+ex.Message);}
+            catch(Exception ex){r.Warnings.Add(Ui.T("未能读取本机备份记录：")+ex.Message);}
         }
         static void Fresh(string path,byte[] bytes)
         {
@@ -187,7 +187,7 @@ namespace L4D2Desk
                 writer.Flush();
                 string file=Path.Combine(t.Folder,"manifest.new");
                 var body=ProtectedData.Protect(stream.ToArray(),Salt,DataProtectionScope.CurrentUser);
-                Assert(body.Length<1048576,"变更记录过大。");Fresh(file,body);
+                Assert(body.Length<1048576,Ui.T("变更记录过大。"));Fresh(file,body);
                 File.Move(file,Path.Combine(t.Folder,"pending"));
             }
         }
@@ -200,13 +200,13 @@ namespace L4D2Desk
             Dir(root);Regular(Path.Combine(root,"left4dead2.exe"));Regular(Path.Combine(root,@"left4dead2\gameinfo.txt"));
 #if VERIFICATION
             var permitted=Path.GetFullPath(Path.Combine(Environment.CurrentDirectory,"Scratch 临时"))+"\\";
-            Assert(root.StartsWith(permitted,StringComparison.OrdinalIgnoreCase),"测试程序不允许对真实安装写入。");
+            Assert(root.StartsWith(permitted,StringComparison.OrdinalIgnoreCase),Ui.T("测试程序不允许对真实安装写入。"));
 #endif
             foreach(string name in new[]{"left4dead2","left4dead2_x64","srcds","srcds_win64","JSGME"})
             {
                 var running=Process.GetProcessesByName(name);
                 foreach(var p in running)p.Dispose();
-                Assert(running.Length==0,"请先关闭游戏、专用服务器和 JSGME。检查到："+name);
+                Assert(running.Length==0,Ui.T("请先关闭游戏、专用服务器和 JSGME。检查到：")+name);
             }
         }
         internal static void RecordOutputs(ScanResult scan,CancellationToken token)
@@ -225,7 +225,7 @@ namespace L4D2Desk
                 try
                 {
                     try{locked=gate.WaitOne(0);}catch(AbandonedMutexException){locked=true;}
-                    Assert(locked,"另一个管理器窗口正在操作，请稍后重新扫描。");body();
+                    Assert(locked,Ui.T("另一个管理器窗口正在操作，请稍后重新扫描。"));body();
                 }
                 finally{if(locked)gate.ReleaseMutex();}
             }
@@ -239,8 +239,8 @@ namespace L4D2Desk
             var c=t.Steps[index];
             byte[] plain;
             try {plain=ProtectedData.Unprotect(Read(Backup(t,index),16785408),Salt,DataProtectionScope.CurrentUser);}
-            catch(CryptographicException){throw new InvalidDataException("备份已损坏，或当前 Windows 账户无法读取。");}
-            Assert(plain.LongLength==c.Size && Hash(plain)==c.Before,"备份内容不匹配，已停止。");
+            catch(CryptographicException){throw new InvalidDataException(Ui.T("备份已损坏，或当前 Windows 账户无法读取。"));}
+            Assert(plain.LongLength==c.Size && Hash(plain)==c.Before,Ui.T("备份内容不匹配，已停止。"));
             return plain;
         }
         static void VerifyBackup(Receipt t,int index)
@@ -255,37 +255,37 @@ namespace L4D2Desk
             string source=c.Kind=="move"?Target(root,c.From):c.Destination(root);
             if(!c.ProtectedBackup){Copy(source,Backup(t,index),c.Before);return;}
             var raw=Read(source,16777216);
-            Assert(Hash(raw)==c.Before,"预览之后配置有变动。");
+            Assert(Hash(raw)==c.Before,Ui.T("预览之后配置有变动。"));
             Fresh(Backup(t,index),ProtectedData.Protect(raw,Salt,DataProtectionScope.CurrentUser));
             VerifyBackup(t,index);
         }
         static void Validate(ChangePlan p)
         {
-            Assert(p.Changes.Count>0 && p.Changes.Count<=(p.Deploying?2048:p.Uninstalling?512:128),"变更为空或超过单批上限。");
-            Assert(HeadId(p.Root)==p.HistoryId && p.LegacyHash==Legacy(p.Root,p.LegacyFolder),"管理记录或 JSGME 索引已变化，请重新扫描。");
+            Assert(p.Changes.Count>0 && p.Changes.Count<=(p.Deploying?2048:p.Uninstalling?512:128),Ui.T("变更为空或超过单批上限。"));
+            Assert(HeadId(p.Root)==p.HistoryId && p.LegacyHash==Legacy(p.Root,p.LegacyFolder),Ui.T("管理记录或 JSGME 索引已变化，请重新扫描。"));
             p.VerifyScope();
-            if(p.Deploying)Assert(p.NewFolders.SequenceEqual(PluginCatalog.Needed(p.Root,p.Changes),Library.Ignore),"预览后目录已有变化，请重新检查前置。");
+            if(p.Deploying)Assert(p.NewFolders.SequenceEqual(PluginCatalog.Needed(p.Root,p.Changes),Library.Ignore),Ui.T("预览后目录已有变化，请重新检查前置。"));
             foreach(var g in p.Guards) Expect(g.Key,g.Value);
             foreach(var c in p.Changes)
             {
                 var dest=c.Destination(p.Root);
                 Expect(dest,c.Updating || c.Removing?c.Before:"-");
                 if(c.Kind=="move")Expect(Target(p.Root,c.From),c.Before);
-                else if(c.Kind=="take") Assert(c.After=="-" && Authorizes(History(p.Root),c.Source,c.To,c.Before),"导入凭据已变化，不能移出。");
-                else if(c.Erasing)Assert(c.Before.Length==64 && c.After=="-","卸载目标已变化。");
-                else if(c.Updating)Assert((c.Kind=="cfg"?ConfigFile.Allowed(c.To):c.Kind=="admins"?c.To==AdminList:c.To==Checklist) && Hash(c.Bytes)==c.After,"文件预览已失效。");
+                else if(c.Kind=="take") Assert(c.After=="-" && Authorizes(History(p.Root),c.Source,c.To,c.Before),Ui.T("导入凭据已变化，不能移出。"));
+                else if(c.Erasing)Assert(c.Before.Length==64 && c.After=="-",Ui.T("卸载目标已变化。"));
+                else if(c.Updating)Assert((c.Kind=="cfg"?ConfigFile.Allowed(c.To):c.Kind=="admins"?c.To==AdminList:c.To==Checklist) && Hash(c.Bytes)==c.After,Ui.T("文件预览已失效。"));
                 else
                 {
-                    Assert(c.Addition && p.Guards[c.Source]==c.After,"新增项来源无效。");
+                    Assert(c.Addition && p.Guards[c.Source]==c.After,Ui.T("新增项来源无效。"));
                     if(c.Kind=="activate")
                     {
-                        Assert(SmxImports.HasShelf(p.Root) || p.Changes.Any(x=>x.Kind=="bundle" && x.To==AddonsDir+"metamod.vdf"),"缺少已核对的插件平台。");
+                        Assert(SmxImports.HasShelf(p.Root) || p.Changes.Any(x=>x.Kind=="bundle" && x.To==AddonsDir+"metamod.vdf"),Ui.T("缺少已核对的插件平台。"));
                         Expect(Path.Combine(p.Root,PluginCatalog.Off+Path.GetFileName(c.To)),"-");
                         SmxNeeds.Inspect(Read(c.Source,16777216));
                     }
                     if(c.Kind=="plugin")
                     {
-                        Assert(SmxImports.HasShelf(p.Root) && SmxImports.PathAllowed(c.To) && c.To.StartsWith(PluginDir+@"disabled\",StringComparison.Ordinal),"插件停用目录异常。");
+                        Assert(SmxImports.HasShelf(p.Root) && SmxImports.PathAllowed(c.To) && c.To.StartsWith(PluginDir+@"disabled\",StringComparison.Ordinal),Ui.T("插件停用目录异常。"));
                         Expect(Target(p.Root,PluginDir+Path.GetFileName(c.To)),"-");
                     }
                 }
@@ -299,7 +299,7 @@ namespace L4D2Desk
             {
                 var path=PluginCatalog.Location(root,t.NewFolders[i],true);
                 Dir(Path.GetDirectoryName(path));
-                Assert(!Exists(path) && CreateDirectoryW(path,IntPtr.Zero),"无法新建目录或目录已被占用。请重新扫描。");
+                Assert(!Exists(path) && CreateDirectoryW(path,IntPtr.Zero),Ui.T("无法新建目录或目录已被占用。请重新扫描。"));
                 Dir(path);
                 Fresh(Path.Combine(t.Folder,i+".created"),new byte[0]);
             }
@@ -354,11 +354,11 @@ namespace L4D2Desk
                 long last=0;string previous=Folders(p.Root).FirstOrDefault();
                 if(previous!=null) last=long.Parse(Path.GetFileName(previous).Substring(0,16),System.Globalization.CultureInfo.InvariantCulture);
                 long seq=Math.Max(last+1,DateTime.UtcNow.Ticks/1000);
-                Assert(seq<10000000000000000L,"备份编号超出范围。");
+                Assert(seq<10000000000000000L,Ui.T("备份编号超出范围。"));
                 string id=seq.ToString("D16",System.Globalization.CultureInfo.InvariantCulture)+"-"+Guid.NewGuid().ToString("N").Substring(0,16);
                 var t=new Receipt{Id=id,Folder=Path.Combine(home,id),Title=p.Title,State="pending",LegacyFolder=p.LegacyFolder,LegacyHash=p.LegacyHash};
                 t.Steps.AddRange(p.Changes);t.NewFolders.AddRange(p.NewFolders);
-                Assert(!Exists(t.Folder),"备份目录已存在。");Directory.CreateDirectory(t.Folder);Dir(t.Folder);
+                Assert(!Exists(t.Folder),Ui.T("备份目录已存在。"));Directory.CreateDirectory(t.Folder);Dir(t.Folder);
                 for(int i=0;i<t.Steps.Count;i++)
                 {
                     var c=t.Steps[i];
@@ -377,13 +377,13 @@ namespace L4D2Desk
                         AfterStep?.Invoke(i);
 #endif
                     }
-                    foreach(var c in t.Steps) Assert(Position(p.Root,c)==1,"应用后校验失败。");
+                    foreach(var c in t.Steps) Assert(Position(p.Root,c)==1,Ui.T("应用后校验失败。"));
                     // A sync tool may recreate a formerly missing file during the batch.
                     // Also re-check authorization sources we did not intentionally replace.
                     if(p.Uninstalling || p.Linked || p.Deploying || t.Steps.Any(c=>c.Kind=="admins"))
                         foreach(var guard in p.Guards.Where(g=>!p.Targets.Contains(g.Key)))Expect(guard.Key,guard.Value);
                     Guard(p.Root);
-                    Assert(Legacy(p.Root,p.LegacyFolder)==p.LegacyHash,"旧管理器记录已变化。");Mark(t,"done");
+                    Assert(Legacy(p.Root,p.LegacyFolder)==p.LegacyHash,Ui.T("旧管理器记录已变化。"));Mark(t,"done");
                 }
 #if VERIFICATION
                 catch(Interrupted){throw;}
@@ -391,8 +391,8 @@ namespace L4D2Desk
                 catch(Exception error)
                 {
                     try { Revert(p.Root,t); }
-                    catch(Exception recover){throw new IOException("操作未完成，请保留备份，在“备份与撤销”中检查。\n"+error.Message+"\n"+recover.Message);}
-                    throw new IOException("操作未完成，已回退本次变更。\n"+error.Message);
+                    catch(Exception recover){throw new IOException(Ui.T("操作未完成，请保留备份，在“备份与撤销”中检查。\n")+error.Message+"\n"+recover.Message);}
+                    throw new IOException(Ui.T("操作未完成，已回退本次变更。\n")+error.Message);
                 }
                 OutputRecord.AfterCommit(p);
             });
@@ -408,20 +408,20 @@ namespace L4D2Desk
             }
             else if(dest==c.Before)return 0;
             else if(dest==c.After)return 1;
-            throw new IOException("外部修改或文件缺失，停止恢复，不覆盖当前内容："+c.To);
+            throw new IOException(Ui.T("外部修改或文件缺失，停止恢复，不覆盖当前内容：")+c.To);
         }
         static void Revert(string root,Receipt t)
         {
             Guard(root);Dir(t.Folder);
-            Assert(Legacy(root,t.LegacyFolder)==t.LegacyHash,"旧管理器索引已变，不能自动撤销。请先核对旧库与备份。");
+            Assert(Legacy(root,t.LegacyFolder)==t.LegacyHash,Ui.T("旧管理器索引已变，不能自动撤销。请先核对旧库与备份。"));
             var indexes=new List<int>();
             for(int i=t.Steps.Count-1;i>=0;i--)
             {
                 var c=t.Steps[i]; bool started=Exists(Path.Combine(t.Folder,i+".intent"));
-                if(!started){Assert(t.State!="done","备份标记缺失。");continue;}
+                if(!started){Assert(t.State!="done",Ui.T("备份标记缺失。"));continue;}
                 if(!c.Addition)VerifyBackup(t,i);
                 int where=Position(root,c);
-                Assert(t.State!="done" || where==1,"文件已被其他程序还原或移走，请先核对。");
+                Assert(t.State!="done" || where==1,Ui.T("文件已被其他程序还原或移走，请先核对。"));
                 if(where==1)indexes.Add(i);
             }
             // A resumed recovery may already have staged copies. Only reserve the outstanding payloads.
@@ -445,7 +445,7 @@ namespace L4D2Desk
             {
                 var c=t.Steps[i];if(c.Kind!="bundle" || NativeGuard(c,clock)){Guard(root);clock.Restart();}
                 Dir(t.Folder);string dest=c.Destination(root);
-                Assert(Position(root,c)==1,"恢复期间文件已改变。");
+                Assert(Position(root,c)==1,Ui.T("恢复期间文件已改变。"));
                 if(c.Kind=="move") File.Move(dest,Target(root,c.From));
                 else if(c.Addition)
                 {
@@ -467,7 +467,7 @@ namespace L4D2Desk
                     Expect(tmp,c.Before); Expect(dest,c.After);
                     if(c.Removing)File.Move(tmp,dest);else File.Replace(tmp,dest,null);
                 }
-                Assert(Position(root,c)==0,"恢复后校验失败。");
+                Assert(Position(root,c)==0,Ui.T("恢复后校验失败。"));
             }
             for(int i=0;i<t.Steps.Count;i++)
             {
@@ -481,7 +481,7 @@ namespace L4D2Desk
         {
             Exclusive(root,()=>{
                 var t=History(root).FirstOrDefault();
-                Assert(t!=null && t.Id==id,"可撤销记录已改变，请刷新后重试。");Revert(root,t);
+                Assert(t!=null && t.Id==id,Ui.T("可撤销记录已改变，请刷新后重试。"));Revert(root,t);
             });
         }
     }

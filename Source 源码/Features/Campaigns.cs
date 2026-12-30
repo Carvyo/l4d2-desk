@@ -114,9 +114,9 @@ namespace L4D2Desk
         internal bool InCampaigns => Map || CampaignSet!=null;
         internal ChapterChoice[] ChaptersShown=Array.Empty<ChapterChoice>();
         public string ListTitle => CampaignSet==null || Alias.Length!=0 ? DisplayName :
-            CampaignSet.Name+"  ·  第 "+Part+" 包";
-        internal string MapKind => Map ? (ChaptersShown.Length==0 ? "地图战役" : ChaptersShown.Length+" 关") :
-            PackInfo!=null && PackInfo.Types.Contains("材质") ? "配套材质" : "配套资源";
+            CampaignSet.Name+Ui.T("  ·  第 ")+Part+(Ui.English?"":" 包");
+        internal string MapKind => Map ? (ChaptersShown.Length==0 ? Ui.T("地图战役") : Ui.Chapters(ChaptersShown.Length)) :
+            PackInfo!=null && PackInfo.Types.Contains("材质") ? Ui.T("配套材质") : Ui.T("配套资源");
     }
 
     // A collection affects browsing only. Never combine installation, activation or removal
@@ -132,13 +132,13 @@ namespace L4D2Desk
         {
             get
             {
-                string line="已找到 "+Files.Length+" / "+Total+" 个分包";
+                string line=Ui.T("已找到 ")+Files.Length+" / "+Total+Ui.T(" 个分包");
                 var missing=Enumerable.Range(1,Total).Except(Files.Select(x=>x.Part)).ToArray();
                 if (missing.Length>0)
-                    line+="   ·   未找到第 "+string.Join("、",missing.Take(5))+(missing.Length>5?" 等":"")+" 包";
-                if (Main==null) line+="   ·   未找到可选关卡";
-                if (Files.Any(x=>x.Enabled==false)) line+="   ·   有分包停用";
-                if (Files.Any(x=>!x.Enabled.HasValue)) line+="   ·   有开关未知";
+                    line+=Ui.T("   ·   未找到第 ")+string.Join(Ui.T("、"),missing.Take(5))+(missing.Length>5?Ui.T(" 等"):"")+(Ui.English?"":" 包");
+                if (Main==null) line+=Ui.T("   ·   未找到可选关卡");
+                if (Files.Any(x=>x.Enabled==false)) line+=Ui.T("   ·   有分包停用");
+                if (Files.Any(x=>!x.Enabled.HasValue)) line+=Ui.T("   ·   有开关未知");
                 return line;
             }
         }
@@ -202,8 +202,8 @@ namespace L4D2Desk
                     var entry=item.Item;
                     entry.CampaignSet=set;
                     entry.Part=item.Index;
-                    entry.Tags+=" 地图战役 "+entry.ListTitle+" "+entry.MapKind;
-                    entry.Evidence+="\n按包内标题、分包编号、作者、版本与资源类型关联。每个文件仍单独管理。";
+                    entry.Tags+=Ui.T(" 地图战役 ")+entry.ListTitle+" "+entry.MapKind;
+                    entry.Evidence+=Ui.T("\n按包内标题、分包编号、作者、版本与资源类型关联。每个文件仍单独管理。");
                 }
             }
         }

@@ -19,7 +19,7 @@ namespace L4D2Desk
         internal long Saved=>Ready+Used;
         internal long Direct=>Restored-Ready;
         internal bool Active=>Mode==3;
-        internal string Setting=>Mode==0?"关闭":Mode==1?"待确认":Mode==2?"常规加载":Errors>0?"恢复异常":Prefetch?"开启预取":"开启";
+        internal string Setting=>Mode==0?Ui.T("关闭"):Mode==1?Ui.T("待确认"):Mode==2?Ui.T("常规加载"):Errors>0?Ui.T("恢复异常"):Prefetch?Ui.T("开启预取"):Ui.T("开启");
         internal string[] Export()=>new[]{Setting,Active?Peak.ToString():"",Active?Restored.ToString():"",Active?Errors.ToString():""};
         internal string[] Extra()=>Prefetch?new[]{Used.ToString(),Ready.ToString(),Direct.ToString(),PeakUs.ToString()}:new[]{"","","",""};
         internal bool Valid=>Mode>=0&&Mode<=3&&Current>=0&&Current<=Peak&&Peak<=(1L<<42)&&
@@ -27,20 +27,20 @@ namespace L4D2Desk
             (Active||(Peak==0&&Restored==0&&Errors==0))&&
             (Prefetch?Active&&Ready>=0&&Ready<=Restored&&Used>=0&&Used<=1000000000&&PeakUs>=0&&PeakUs<=9999999999:
                 Ready==0&&Used==0&&PeakUs==0);
-        internal string Label=>Mode==1?" · 纹理待确认":Mode==2?" · 纹理未匹配":
-            Active?(Errors>0?" · 纹理异常":Prefetch?" · 纹理预取":" · 纹理按需"):"";
+        internal string Label=>Mode==1?Ui.T(" · 纹理待确认"):Mode==2?Ui.T(" · 纹理未匹配"):
+            Active?(Errors>0?Ui.T(" · 纹理异常"):Prefetch?Ui.T(" · 纹理预取"):Ui.T(" · 纹理按需")):"";
         internal string Info(bool live)
         {
-            if(!Active)return Mode==2?"未找到可用贴图，已沿用常规加载。":Mode==1?"等待纹理读数。":"";
+            if(!Active)return Mode==2?Ui.T("未找到可用贴图，已沿用常规加载。"):Mode==1?Ui.T("等待纹理读数。"):"";
             if(Prefetch&&Errors==0)
-                return (live?"已释放 ":"释放峰值 ")+((live?Current:Peak)/1048576.0).ToString("N0")+
-                    " MiB   ·   预取命中 "+Saved.ToString("N0")+" 次   ·   同步补读 "+Direct.ToString("N0")+" 次";
-            return (live?"按需纹理   ·   当前释放 ":"按需纹理释放峰值 ")+
-                ((live?Current:Peak)/1048576.0).ToString("N0")+" MiB   ·   恢复 "+Restored.ToString("N0")+" 次"+
-                (Errors>0?"   ·   失败 "+Errors.ToString("N0")+" 次":"");
+                return (live?Ui.T("已释放 "):Ui.T("释放峰值 "))+((live?Current:Peak)/1048576.0).ToString("N0")+
+                    Ui.T(" MiB   ·   预取命中 ")+Saved.ToString("N0")+Ui.T(" 次   ·   同步补读 ")+Direct.ToString("N0")+Ui.T(" 次");
+            return (live?Ui.T("按需纹理   ·   当前释放 "):Ui.T("按需纹理释放峰值 "))+
+                ((live?Current:Peak)/1048576.0).ToString("N0")+Ui.T(" MiB   ·   恢复 ")+Restored.ToString("N0")+Ui.T(" 次")+
+                (Errors>0?Ui.T("   ·   失败 ")+Errors.ToString("N0")+Ui.T(" 次"):"");
         }
-        internal string Detail=>!Prefetch?"":"\n提前备好并取用 "+Used.ToString("N0")+" 次，后台读完后恢复 "+
-            Ready.ToString("N0")+" 次。\n单帧恢复最长 "+(PeakUs/1000.0).ToString("N2")+" ms。";
+        internal string Detail=>!Prefetch?"":Ui.T("\n提前备好并取用 ")+Used.ToString("N0")+Ui.T(" 次，后台读完后恢复 ")+
+            Ready.ToString("N0")+Ui.T(" 次。\n单帧恢复最长 ")+(PeakUs/1000.0).ToString("N2")+Ui.T(" ms。");
         internal void Merge(TextureStatus other)
         {
             if(other.Mode<Mode||!other.Valid)return;
@@ -50,7 +50,7 @@ namespace L4D2Desk
         }
         internal string Prefix()
         {
-            if(!Valid)throw new InvalidDataException("纹理读数无效。");
+            if(!Valid)throw new InvalidDataException(Ui.T("纹理读数无效。"));
             if(Prefetch)return string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "HD2:3,{0},{1},{2},{3},{4},{5}/",Peak,Restored,Errors,Ready,Used,PeakUs);
             return Mode==0?"":string.Format(System.Globalization.CultureInfo.InvariantCulture,

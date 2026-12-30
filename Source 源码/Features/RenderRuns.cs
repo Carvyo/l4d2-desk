@@ -49,9 +49,9 @@ namespace L4D2Desk
         internal int Scene; // 0 menu, 1 hotel, 2 marked interval, 3 hotel quick test
         internal long Peak,Private,Minimum,Samples;
         internal FrameTotals Total;
-        internal string Api=>(Vulkan?"Vulkan":"D3D9")+(Pool==2?" · 骨骼 4 MiB":Pool==1?" · 骨骼待确认":"")+
-            (Stack==2?" · 栈 2 MiB":Stack==1?" · 栈待确认":"")+Texture.Label;
-        internal string Kind=>Scene==3?"旅馆快测":Scene==2?"片段":Scene==1?"旅馆起步":"菜单起步";
+        internal string Api=>(Vulkan?"Vulkan":"D3D9")+(Pool==2?Ui.T(" · 骨骼 4 MiB"):Pool==1?Ui.T(" · 骨骼待确认"):"")+
+            (Stack==2?Ui.T(" · 栈 2 MiB"):Stack==1?Ui.T(" · 栈待确认"):"")+Texture.Label;
+        internal string Kind=>Scene==3?Ui.T("旅馆快测"):Scene==2?Ui.T("片段"):Scene==1?Ui.T("旅馆起步"):Ui.T("菜单起步");
         public string Name=>End.ToLocalTime().ToString("MM/dd  HH:mm:ss",CultureInfo.InvariantCulture)+"    "+Api+"  ·  "+Kind;
         public override string ToString()=>Name;
         internal string Resolution=>Total.Width+" × "+Total.Height+(Total.Changes!=0?"  *":"");
@@ -78,7 +78,7 @@ namespace L4D2Desk
             Private>=0&&Private<=(1L<<48)&&Samples>=0&&Samples<100000000;
         internal string Line()
         {
-            Assert(Valid,"本次性能记录不完整。");
+            Assert(Valid,Ui.T("本次性能记录不完整。"));
             return Texture.Prefix()+string.Join(",",new[]{End.Ticks,Vulkan?1:0,Scene,Peak,Private,Minimum,Samples,Total.Frames,Total.Us,
                 Total.Wait,Total.Syncs,Total.Slow,Total.Stalls,Total.Width,Total.Height,Total.Changes}
                 .Select(x=>x.ToString(CultureInfo.InvariantCulture)))+(Pool>0?","+Pool.ToString(CultureInfo.InvariantCulture):"")+
@@ -111,8 +111,8 @@ namespace L4D2Desk
         internal long Elapsed=>Record.Total?.Us??0;
         internal RunSampler(RenderSample first,int seconds,long milliseconds)
         {
-            Assert(first.Running&&first.Paired&&first.Total!=null&&first.Total.Valid,"等待有效的画面统计。");
-            Assert(seconds==0||seconds==30||seconds==60,"无效的采样长度。");
+            Assert(first.Running&&first.Paired&&first.Total!=null&&first.Total.Valid,Ui.T("等待有效的画面统计。"));
+            Assert(seconds==0||seconds==30||seconds==60,Ui.T("无效的采样长度。"));
             start=first;Record.Vulkan=first.Vulkan;Target=seconds;
             Waiting=seconds>0;armedAt=milliseconds;
             if(!Waiting)Record.Observe(first);
@@ -148,7 +148,7 @@ namespace L4D2Desk
             string file=Location(root);
             if(!Exists(file))return new RenderRun[0];
             var lines=Encoding.ASCII.GetString(Read(file,16384)).Split('\n');
-            const string message="性能记录不完整，已保留原文件。可先备份管理器数据目录里的 render-runs.log。";
+            string message=Ui.T("性能记录不完整，已保留原文件。可先备份管理器数据目录里的 render-runs.log。");
             Assert(lines.Length>=2&&lines.Length<=Limit+1&&lines[0]==Header,message);
             var records=lines.Skip(1).Select(RenderRun.Decode).ToArray();
             Assert(records.All(x=>x!=null),message);
@@ -163,7 +163,7 @@ namespace L4D2Desk
                 try
                 {
                     try{entered=mutex.WaitOne(800);}catch(AbandonedMutexException){entered=true;}
-                    Assert(entered,"另一个窗口正在保存性能数据，请稍后重试。");
+                    Assert(entered,Ui.T("另一个窗口正在保存性能数据，请稍后重试。"));
                     Directory.CreateDirectory(parent);Dir(parent);
                     var records=ReadAll(root);
                     string old=records.Length==0?"-":Hash(Encode(records));

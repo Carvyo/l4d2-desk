@@ -51,14 +51,14 @@ namespace L4D2Desk
                     string[] fields=line.Split('\t');
                     if(line.StartsWith("@",StringComparison.Ordinal))
                     {
-                        spec=new PluginSpec{Number=int.Parse(fields[0].Substring(1)),Id=fields[1],Title=fields[2]};
+                        spec=new PluginSpec{Number=int.Parse(fields[0].Substring(1)),Id=fields[1],Title=Ui.T(fields[2])};
                         Leaf(spec.Id);
                         All.Add(spec);ByNumber.Add(spec.Number,spec);ById.Add(spec.Id,spec);continue;
                     }
                     string key=fields[0];
                     Assert(spec!=null && fields.Length==2 && Regex.IsMatch(fields[1],@"\A[0-9A-F]{64}\z") &&
                            (key.StartsWith(AddonsDir,StringComparison.Ordinal) || key.StartsWith(@"left4dead2\cfg\sourcemod\",StringComparison.Ordinal)) &&
-                           !Ignored(key) && (!IsModule(key) || key==PluginDir+Path.GetFileName(key) || key==Off+Path.GetFileName(key)),"内置安装清单无效。");
+                           !Ignored(key) && (!IsModule(key) || key==PluginDir+Path.GetFileName(key) || key==Off+Path.GetFileName(key)),Ui.T("内置安装清单无效。"));
                     foreach(var part in key.Split('\\'))Leaf(part);
                     spec.Files.Add(key,fields[1]);
                     List<PluginSpec> alternatives;
@@ -78,24 +78,24 @@ namespace L4D2Desk
         internal static string SideLocation(string root,string key)
         {
             string file=Path.GetFileName(key);Leaf(file);
-            Assert(SmxImports.PathAllowed(key) && key==PluginDir+file && !ByPath.ContainsKey(key),"禁止写入受保护的插件。");
+            Assert(SmxImports.PathAllowed(key) && key==PluginDir+file && !ByPath.ContainsKey(key),Ui.T("禁止写入受保护的插件。"));
             var p=Path.Combine(root,key);
-            Assert(Path.GetFullPath(p)==p && p.Length<255,"独立插件目标过长。");
+            Assert(Path.GetFullPath(p)==p && p.Length<255,Ui.T("独立插件目标过长。"));
             Location(root,PluginDir.TrimEnd('\\'),true);
             return p;
         }
         internal static string Location(string root,string key,bool directory=false)
         {
-            Assert(directory?Folders.Contains(key):ByPath.ContainsKey(key),"文件不在内置安装清单。");
+            Assert(directory?Folders.Contains(key):ByPath.ContainsKey(key),Ui.T("文件不在内置安装清单。"));
             var path=Path.Combine(root,key);
-            Assert(path==Path.GetFullPath(path) && path.Length<255,"安装目标路径异常或过长。");
+            Assert(path==Path.GetFullPath(path) && path.Length<255,Ui.T("安装目标路径异常或过长。"));
             var folder=Path.Combine(root,"left4dead2");Dir(folder);
             var relative=directory?key:Path.GetDirectoryName(key);
             foreach(var part in relative.Split('\\').Skip(1))
             {
                 folder=Path.Combine(folder,part);
                 if(!Exists(folder))break;
-                Assert(Directory.Exists(folder),"同名文件占用安装目录。");
+                Assert(Directory.Exists(folder),Ui.T("同名文件占用安装目录。"));
             }
             return path;
         }

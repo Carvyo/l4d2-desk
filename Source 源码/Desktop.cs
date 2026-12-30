@@ -11,17 +11,16 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyTitle("L4D2 Desk · 求生之路 2 文件管理器")]
-[assembly: AssemblyDescription("外置文件管理、模组与插件、玩法预设、配置、检查与还原")]
+[assembly: AssemblyTitle("L4D2 Desk")]
+[assembly: AssemblyDescription("64-bit external rendering and mod management for Left 4 Dead 2")]
 [assembly: AssemblyProduct("L4D2 Desk")]
-[assembly: AssemblyVersion("0.14.3.0")]
+[assembly: AssemblyVersion("0.15.0.0")]
 namespace L4D2Desk
 {
     internal sealed partial class Desktop
@@ -29,7 +28,7 @@ namespace L4D2Desk
         internal readonly Window Window;
         internal T Get<T>(string key) where T : FrameworkElement
         {
-            return (T)(Window.FindName(key) ?? throw new InvalidOperationException("界面缺少控件：" + key));
+            return (T)(Window.FindName(key) ?? throw new InvalidOperationException(Ui.T("界面缺少控件：") + key));
         }
         private TextBlock Text(string name) => Get<TextBlock>(name);
         private TextBox Field(string name) => Get<TextBox>(name);
@@ -41,9 +40,9 @@ namespace L4D2Desk
         readonly DispatcherTimer debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         ScanResult data;
         CancellationTokenSource work;
-        bool closed,supportsPluginImport;
+        bool closed,supportsPluginImport,readingArchive,exitAfterScan;
         Entry Selected => items.SelectedItem as Entry;
-        static readonly string[] Modes = { "全部内容", "旧库 · 文件匹配", "旧库 · 全部包", "Steam 创意工坊", "插件与平台", "配置文件", "地图与战役", "本地附加内容", "待核对", "常规插件文件", "停用插件文件", "手动导入记录", "可切换的内容", "可安装的旧包", "我的收藏", "全部插件文件", "有资源重叠" };
+        static readonly string[] Modes = { Ui.T("全部内容"), Ui.T("旧库 · 文件匹配"), Ui.T("旧库 · 全部包"), Ui.T("Steam 创意工坊"), Ui.T("插件与平台"), Ui.T("配置文件"), Ui.T("地图与战役"), Ui.T("本地附加内容"), Ui.T("待核对"), Ui.T("常规插件文件"), Ui.T("停用插件文件"), Ui.T("手动导入记录"), Ui.T("可切换的内容"), Ui.T("可安装的旧包"), Ui.T("我的收藏"), Ui.T("全部插件文件"), Ui.T("有资源重叠") };
 
 
         [STAThread]
@@ -53,14 +52,20 @@ namespace L4D2Desk
             {
                 var argv=Environment.GetCommandLineArgs();
                 if(argv.Length>1 && argv[1]=="--desk-render")return RenderBridge.Worker(argv);
+                Ui.SetCulture();
                 var app = new Application();
                 var controller = new Desktop(true);
                 controller.Window.Loaded += delegate { if (DeskIndex.Game(controller.root.Text)) controller.Start(); };
-                return app.Run(controller.Window);
+                int result = app.Run(controller.Window);
+                if (controller.reopen)
+                    Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location) {
+                        UseShellExecute=false, WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory
+                    });
+                return result;
             }
             catch (Exception ex)
             {
-                MessageBox.Show("程序未能继续运行。"+ex.GetBaseException().Message, "L4D2 Desk", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(Ui.T("程序未能继续运行。")+ex.GetBaseException().Message, "L4D2 Desk", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
@@ -70,19 +75,19 @@ namespace L4D2Desk
         internal Desktop(bool remember)
         {
             if(remember)preferences=Preferences.ReadLocal();
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml")) Window = (Window)XamlReader.Load(s);
+            Window = Ui.LoadShell();
             var area = SystemParameters.WorkArea;
             Window.Width = Math.Min(Window.Width, area.Width - 16);
             Window.Height = Math.Min(Window.Height, area.Height - 16);
             if (area.Width < 960 || area.Height < 640) Window.WindowState = WindowState.Maximized;
             root = Field("Root"); query = Field("Query"); fileQuery = Field("FileQuery");
             items = Get<ListBox>("Items"); scope = Get<ComboBox>("Scope");
-            detected=DeskIndex.Locate();
+            detected=remember?DeskIndex.Locate():"";
             root.Text=preferences!=null && preferences.GameRoot!=""?preferences.GameRoot:detected;
             FindRoot();
             scope.ItemsSource = Modes; scope.SelectedIndex = 0;
-            Fill("Sort","常用优先","名称排序","最近修改","文件大小");
-            Fill("StateFilter","全部状态","已启用","已停用","可切换","可安装","仅查看","可卸载","已卸载");
+            Fill("Sort",Ui.T("常用优先"),Ui.T("名称排序"),Ui.T("最近修改"),Ui.T("文件大小"));
+            Fill("StateFilter",Ui.T("全部状态"),Ui.T("已启用"),Ui.T("已停用"),Ui.T("可切换"),Ui.T("可安装"),Ui.T("仅查看"),Ui.T("可卸载"),Ui.T("已卸载"));
             scope.SelectionChanged += delegate { if(!changing){OpenPage("Library"); Filter();} };
             Box("StateFilter").SelectionChanged+=delegate {if(!changing)Filter();};
             Box("Sort").SelectionChanged+=delegate {if(!changing)Filter();};
@@ -100,7 +105,7 @@ namespace L4D2Desk
             items.SelectionChanged += delegate { if(!changing)Details(); };
             fileQuery.TextChanged += delegate { Files(); };
             root.KeyDown += (s,e) => { if (e.Key == Key.Return && work == null) { e.Handled = true; Start(); } };
-            root.TextChanged += delegate {FindRoot(); if(data!=null)Tell(SameRoot?"已恢复当前游戏目录。":"路径已改变。重新扫描前，保留原目录的只读结果。");};
+            root.TextChanged += delegate {FindRoot(); if(data!=null)Tell(SameRoot?Ui.T("已恢复当前游戏目录。"):Ui.T("路径已改变。重新扫描前，保留原目录的只读结果。"));};
             Button("InfoTab").Click += delegate { Tab(false); };
             Button("FilesTab").Click += delegate { Tab(true); };
             Button("Browse").Click += delegate { Choose(); };
@@ -110,12 +115,23 @@ namespace L4D2Desk
             Button("Scan").Click += delegate
             {
                 if(work==null)Start();
-                else if(!writing){work.Cancel(); Button("Scan").IsEnabled = false; Tell("正在取消…");}
+                else if(!writing){work.Cancel(); Button("Scan").IsEnabled = false; Tell(Ui.T("正在取消…"));}
             };
             Window.PreviewKeyDown+=Shortcuts;
-            Window.Closed+=delegate {closed=true;debounce.Stop();work?.Cancel();CancelTools();};
+            Window.Closed+=delegate {closed=true;debounce.Stop();work?.Cancel();CancelTools();data?.Dispose();};
             ConnectTools();
             ConnectManagement();
+            ConnectLanguage();
+            ConnectUpdates();
+            Window.Closing+=(s,e)=>{
+                // Keep the dispatcher alive until cancellation has released
+                // the entire staging tree, including an in-flight first scan.
+                if(e.Cancel || !readingArchive || work==null)return;
+                e.Cancel=true;
+                exitAfterScan=true;
+                work.Cancel();
+                Tell(Ui.English?"Closing after archive cleanup…":"正在清理压缩包临时文件，完成后关闭…");
+            };
             OpenPage("Library");
             if(preferences!=null && preferences.Light)ChangeTheme();
         }
@@ -128,11 +144,11 @@ namespace L4D2Desk
                 if(!string.IsNullOrEmpty(detected))Journal.Store(detected);
                 preferences.Save(folder,light,data?.LibraryRequest);
             }
-            catch(Exception ex){Tell("偏好未保存，当前窗口仍可使用。"+ex.Message);}
+            catch(Exception ex){Tell(Ui.T("偏好未保存，当前窗口仍可使用。")+ex.Message);}
         }
         private void Choose()
         {
-            using (var dlg = new Forms.FolderBrowserDialog { Description = "选择包含 left4dead2.exe 的游戏根目录", ShowNewFolderButton = false })
+            using (var dlg = new Forms.FolderBrowserDialog { Description = Ui.T("选择包含 left4dead2.exe 的游戏根目录"), ShowNewFolderButton = false })
             {
                 if (DeskIndex.Game(root.Text)) dlg.SelectedPath=root.Text;
                 if (dlg.ShowDialog() == Forms.DialogResult.OK)
@@ -150,10 +166,10 @@ namespace L4D2Desk
             if (id == null || !Regex.IsMatch(id, @"\A[1-9][0-9]{0,19}\z")) return;
             try
             {
-                string url = "https://steamcommunity.com/sharedfiles/filedetails/?id=" + id + "&l=schinese";
+                string url = "https://steamcommunity.com/sharedfiles/filedetails/?id=" + id + (Ui.English ? "&l=english" : "&l=schinese");
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             }
-            catch (Exception ex) { Text("Status").Text = "无法打开 Steam 原页：" + ex.Message; }
+            catch (Exception ex) { Text("Status").Text = Ui.T("无法打开 Steam 原页：") + ex.Message; }
         }
         private async void Start(bool applied=false,string selectedLibrary=null)
         {
@@ -164,9 +180,9 @@ namespace L4D2Desk
             var job = work = new CancellationTokenSource();
             RefreshActions();
             Button("Browse").IsEnabled = root.IsEnabled = false;
-            Button("Scan").Content = "取消扫描";
-            Text("Status").Text = "正在核对目录。扫描期间仍可查看上一次结果。";
-            if (data == null) Text("Empty").Text = "正在读取本地文件…";
+            Button("Scan").Content = Ui.T("取消扫描");
+            Text("Status").Text = Ui.T("正在核对目录。扫描期间仍可查看上一次结果。");
+            if (data == null) Text("Empty").Text = Ui.T("正在读取本地文件…");
             var clock = Stopwatch.StartNew();
             long last = -200;
             Action<string> progress = message =>
@@ -176,10 +192,12 @@ namespace L4D2Desk
                 last = now;
                 Window.Dispatcher.BeginInvoke(new Action(() => { if (work == job && !closed && !job.IsCancellationRequested) Text("Status").Text = message; }));
             };
+            ScanResult scanned=null;
             try
             {
                 string source=selectedLibrary??data?.LibraryRequest??preferences?.PackageLibrary??"";
-                var scanned = await Task.Run(() => Library.Scan(directory, progress, job.Token,source), job.Token);
+                readingArchive=PluginArchive.Supported(source.Trim().Trim('"'));
+                scanned = await Task.Run(() => Library.Scan(directory, progress, job.Token,source), job.Token);
                 job.Token.ThrowIfCancellationRequested();
                 if (!closed)
                 {
@@ -188,35 +206,47 @@ namespace L4D2Desk
                     if(selectedLibrary!=null && scanned.LibraryProblem!="")
                     {
                         SourceWarning(scanned.LibraryProblem);
-                        Tell("未更换插件库，保留原扫描结果。");
+                        Tell(Ui.T("未更换插件库，保留原扫描结果。"));
                         return;
                     }
-                    if(scanned.PackageLibrary!="" && scanned.LibraryProblem=="")scanned.LibraryRequest=scanned.PackageLibrary;
                     Display(scanned, clock.Elapsed.TotalSeconds);
                     if(selectedLibrary!=null)
                     {
                         CollapseSource();OpenPage("Install");
-                        Tell(selectedLibrary==""?"已断开外部插件库，游戏和安装源文件均未改动。":"已连接外部插件库，尚未安装任何文件。");
+                        if(selectedLibrary!="" && scanned.Setup!=null)
+                        {
+                            var selected=scanned.Setup.Items.FirstOrDefault(item=>item.Owner!=null &&
+                                Library.Ignore.Equals(item.Owner.Id,scanned.SelectedPackage));
+                            if(selected==null && scanned.SelectedPackage=="" && !scanned.Setup.Base.Active &&
+                               scanned.Setup.Base.Owner!=null)selected=scanned.Setup.Base;
+                            ChooseSetup(selected);
+                        }
+                        Tell(selectedLibrary==""?Ui.T("已断开外部插件库，游戏和安装源文件均未改动。"):
+                            scanned.OutsidePackages==0?Ui.T("已连接外部插件库，尚未安装任何文件。"):
+                            Ui.English?"Packages found · "+scanned.OutsidePackages+"    Review before installing.":
+                            "已识别 "+scanned.OutsidePackages+" 个插件包，尚未安装。可在右侧检查前置并预览。");
                     }
                     if((manual || selectedLibrary!=null) && DeskIndex.Game(scanned.Root))SavePreferences();
                 }
             }
-            catch (OperationCanceledException) { Text("Status").Text = "扫描已取消。" + (data != null ? "仍显示上一份结果：" + data.Root : ""); }
+            catch (OperationCanceledException) { Text("Status").Text = Ui.T("扫描已取消。") + (data != null ? Ui.T("仍显示上一份结果：") + data.Root : ""); }
             catch (Exception ex)
             {
                 string error = ex.GetBaseException().Message;
-                Text("Status").Text = data != null ? "扫描失败，仍显示：" + data.Root : "扫描失败，请核对路径。";
-                if(applied && completion!="")Notice(completion+"   请重新扫描。",true);
-                if (!closed) MessageBox.Show(Window, error, "扫描未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Text("Status").Text = data != null ? Ui.T("扫描失败，仍显示：") + data.Root : Ui.T("扫描失败，请核对路径。");
+                if(applied && completion!="")Notice(completion+Ui.T("   请重新扫描。"),true);
+                if (!closed) MessageBox.Show(Window, error, Ui.T("扫描未完成"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
-                work = null; job.Dispose();
+                if(!ReferenceEquals(scanned,data))scanned?.Dispose();
+                readingArchive=false;work = null; job.Dispose();
                 RefreshActions();
-                Button("Scan").Content = data == null ? "开始扫描" : "重新扫描";
+                Button("Scan").Content = data == null ? Ui.T("开始扫描") : Ui.T("重新扫描");
                 FindRoot();
                 Button("Scan").IsEnabled = Button("Browse").IsEnabled = root.IsEnabled = true;
-                if (data == null) Text("Empty").Text = "请确认游戏路径后开始扫描";
+                if (data == null) Text("Empty").Text = Ui.T("请确认游戏路径后开始扫描");
+                if(exitAfterScan && !closed){exitAfterScan=false;Window.Close();}
             }
         }
         internal void Display(ScanResult result, double seconds)
@@ -224,12 +254,13 @@ namespace L4D2Desk
             bool changed = data == null || !Library.Ignore.Equals(data.Root, result.Root);
             CancelTools();
             changing=true;
+            if(!ReferenceEquals(result,data))data?.Dispose();
             data=result;obsolete=false;root.Text=result.Root;
             supportsPluginImport=SmxImports.HasShelf(data.Root);
             FindRoot();
             SetCounts();
             Button("Issues").IsEnabled=true;
-            Button("Scan").Content="重新扫描";
+            Button("Scan").Content=Ui.T("重新扫描");
             EndPickedView();multi=false;items.Tag=null;
             if(changed)
             {
@@ -243,8 +274,8 @@ namespace L4D2Desk
             OpenPage(page);
             Notice(data.LockReason!=""?data.LockReason:completion,data.LockReason!="");completion="";
             RefreshActions();
-            Tell(scanStatus=data.LockReason!=""?data.LockReason: DateTime.Now.ToString("HH:mm:ss")+"   ·   扫描完成  "+seconds.ToString("0.0")+" 秒     /     "+result.Items.Count+
-                " 项内容     /     "+result.Switches.Count+" 组可切换     /     "+result.Indexed.ToString("N0")+" 个包内资源");
+            Tell(scanStatus=data.LockReason!=""?data.LockReason: DateTime.Now.ToString("HH:mm:ss")+Ui.T("   ·   扫描完成  ")+seconds.ToString("0.0")+Ui.T(" 秒     /     ")+result.Items.Count+
+                Ui.T(" 项内容     /     ")+result.Switches.Count+Ui.T(" 组可切换     /     ")+result.Indexed.ToString("N0")+Ui.T(" 个包内资源"));
         }
         private bool InScope(Entry x)
         {
@@ -317,8 +348,8 @@ namespace L4D2Desk
                 int best=scores.Max();
                 if (best>0 && (next<0 || scores[next]<best)) next=Array.IndexOf(scores,best);
             }
-            Text("Total").Text=campaigns ? rows.Count+" 个文件   ·   "+rows.Sum(x=>x.ChaptersShown.Length)+" 关" :
-                rows.Count+" "+(reviewPicks?"组已选内容":byFile?"个插件文件":"项内容");
+            Text("Total").Text=campaigns ? (Ui.English && rows.Count==1?"1 file   ·   ":rows.Count+Ui.T(" 个文件   ·   "))+Ui.Chapters(rows.Sum(x=>x.ChaptersShown.Length)) :
+                rows.Count+" "+(reviewPicks?Ui.T("组已选内容"):byFile?Ui.T("个插件文件"):Ui.T("项内容"));
             SearchHint(Window.ActualWidth<1010);
             changing=true;
             items.ItemsSource=rows;
@@ -330,9 +361,9 @@ namespace L4D2Desk
             Get<Border>("ContentInspect").Visibility=Show(!emptyPlugins);
             Grid.SetColumnSpan(Get<Border>("ContentRows"),emptyPlugins?3:1);
             Text("Empty").Visibility=Show(rows.Count==0 && !emptyPlugins);
-            Text("Empty").Text=reviewPicks?"已选内容里没有匹配项。可以清空搜索或返回原列表。":data.Items.Count==0?"没有找到受支持的内容，请核对游戏目录和扫描记录。":
-                keys.Length==0 && scope.SelectedIndex==14?"点详情右上角的星标，将常用模组和插件放在这里。":
-                keys.Length==0 && scope.SelectedIndex==11?"拖入可信的 VPK、SMX 或 ZIP，也可用右上角的导入按钮。":"没有匹配的结果。请尝试更短的关键词或重置筛选。";
+            Text("Empty").Text=reviewPicks?Ui.T("已选内容里没有匹配项。可以清空搜索或返回原列表。"):data.Items.Count==0?Ui.T("没有找到受支持的内容，请核对游戏目录和扫描记录。"):
+                keys.Length==0 && scope.SelectedIndex==14?Ui.T("点详情右上角的星标，将常用模组和插件放在这里。"):
+                keys.Length==0 && scope.SelectedIndex==11?Ui.T("拖入可信的 VPK、SMX 或 ZIP，也可用右上角的导入按钮。"):Ui.T("没有匹配的结果。请尝试更短的关键词或重置筛选。");
             if(page=="Library")Highlight();
             Details();
         }
@@ -354,10 +385,10 @@ namespace L4D2Desk
             if(x==null || Get<Grid>("FilePanel").Visibility!=Visibility.Visible)return;
             string key=fileQuery.Text.Trim();
             var lines=x.Files.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries).AsEnumerable();
-            if(x.Assets!=null)lines=lines.Concat(new[]{"","VPK 内部资源"}).Concat(x.Assets.Items.Select(a=>a.Caption));
+            if(x.Assets!=null)lines=lines.Concat(new[]{"",Ui.T("VPK 内部资源")}).Concat(x.Assets.Items.Select(a=>a.Caption));
             string[] matched=lines.Where(v=>v.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
-            Text("FileTotal").Text=matched.Length+" 行"+(matched.Length>2000?"  ·  显示前 2,000 行，请缩小范围":"")+(x.Assets!=null && x.Assets.Truncated?"  ·  部分索引":"");
-            Field("Files").Text=matched.Length==0?"没有对应文件记录。":string.Join(Environment.NewLine,matched.Take(2000));
+            Text("FileTotal").Text=matched.Length+Ui.T(" 行")+(matched.Length>2000?Ui.T("  ·  显示前 2,000 行，请缩小范围"):"")+(x.Assets!=null && x.Assets.Truncated?Ui.T("  ·  部分索引"):"");
+            Field("Files").Text=matched.Length==0?Ui.T("没有对应文件记录。"):string.Join(Environment.NewLine,matched.Take(2000));
             Field("Files").ScrollToHome();
         }
         private void Details()
@@ -373,31 +404,31 @@ namespace L4D2Desk
             Text("Source").ToolTip=Text("Source").Text;
             Text("Badge").Text=x.StateLabel;
             Text("Badge").SetResourceReference(TextBlock.ForegroundProperty,x.Tone=="warn"?"Accent":x.Tone=="ok"?"Positive":x.Tone=="mute"?"Quiet":"Info");
-            Text("Desc").Text=x.Description.Length>0?x.Description:"尚无可靠的功能说明。";
+            Text("Desc").Text=x.Description.Length>0?x.Description:Ui.T("尚无可靠的功能说明。");
             Text("Origin").Text=x.Origin;
             Text("Origin").Visibility=Show(x.Origin!="");
             Text("Memo").Text=x.Memo;
             Get<Border>("MemoPanel").Visibility=Show(x.Memo!="");
-            string original=string.Join("\r\n",new[]{x.Alias=="" && x.CampaignSet==null?"":x.Title,x.Original,x.Author==""?"":"作者标注  "+x.Author}.Where(v=>v!="").Distinct());
+            string original=string.Join("\r\n",new[]{x.Alias=="" && x.CampaignSet==null?"":x.Title,x.Original,x.Author==""?"":Ui.T("作者标注  ")+x.Author}.Where(v=>v!="").Distinct());
             Text("OriginalHead").Visibility=Field("Original").Visibility=Show(original.Length>0);
             Field("Original").Text=original;
             Text("Evidence").Text=x.Evidence;
             Text("Evidence").Visibility=Visibility.Collapsed;
-            Button("MoreEvidence").Content="查看识别依据  ⌄";
+            Button("MoreEvidence").Content=Ui.T("查看识别依据  ⌄");
             Button("MoreEvidence").Visibility=Show(x.Evidence!="");
             Field("Location").Text=x.Path;
-            Text("Meta").Text=string.Join("    ·    ",new[]{x.Bytes<0?"":x.Size,x.PackInfo==null?"":x.PackInfo.Assets.ToString("N0")+" 个资源",x.Modified==default(DateTime)?"":"修改于 "+x.Modified.ToString("yyyy-MM-dd")}.Where(v=>v!=""));
+            Text("Meta").Text=string.Join("    ·    ",new[]{x.Bytes<0?"":x.Size,x.PackInfo==null?"":x.PackInfo.Assets.ToString("N0")+Ui.T(" 个资源"),x.Modified==default(DateTime)?"":Ui.T("修改于 ")+x.Modified.ToString("yyyy-MM-dd")}.Where(v=>v!=""));
             Text("Meta").Visibility=Show(Text("Meta").Text!="");
             Button("Steam").Visibility=Show(x.WorkshopId.Length>0);
             Button("GoConflict").Visibility=Show(x.Overlaps>0);
-            Button("GoConflict").Content=x.Overlaps+" 项资源重叠  →";
+            Button("GoConflict").Content=x.Overlaps+Ui.T(" 项资源重叠  →");
             Button("GoConfig").Visibility=Show(RelatedConfig(x)!=null);
             PickChapter(x);
             Button("Withdraw").Visibility=Show(!multi && x.Removable);
             Button("GoRemoval").Visibility=Show(x.RemovalRecord!="");
             Button("GoAdmins").Visibility=Show(x.Module && (x.PathName.StartsWith("admin",StringComparison.OrdinalIgnoreCase) || Library.Ignore.Equals(x.PathName,"basebans.smx")));
             Button("Favorite").Content=x.Star?"\uE735":"\uE734";
-            Button("Favorite").ToolTip=x.Star?"取消收藏":"加入收藏";
+            Button("Favorite").ToolTip=x.Star?Ui.T("取消收藏"):Ui.T("加入收藏");
             Button("Favorite").SetResourceReference(Control.ForegroundProperty,x.Star?"Accent":"Sub");
             var pic=Get<Image>("Cover");
             pic.Source=x.Thumb;
@@ -434,12 +465,12 @@ namespace L4D2Desk
         private void Report()
         {
             if(data==null)return;
-            string body=data.Root+"\r\n\r\nJSGME 旧包 "+data.Packages+"   ·   已匹配 "+data.MatchedPackages+" 包 / "+data.MatchedFiles+" 个文件"+
-                "\r\nSourceMod 常规目录 "+data.ActiveSmx+"   ·   停用目录 "+data.DisabledSmx+"\r\n工坊本地包 "+data.Workshop+"   ·   本地附加包 "+data.LocalVpk+
-                "\r\n可编辑配置 "+data.Configs.Count+" 份   ·   "+data.Configs.Sum(c=>c.Options.Count)+" 个参数\r\n包内资源 "+data.Indexed+" 条"+(data.PartialIndex?"（部分索引）":"")+
-                "\r\n\r\n同一项可能出现在多个分类中。开关以清单或插件目录为准，未验证实际加载或线上订阅。常见原版地图默认从内容库隐藏，仍可在游戏文件中查找。"+
-                "\r\n\r\n"+(data.Warnings.Count==0?"扫描无额外提示。资源重叠和历史日志请查看检查中心。":string.Join("\r\n\r\n",data.Warnings));
-            Review("本次扫描记录",body,null,false).ShowDialog();
+            string body=data.Root+Ui.T("\r\n\r\nJSGME 旧包 ")+data.Packages+Ui.T("   ·   已匹配 ")+data.MatchedPackages+Ui.T(" 包 / ")+data.MatchedFiles+Ui.T(" 个文件")+
+                Ui.T("\r\nSourceMod 常规目录 ")+data.ActiveSmx+Ui.T("   ·   停用目录 ")+data.DisabledSmx+Ui.T("\r\n工坊本地包 ")+data.Workshop+Ui.T("   ·   本地附加包 ")+data.LocalVpk+
+                Ui.T("\r\n可编辑配置 ")+data.Configs.Count+Ui.T(" 份   ·   ")+data.Configs.Sum(c=>c.Options.Count)+Ui.T(" 个参数\r\n包内资源 ")+data.Indexed+Ui.T(" 条")+(data.PartialIndex?Ui.T("（部分索引）"):"")+
+                Ui.T("\r\n\r\n同一项可能出现在多个分类中。开关以清单或插件目录为准，未验证实际加载或线上订阅。常见原版地图默认从内容库隐藏，仍可在游戏文件中查找。")+
+                "\r\n\r\n"+(data.Warnings.Count==0?Ui.T("扫描无额外提示。资源重叠和历史日志请查看检查中心。"):string.Join("\r\n\r\n",data.Warnings));
+            Review(Ui.T("本次扫描记录"),body,null,false).ShowDialog();
         }
     }
 

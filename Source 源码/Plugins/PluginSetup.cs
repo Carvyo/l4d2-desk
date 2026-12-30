@@ -48,12 +48,12 @@ namespace L4D2Desk
         internal bool Pending=>State==InstallState.Available || State==InstallState.Disabled;
         internal bool Active=>State==InstallState.Ready;
         internal bool Present=>Active || State==InstallState.Disabled;
-        internal string Title=>Platform?"Windows 插件平台":Name;
-        internal string Description=>Platform?"MetaMod:Source 与 SourceMod，负责加载游戏插件。":Owner==null?"":Owner.Description;
-        internal string ButtonLabel=>!CanInstall?Block!=""?"需要处理":"已就绪":Platform?"安装平台":
-            Active?"补齐前置":Order.Any(x=>x.Add.Count!=0 || x.SourceFile!="")?"安装并启用":Order.Count(x=>x.Pending)>1?"一起启用":"启用插件";
-        internal string Status=>State==InstallState.Missing?"未导入":State==InstallState.Conflict?"需核对":
-            State==InstallState.Available?"待安装":State==InstallState.Disabled?"已停用":"已就绪";
+        internal string Title=>Platform?Ui.T("Windows 插件平台"):Name;
+        internal string Description=>Platform?Ui.T("MetaMod:Source 与 SourceMod，负责加载游戏插件。"):Owner==null?"":Owner.Description;
+        internal string ButtonLabel=>!CanInstall?Block!=""?Ui.T("需要处理"):Ui.T("已就绪"):Platform?Ui.T("安装平台"):
+            Active?Ui.T("补齐前置"):Order.Any(x=>x.Add.Count!=0 || x.SourceFile!="")?Ui.T("安装并启用"):Order.Count(x=>x.Pending)>1?Ui.T("一起启用"):Ui.T("启用插件");
+        internal string Status=>State==InstallState.Missing?Ui.T("未导入"):State==InstallState.Conflict?Ui.T("需核对"):
+            State==InstallState.Available?Ui.T("待安装"):State==InstallState.Disabled?Ui.T("已停用"):Ui.T("已就绪");
         internal string Summary
         {
             get
@@ -61,10 +61,10 @@ namespace L4D2Desk
                 if(Block!="")return Block;
                 int install=Order.Count(x=>x.Add.Count>0 || x.SourceFile!=""),enable=Order.Count(x=>x.Move.Count>0),ready=Order.Count(x=>x.Active && x!=this);
                 var tips=new List<string>();
-                if(install>0)tips.Add("安装 "+install+" 项");
-                if(enable>0)tips.Add("启用 "+enable+" 项");
-                if(ready>0)tips.Add("跳过已就绪 "+ready+" 项");
-                return tips.Count==0?"所需文件已在启用位置":string.Join("  ·  ",tips);
+                if(install>0)tips.Add(Ui.English?"Install "+install:Ui.T("安装 ")+install+Ui.T(" 项"));
+                if(enable>0)tips.Add(Ui.English?"Enable "+enable:Ui.T("启用 ")+enable+Ui.T(" 项"));
+                if(ready>0)tips.Add(Ui.English?ready+" already active":Ui.T("跳过已就绪 ")+ready+Ui.T(" 项"));
+                return tips.Count==0?Ui.T("所需文件已在启用位置"):string.Join("  ·  ",tips);
             }
         }
         internal void Link(SetupItem other,string reason,bool optional=false)
@@ -87,7 +87,7 @@ namespace L4D2Desk
             Action<SetupItem> visit=null;
             visit=node=>{
                 if(seen.Contains(node))return;
-                if(!visiting.Add(node)){if(Block=="")Block="前置关系形成循环，请核对 "+node.Title;return;}
+                if(!visiting.Add(node)){if(Block=="")Block=Ui.T("前置关系形成循环，请核对 ")+node.Title;return;}
                 if(Block=="" && node.Problem!="")Block=(node==this?"":node.Title+" · ")+node.Problem;
                 foreach(var edge in node.Direct)
                 {
@@ -218,20 +218,20 @@ namespace L4D2Desk
                 var m=pair.Value;var e=m.Row;
                 if(Index.ContainsKey(e) || !scan.Items.Contains(e))continue;
                 var node=new SetupItem{Owner=e,Name=e.Title};
-                if(m.Code==null)node.Reject("SMX 元数据未通过检查。"+m.Error);
+                if(m.Code==null)node.Reject(Ui.T("SMX 元数据未通过检查。")+m.Error);
                 else
                 {
                     node.Code.Add(e.Id,m.Code);node.Guards.Add(e.Path,m.Hash);
                     string alt=Path.Combine(scan.Root,Alternate(e.Id));
-                    if(modules.ContainsKey(Alternate(e.Id)))node.Reject("常规与停用目录存在同名文件，请手动核对。");
+                    if(modules.ContainsKey(Alternate(e.Id)))node.Reject(Ui.T("常规与停用目录存在同名文件，请手动核对。"));
                     else if(!Library.Ignore.Equals(e.Id,PluginDir+e.PathName) && !Library.Ignore.Equals(e.Id,Off+e.PathName))
-                        node.Reject("位于插件子目录，请按原包说明核对。");
+                        node.Reject(Ui.T("位于插件子目录，请按原包说明核对。"));
                     else
                     {
                         node.Guards.Add(alt,"-");
                         if(e.Id.StartsWith(Off,StringComparison.OrdinalIgnoreCase))
                         {
-                            if(e.ImportId=="")node.Reject("缺少本机导入记录，请先核对该文件的来源。");
+                            if(e.ImportId=="")node.Reject(Ui.T("缺少本机导入记录，请先核对该文件的来源。"));
                             else {node.State=InstallState.Disabled;node.Move.Add(e.Id);}
                         }
                         else node.State=InstallState.Ready;
@@ -260,7 +260,7 @@ namespace L4D2Desk
             }
             return result;
         }
-        static string Missing(SetupItem item)=>item.Platform?"需要导入 Windows 版 MetaMod 与 SourceMod。":"本地库中没有这个前置，请先导入对应的完整插件包。";
+        static string Missing(SetupItem item)=>item.Platform?Ui.T("需要导入 Windows 版 MetaMod 与 SourceMod。"):Ui.T("本地库中没有这个前置，请先导入对应的完整插件包。");
         void InspectPackage(SetupItem item)
         {
             var spec=item.Spec;var owner=item.Owner;
@@ -271,12 +271,12 @@ namespace L4D2Desk
                 {
                     string value=Check(item,Location(scan.Root,key));
                     if(value=="-")continue;
-                    Assert(value==spec.Files[key],"已有其他版本的平台文件，无法确认兼容性。保留 "+Path.GetFileName(key));
+                    Assert(value==spec.Files[key],Ui.T("已有其他版本的平台文件，无法确认兼容性。保留 ")+Path.GetFileName(key));
                     found++;
                 }
                 if(found==Core.Length && SmxImports.HasShelf(scan.Root))
                 {
-                    item.State=InstallState.Ready;item.Extra="已核对 MetaMod、SourceMod 及加载入口";return;
+                    item.State=InstallState.Ready;item.Extra=Ui.T("已核对 MetaMod、SourceMod 及加载入口");return;
                 }
             }
             else if(owner==null && !spec.Files.Keys.Where(k=>!IsSource(k) && !Config(k)).Any(k=>
@@ -286,8 +286,8 @@ namespace L4D2Desk
             }
             if(owner!=null)
             {
-                Assert(SameFiles(owner,spec),"安装源与清单不一致，可能缺文件、增加了组件或目录含链接。");
-                Assert(scan.SourceRoot(owner)!="" && Library.Ignore.Equals(owner.Path,Path.Combine(scan.SourceRoot(owner),owner.Id)),"无法核对本地包路径。");
+                Assert(SameFiles(owner,spec),Ui.T("安装源与清单不一致，可能缺文件、增加了组件或目录含链接。"));
+                Assert(scan.SourceRoot(owner)!="" && Library.Ignore.Equals(owner.Path,Path.Combine(scan.SourceRoot(owner),owner.Id)),Ui.T("无法核对本地包路径。"));
                 Dir(owner.Path);
             }
             int active=0;
@@ -301,34 +301,34 @@ namespace L4D2Desk
                 {
                     string alternate=Alternate(key);
                     var matches=modules.Values.Where(m=>m.Hash==digest).ToList();
-                    Assert(matches.Count<=1,"发现相同内容的多份插件，请保留一个版本。"+Path.GetFileName(key));
-                    Assert(!modules.ContainsKey(key) || !modules.ContainsKey(alternate),"常规与停用目录同时存在 "+Path.GetFileName(key));
+                    Assert(matches.Count<=1,Ui.T("发现相同内容的多份插件，请保留一个版本。")+Path.GetFileName(key));
+                    Assert(!modules.ContainsKey(key) || !modules.ContainsKey(alternate),Ui.T("常规与停用目录同时存在 ")+Path.GetFileName(key));
                     if(present=="-" && matches.Count==1 && !spec.Platform)
                     {
                         var match=matches[0];string actual=match.Row.Id;
                         Assert(Library.Ignore.Equals(actual,PluginDir+match.Row.PathName) || Library.Ignore.Equals(actual,Off+match.Row.PathName),
-                            "同一插件已放在子目录，请先手动核对。");
-                        Assert(match.Code!=null,"已安装插件的代码信息无法读取。");
-                        Assert(Check(item,match.Row.Path)==digest && Check(item,Path.Combine(scan.Root,Alternate(actual)))=="-","同一插件出现多个版本。");
-                        Assert(Library.Ignore.Equals(actual,alternate) || Check(item,Path.Combine(scan.Root,alternate))=="-","停用目录中有同名文件。");
+                            Ui.T("同一插件已放在子目录，请先手动核对。"));
+                        Assert(match.Code!=null,Ui.T("已安装插件的代码信息无法读取。"));
+                        Assert(Check(item,match.Row.Path)==digest && Check(item,Path.Combine(scan.Root,Alternate(actual)))=="-",Ui.T("同一插件出现多个版本。"));
+                        Assert(Library.Ignore.Equals(actual,alternate) || Check(item,Path.Combine(scan.Root,alternate))=="-",Ui.T("停用目录中有同名文件。"));
                         if(actual.StartsWith(Off,StringComparison.OrdinalIgnoreCase))
                             item.Move.Add(actual);
                         else active++;
                         item.Code.Add(actual,match.Code);
-                        if(!Library.Ignore.Equals(actual,alternate))item.Extra="已根据内容识别改名文件 "+match.Row.PathName;
+                        if(!Library.Ignore.Equals(actual,alternate))item.Extra=Ui.T("已根据内容识别改名文件 ")+match.Row.PathName;
                         continue;
                     }
-                    Assert(Check(item,Path.Combine(scan.Root,alternate))=="-","另一目录有不同版本的 "+Path.GetFileName(key));
-                    if(present=="-" && matches.Count>0)throw new InvalidDataException("发现已改名的内置模块，请先核对平台文件。");
+                    Assert(Check(item,Path.Combine(scan.Root,alternate))=="-",Ui.T("另一目录有不同版本的 ")+Path.GetFileName(key));
+                    if(present=="-" && matches.Count>0)throw new InvalidDataException(Ui.T("发现已改名的内置模块，请先核对平台文件。"));
                 }
                 if(present!="-")
                 {
                     if(Config(key)){item.Kept.Add(key);continue;}
-                    Assert(present==digest,"已存在不同内容，请先核对 "+Path.GetFileName(key));
+                    Assert(present==digest,Ui.T("已存在不同内容，请先核对 ")+Path.GetFileName(key));
                     if(module && !spec.Platform)
                     {
                         Module m;
-                        Assert(modules.TryGetValue(key,out m) && m.Code!=null && m.Hash==digest,"已安装插件的代码信息无法确认。");
+                        Assert(modules.TryGetValue(key,out m) && m.Code!=null && m.Hash==digest,Ui.T("已安装插件的代码信息无法确认。"));
                         item.Code.Add(key,m.Code);active++;
                     }
                     continue;
@@ -336,29 +336,29 @@ namespace L4D2Desk
                 if(owner==null)
                 {
                     if(IsSource(key) || Config(key))continue;
-                    item.State=InstallState.Missing;item.Problem="缺少 "+Path.GetFileName(key)+"，请导入完整本地包。";return;
+                    item.State=InstallState.Missing;item.Problem=Ui.T("缺少 ")+Path.GetFileName(key)+Ui.T("，请导入完整本地包。");return;
                 }
                 if(!spec.Platform && IsSource(key) && spec.Modules.Any() && spec.Modules.All(k=>modules.Values.Any(m=>m.Hash==spec.Files[k])))
                     continue;
                 var source=Path.Combine(owner.Path,key);
-                Assert(Check(item,source)==digest,"来源内容与清单不同，未授权自动写入 "+Path.GetFileName(key));
+                Assert(Check(item,source)==digest,Ui.T("来源内容与清单不同，未授权自动写入 ")+Path.GetFileName(key));
                 if(module && !spec.Platform)item.Code.Add(key,SmxNeeds.Inspect(Read(source,16777216)));
                 item.Add.Add(key);
             }
             if(!spec.Platform && spec.Modules.Any())
-                Assert(item.Code.Count==spec.Modules.Count() && (item.Move.Count==0 || item.Move.Count==item.Code.Count && active==0),"包内有混合的停用、启用或缺失状态，请先核对。");
+                Assert(item.Code.Count==spec.Modules.Count() && (item.Move.Count==0 || item.Move.Count==item.Code.Count && active==0),Ui.T("包内有混合的停用、启用或缺失状态，请先核对。"));
             if((item.Add.Count>0 || item.Move.Count>0) && owner!=null && owner.LegacyRecorded)
                 Assert(scan.Activity.Any(t=>!t.Pending && t.LegacyHash==scan.LegacyStamp && Library.Ignore.Equals(t.LegacyFolder,scan.LegacyFolder) &&
                     (t.Steps.Any(c=>c.Erasing && Library.Ignore.Equals(c.Source,"JSGME/"+owner.Id)) ||
                      item.Add.Count==0 && item.Move.Count>0 && item.Move.All(key=>t.Steps.Any(c=>c.Kind=="move" &&
                         Library.Ignore.Equals(c.To,key) && c.After==item.Guards[Path.Combine(scan.Root,key)])))),
-                    "JSGME 仍有启用记录，先在原管理器核对，避免两边同时管理。");
+                    Ui.T("JSGME 仍有启用记录，先在原管理器核对，避免两边同时管理。"));
             if(owner!=null && owner.LegacyRecorded && item.Add.Count==0 && item.Move.Count>0)
-                Assert(!spec.HasNative,"前置由旧管理器接管，请先在原管理器核对。");
+                Assert(!spec.HasNative,Ui.T("前置由旧管理器接管，请先在原管理器核对。"));
             if(item.Add.Count!=0)item.State=InstallState.Available;
             else if(item.Move.Count!=0)item.State=InstallState.Disabled;
             else item.State=InstallState.Ready;
-            if(item.Move.Count!=0)Assert(item.CanSwitch || item.Number==16,"此组件需要按原包整组启用。");
+            if(item.Move.Count!=0)Assert(item.CanSwitch || item.Number==16,Ui.T("此组件需要按原包整组启用。"));
         }
         SetupItem Absent(string label,string problem)
         {
@@ -395,7 +395,7 @@ namespace L4D2Desk
                     if(node.State!=InstallState.Missing)
                     {
                         if(node.State!=InstallState.Conflict && id!="" && !node.Code.Values.Any(c=>c.Registers(id)))
-                            return Absent(dep.File,"库声明与实际提供的接口不匹配，请核对版本。");
+                            return Absent(dep.File,Ui.T("库声明与实际提供的接口不匹配，请核对版本。"));
                         if(node.Owner==null && node.Code.Count==1)
                         {
                             Module mounted;SetupItem recorded;
@@ -406,10 +406,10 @@ namespace L4D2Desk
                 }
                 var providers=Index.Values.Where(x=>x!=consumer && x.External && x.Code.Values.Any(m=>m.Registers(id))).Distinct().ToArray();
                 if(providers.Length==1)return providers[0];
-                if(providers.Length>1)return Absent(dep.File,"有多个文件声明了同一个库，请只保留一份。");
+                if(providers.Length>1)return Absent(dep.File,Ui.T("有多个文件声明了同一个库，请只保留一份。"));
                 if(specs.Length==1)return specs[0];
-                if(specs.Length>1)return specs.Count(x=>x.Active)==1?specs.First(x=>x.Active):Absent(dep.File,"存在多种可选版本，请先单独选装其中一个。");
-                return Absent(dep.File,"未找到能提供此库的插件，请导入作者指定的 SMX。");
+                if(specs.Length>1)return specs.Count(x=>x.Active)==1?specs.First(x=>x.Active):Absent(dep.File,Ui.T("存在多种可选版本，请先单独选装其中一个。"));
+                return Absent(dep.File,Ui.T("未找到能提供此库的插件，请导入作者指定的 SMX。"));
             }
             if(Library.Ignore.Equals(dep.File,"sourcescramble.ext"))return Packages[16];
             return BuiltIn(consumer,dep);
@@ -419,7 +419,7 @@ namespace L4D2Desk
             string key=Base.Spec.Files.Keys.FirstOrDefault(k=>dep.Extension?
                 Library.Ignore.Equals(k,Ext+dep.File+".dll") || Library.Ignore.Equals(k,Ext+dep.File+".2.l4d2.dll"):
                 Library.Ignore.Equals(k,PluginDir+dep.File));
-            if(key==null)return Absent(dep.File,"内置平台不含这项扩展或默认将其停用，需按作者说明核对。");
+            if(key==null)return Absent(dep.File,Ui.T("内置平台不含这项扩展或默认将其停用，需按作者说明核对。"));
             if(Base.Active)
             {
                 try
@@ -436,7 +436,7 @@ namespace L4D2Desk
                             SetupItem saved;
                             if(!builtins.TryGetValue(key,out saved))
                             {
-                                saved=new SetupItem{Name=Path.GetFileName(key)+"  ·  平台组件",State=InstallState.Disabled};
+                                saved=new SetupItem{Name=Path.GetFileName(key)+Ui.T("  ·  平台组件"),State=InstallState.Disabled};
                                 builtins.Add(key,saved);
                                 saved.Move.Add(off);
                                 saved.Guards[Path.Combine(scan.Root,key)]="-";
@@ -448,9 +448,9 @@ namespace L4D2Desk
                         }
                     }
                     if(current!=Base.Spec.Files[key])
-                        return Absent(dep.File,"平台组件缺失、已停用或版本不同，请核对 "+Path.GetFileName(key));
+                        return Absent(dep.File,Ui.T("平台组件缺失、已停用或版本不同，请核对 ")+Path.GetFileName(key));
                     if(IsModule(key) && Check(consumer,Path.Combine(scan.Root,Alternate(key)))!="-")
-                        return Absent(dep.File,"停用目录中有同名平台组件，请核对。");
+                        return Absent(dep.File,Ui.T("停用目录中有同名平台组件，请核对。"));
                 }
                 catch(Exception ex) when(!(ex is OperationCanceledException)){return Absent(dep.File,Library.Clean(ex.Message,150));}
             }
@@ -461,7 +461,7 @@ namespace L4D2Desk
             item.Link(Base,"MetaMod + SourceMod");
             var components=new HashSet<string>(Library.Ignore);
             if(item.Spec!=null && item.Spec.Files.Keys.Any(k=>k.StartsWith(Sm+@"configs\sourcescramble\",StringComparison.OrdinalIgnoreCase)))
-                item.Link(Packages[16],"SourceScramble 补丁配置");
+                item.Link(Packages[16],Ui.T("SourceScramble 补丁配置"));
             foreach(var pair in item.Code)
             {
                 var info=pair.Value;
@@ -469,12 +469,12 @@ namespace L4D2Desk
                 {
                     var provider=Provider(item,dep);
                     if(provider==Base){if(dep.Required)components.Add(Bare(dep.File));continue;}
-                    string proof=dep.Signal;
+                    string proof=Ui.T(dep.Signal);
                     if(!dep.Extension && dep.Signal=="库声明")
                     {
                         var symbol=info.Natives.Where(Exports(provider).Contains)
                             .OrderBy(n=>n.Length).ThenBy(n=>n,StringComparer.Ordinal).FirstOrDefault();
-                        if(symbol!=null)proof="接口 "+symbol;
+                        if(symbol!=null)proof=Ui.T("接口 ")+symbol;
                     }
                     var actual=provider.Code.Count==1 && !dep.Extension?Path.GetFileName(provider.Code.Keys.Single()):dep.File;
                     item.Link(provider,proof+" · "+actual,!dep.Required);
@@ -483,22 +483,22 @@ namespace L4D2Desk
                 // SharedPlugin. In the audited .sp files these are marked optional.
                 if(info.Natives.Contains("GetWitchNumber") && info.Natives.Contains("LibraryExists") &&
                     info.Symbols.Contains("l4d2_GetWitchNumber"))
-                    item.Link(Packages[103],"接口 GetWitchNumber · 脚本按需调用",true);
+                    item.Link(Packages[103],Ui.T("接口 GetWitchNumber · 脚本按需调用"),true);
                 if(info.Natives.Contains("MC_SetNextMap") && info.Natives.Contains("MarkNativeAsOptional") &&
                     info.Symbols.Contains("MC_SetNextMap"))
-                    item.Link(Packages[61],"接口 MC_SetNextMap · 脚本按需调用",true);
+                    item.Link(Packages[61],Ui.T("接口 MC_SetNextMap · 脚本按需调用"),true);
                 if(info.Natives.Contains("FindConVar") && info.Symbols.Contains("sv_maxplayers"))
-                    item.Link(Packages[30],"访问 sv_maxplayers，需按服务器环境核对",true);
+                    item.Link(Packages[30],Ui.T("访问 sv_maxplayers，需按服务器环境核对"),true);
             }
-            if(components.Count!=0)item.Direct.First(x=>x.Item==Base).Reason="内置 "+string.Join("、",components.OrderBy(x=>x));
+            if(components.Count!=0)item.Direct.First(x=>x.Item==Base).Reason=Ui.T("内置 ")+string.Join(Ui.T("、"),components.OrderBy(x=>x));
             int other=item.Number==38?39:item.Number==39?38:item.Number==71?72:item.Number==72?71:0;
             if(other>0)
             {
                 var alt=Packages[other];
-                if(alt.Present)item.Reject("已安装互斥版本 "+alt.Name+"，请先卸载该版本。");
+                if(alt.Present)item.Reject(Ui.T("已安装互斥版本 ")+alt.Name+Ui.T("，请先卸载该版本。"));
                 else if(item.Number==38 || item.Number==39)
                     foreach(string key in alt.Spec.Modules.SelectMany(k=>new[]{k,Alternate(k)}))
-                        if(Check(item,Path.Combine(scan.Root,key))!="-")item.Reject("已发现另一种动态大厅组件，请先核对。");
+                        if(Check(item,Path.Combine(scan.Root,key))!="-")item.Reject(Ui.T("已发现另一种动态大厅组件，请先核对。"));
             }
         }
         void Describe()
@@ -509,7 +509,7 @@ namespace L4D2Desk
                 if(!item.External && item.Spec!=null && !owner.Catalogued && item.State!=InstallState.Conflict)
                 {
                     owner.Title=item.Name;owner.Original=owner.Id;
-                    owner.Origin="已按包内文件清单及 SHA-256 识别改名目录。";
+                    owner.Origin=Ui.T("已按包内文件清单及 SHA-256 识别改名目录。");
                 }
                 string why=item.Block;
                 string action=item.CanInstall?item.Active?"补齐前置":item.State==InstallState.Disabled?"恢复插件":"安装并启用":"";
@@ -525,13 +525,13 @@ namespace L4D2Desk
                     owner.Deployed=true;
                     owner.Attention=item.Block!="";
                     owner.Status=item.Active?"已启用":"已停用";
-                    if(!item.CanSwitch && why=="")why=item.Platform?"基础平台已就绪。若由本工具安装，可在备份与撤销中回退。":"组件包含扩展或补丁，不能只移动 SMX。";
+                    if(!item.CanSwitch && why=="")why=item.Platform?Ui.T("基础平台已就绪。若由本工具安装，可在备份与撤销中回退。"):Ui.T("组件包含扩展或补丁，不能只移动 SMX。");
                 }
                 if(item.State==InstallState.Disabled && action=="")owner.SwitchState=false;
                 owner.ActionName=action;
                 owner.BlockReason=why;
                 owner.Tags+=" "+string.Join(" ",item.Needs.Select(x=>x.Item.Title+" "+x.Reason));
-                owner.Evidence+="\n前置检查   "+item.Summary;
+                owner.Evidence+=Ui.T("\n前置检查   ")+item.Summary;
                 if(item.Extra!="")owner.Evidence+="\n"+item.Extra;
                 if(item.External)continue;
                 foreach(var key in item.Code.Keys)
@@ -542,7 +542,7 @@ namespace L4D2Desk
                     if(row.ImportId!="")continue;
                     row.ActionName=action;row.BlockReason=why;row.Source="JSGME";
                     row.Description=owner.Description;row.Original=owner.Id;row.Attention=owner.Attention;
-                    row.Evidence="已按 SMX 内容核对所属包「"+item.Title+"」。\n前置检查   "+item.Summary;
+                    row.Evidence=Ui.T("已按 SMX 内容核对所属包「")+item.Title+Ui.T("」。\n前置检查   ")+item.Summary;
                     row.Tags+=" "+owner.Title;
                     scan.Matches[key]=new List<Entry>{owner};
                     scan.Items.Remove(row);Index[row]=item;
@@ -551,17 +551,17 @@ namespace L4D2Desk
             foreach(var e in scan.Items.Where(x=>x.Source=="JSGME" && x.ActionName=="" && !Index.ContainsKey(x)))
             {
                 if(e.LegacyPayload.Any(k=>Library.Ignore.Equals(k,Sm+@"configs\l4d2_admins_simple.cfg")))
-                    e.BlockReason="包内附有管理员账号及权限设置，已保护。请先在管理员页核对自己的 Steam 身份。";
+                    e.BlockReason=Ui.T("包内附有管理员账号及权限设置，已保护。请先在管理员页核对自己的 Steam 身份。");
                 if(e.LegacyPayload.Any(k=>Library.Ignore.Equals(k,PluginDir+"basebans.smx")) && e.Category!="平台")
-                    e.BlockReason="此包替换内置封禁插件并带数据库，请先手动核对现有数据。";
+                    e.BlockReason=Ui.T("此包替换内置封禁插件并带数据库，请先手动核对现有数据。");
             }
         }
         internal SetupItem Examine(string source)
         {
             Regular(source);PluginRules.Single(source);
-            Assert(!source.StartsWith(scan.Root+"\\",StringComparison.OrdinalIgnoreCase),"请从游戏目录外选择独立 SMX，已有文件请在列表中选择。");
+            Assert(!source.StartsWith(scan.Root+"\\",StringComparison.OrdinalIgnoreCase),Ui.T("请从游戏目录外选择独立 SMX，已有文件请在列表中选择。"));
             string file=Path.GetFileName(source),key=PluginDir+file;
-            Assert(SmxImports.PathAllowed(key),"此名称受保护，或文件类型不受支持。");
+            Assert(SmxImports.PathAllowed(key),Ui.T("此名称受保护，或文件类型不受支持。"));
             byte[] image=Read(source,16777216);
             string digest=Hash(image);
             var info=SmxNeeds.Inspect(image);
@@ -569,12 +569,12 @@ namespace L4D2Desk
             // even if the picked file was renamed or is just one module of a bundle.
             var same=Items.Where(i=>i.Spec!=null && i.Spec.Modules.Any(k=>i.Spec.Files[k]==digest)).ToArray();
             if(same.Length==1)return same[0];
-            Assert(same.Length==0,"本地有多个匹配版本，请从列表中手动选一个。");
+            Assert(same.Length==0,Ui.T("本地有多个匹配版本，请从列表中手动选一个。"));
             Assert(!ByPath.ContainsKey(key) && !scan.Items.Any(x=>x.Source=="JSGME" && x.LegacyPayload.Any(k=>Library.Ignore.Equals(k,key))),
-                "本地已登记同名组件，内容不同。请核对原包版本。");
-            Assert(!modules.Values.Any(m=>Library.Ignore.Equals(m.Row.PathName,file) || m.Hash==digest),"已存在同名或同内容的插件，请从列表中选择。");
+                Ui.T("本地已登记同名组件，内容不同。请核对原包版本。"));
+            Assert(!modules.Values.Any(m=>Library.Ignore.Equals(m.Row.PathName,file) || m.Hash==digest),Ui.T("已存在同名或同内容的插件，请从列表中选择。"));
             var item=new SetupItem{SourceFile=source,Name=file,State=InstallState.Available,
-                Owner=new Entry{Title=file,Description="独立插件 · 仅检查静态声明与已知接口，请确认来源可信。",Id=key,Path=source,Source="外部文件"}};
+                Owner=new Entry{Title=file,Description=Ui.T("独立插件 · 仅检查静态声明与已知接口，请确认来源可信。"),Id=key,Path=source,Source="外部文件"}};
             item.Code.Add(key,info);item.Guards[source]=digest;
             item.Guards[Path.Combine(scan.Root,key)]="-";
             item.Guards[Path.Combine(scan.Root,Off+file)]="-";
@@ -582,7 +582,7 @@ namespace L4D2Desk
         }
         internal ChangePlan Plan(SetupItem item,CancellationToken cancel)
         {
-            Assert(item.SourceFile!="" || Items.Contains(item) && Index[item.Owner]==item,"请重新选择本机插件。");
+            Assert(item.SourceFile!="" || Items.Contains(item) && Index[item.Owner]==item,Ui.T("请重新选择本机插件。"));
             var plan=new ChangePlan(scan.Root,item.ButtonLabel+"    /    "+item.Title);
             plan.Bind(scan);Append(plan,new[]{item},new SetupItem[0],cancel);
             return plan;
@@ -591,7 +591,7 @@ namespace L4D2Desk
         {
             SetupItem node;
             if(!Index.TryGetValue(entry,out node))return false;
-            Assert(entry.ActionName!="" && entry.ActionName==node.Owner.ActionName,"插件状态已变化。");
+            Assert(entry.ActionName!="" && entry.ActionName==node.Owner.ActionName,Ui.T("插件状态已变化。"));
             if(entry.ActionName=="停用插件")Append(p,new SetupItem[0],new[]{node},cancel);
             else Append(p,new[]{node},new SetupItem[0],cancel);
             return true;
@@ -610,76 +610,76 @@ namespace L4D2Desk
             foreach(var provider in off)
             {
                 var live=users.Where(x=>x.Needs.Any(e=>!e.Optional && e.Item==provider)).Select(x=>x.Name).Distinct().ToList();
-                Assert(live.Count==0,"「"+provider.Title+"」仍被 "+string.Join("、",live.Take(3))+" 使用，请先停用依赖它的插件，或将它们一起选中。");
+                Assert(live.Count==0,Ui.T("「")+provider.Title+Ui.T("」仍被 ")+string.Join(Ui.T("、"),live.Take(3))+Ui.T(" 使用，请先停用依赖它的插件，或将它们一起选中。"));
             }
         }
         internal void BindFiles(SetupItem node,ChangePlan p,CancellationToken cancel)
         {
-            Assert(p.Root==scan.Root && p.LegacyHash==scan.LegacyStamp && Journal.HeadId(scan.Root)==(scan.Activity.FirstOrDefault()?.Id??""),"安装环境已变化，请重新扫描。");
+            Assert(p.Root==scan.Root && p.LegacyHash==scan.LegacyStamp && Journal.HeadId(scan.Root)==(scan.Activity.FirstOrDefault()?.Id??""),Ui.T("安装环境已变化，请重新扫描。"));
             if(node.Owner!=null && node.External && node.Owner.ImportId!="")SmxImports.Validate(scan,node.Owner,p);
             foreach(var pair in node.Guards)
             {
                 cancel.ThrowIfCancellationRequested();
                 if(pair.Value!="-")PluginRules.Single(pair.Key);
                 if(!p.Guards.ContainsKey(pair.Key))p.Require(pair.Key,cancel);
-                Assert(p.Guards[pair.Key]==pair.Value,"扫描后文件发生变化，请重新检查。"+Path.GetFileName(pair.Key));
+                Assert(p.Guards[pair.Key]==pair.Value,Ui.T("扫描后文件发生变化，请重新检查。")+Path.GetFileName(pair.Key));
             }
         }
         internal void Append(ChangePlan p,SetupItem[] on,SetupItem[] off,CancellationToken cancel)
         {
             p.Linked=true;CheckUsers(off);
             foreach(var item in on)
-                Assert(item.CanInstall,item.Block==""?"文件已经就绪，无需重复安装。":item.Block);
+                Assert(item.CanInstall,item.Block==""?Ui.T("文件已经就绪，无需重复安装。"):item.Block);
             var order=on.SelectMany(n=>n.Order).Distinct().ToArray();
             Assert(!(order.Contains(Packages[38]) && order.Contains(Packages[39])) &&
-                !(order.Contains(Packages[71]) && order.Contains(Packages[72])),"不能同时安装两种互斥版本，请保留一种。");
-            Assert(!order.Intersect(off).Any(),"同一批次要求启用和停用同一个前置，请调整选择。");
-            if(order.Any(n=>n.Add.Count>0 && n.Owner?.OutsideLibrary==true))p.Note("外部插件库    "+scan.PackageLibrary+"\n只复制本次选用的文件，保留外部原件。");
-            if(off.Length>0)p.Note("仅移到停用目录，保留配置和其他配套文件。");
+                !(order.Contains(Packages[71]) && order.Contains(Packages[72])),Ui.T("不能同时安装两种互斥版本，请保留一种。"));
+            Assert(!order.Intersect(off).Any(),Ui.T("同一批次要求启用和停用同一个前置，请调整选择。"));
+            if(order.Any(n=>n.Add.Count>0 && n.Owner?.OutsideLibrary==true))p.Note(Ui.T("外部插件库    ")+scan.LibraryRequest+Ui.T("\n只复制本次选用的文件，保留外部原件。"));
+            if(off.Length>0)p.Note(Ui.T("仅移到停用目录，保留配置和其他配套文件。"));
             foreach(var node in off)
             {
-                Assert(node.Active && node.CanSwitch && node.Owner.ActionName=="停用插件","当前插件不可停用。");
+                Assert(node.Active && node.CanSwitch && node.Owner.ActionName=="停用插件",Ui.T("当前插件不可停用。"));
                 BindFiles(node,p,cancel);
                 foreach(var key in node.Code.Keys)
                 {
                     p.Move(key,Alternate(key));
-                    Assert(p.Changes.Last().Before==node.Guards[Path.Combine(scan.Root,key)],"插件已变化。");
+                    Assert(p.Changes.Last().Before==node.Guards[Path.Combine(scan.Root,key)],Ui.T("插件已变化。"));
                 }
-                p.Packages.Add("停用    "+node.Title);
+                p.Packages.Add(Ui.T("停用    ")+node.Title);
             }
             foreach(var node in order)
             {
                 BindFiles(node,p,cancel);
-                if(node.Active){p.Packages.Add("保留    "+node.Title+"    ·    已就绪");continue;}
-                Assert(node.Pending,"前置不完整，已停止。");
+                if(node.Active){p.Packages.Add(Ui.T("保留    ")+node.Title+Ui.T("    ·    已就绪"));continue;}
+                Assert(node.Pending,Ui.T("前置不完整，已停止。"));
                 if(node.SourceFile!="")
                 {
                     string hash=node.Guards[node.SourceFile];
                     p.LoadPlugin(node.SourceFile,hash);
-                    p.Packages.Add("安装    "+node.Title+"    ·    独立 SMX");
-                    p.Note("来源   "+node.SourceFile+"\nSHA-256   "+hash+"\n仅安装此文件及已识别的必需前置。额外配置、动态依赖和游戏版本仍需核对作者说明。");
+                    p.Packages.Add(Ui.T("安装    ")+node.Title+Ui.T("    ·    独立 SMX"));
+                    p.Note(Ui.T("来源   ")+node.SourceFile+"\nSHA-256   "+hash+Ui.T("\n仅安装此文件及已识别的必需前置。额外配置、动态依赖和游戏版本仍需核对作者说明。"));
                 }
                 if(node.Add.Count>0)
                 {
                     foreach(var key in node.Add.OrderBy(k=>Native(k)?2:IsModule(k)?1:0))
                         p.Deploy(node.Spec,node.Owner.Path,key,cancel);
-                    p.Packages.Add("安装    "+node.Title+"    ·    "+node.Add.Count+" 个文件");
-                    if(node.Kept.Count>0)p.Note("保留已有配置    "+string.Join("、",node.Kept.Select(Path.GetFileName)));
+                    p.Packages.Add(Ui.T("安装    ")+node.Title+"    ·    "+node.Add.Count+Ui.T(" 个文件"));
+                    if(node.Kept.Count>0)p.Note(Ui.T("保留已有配置    ")+string.Join(Ui.T("、"),node.Kept.Select(Path.GetFileName)));
                 }
                 if(node.Move.Count>0)
                 {
                     foreach(var key in node.Move)
                     {
                         p.Move(key,Alternate(key));
-                        Assert(p.Changes.Last().Before==node.Guards[Path.Combine(scan.Root,key)],"停用插件在预览期间发生变化。");
+                        Assert(p.Changes.Last().Before==node.Guards[Path.Combine(scan.Root,key)],Ui.T("停用插件在预览期间发生变化。"));
                     }
-                    p.Packages.Add("启用    "+node.Title+"    ·    从停用目录移回");
+                    p.Packages.Add(Ui.T("启用    ")+node.Title+Ui.T("    ·    从停用目录移回"));
                 }
             }
             if(order.Any(n=>n.Add.Any(Native)))
-                p.Note("含本机 DLL 和加载配置。仅在信任来源时确认。不会运行插件、下载文件或更改 Steam 启动选项。");
+                p.Note(Ui.T("含本机 DLL 和加载配置。仅在信任来源时确认。不会运行插件、下载文件或更改 Steam 启动选项。"));
             if(on.Any(n=>n.Needs.Any(x=>x.Optional)))
-                p.Note("可选项保持原状。已就绪表示磁盘文件通过核对，游戏内加载仍需单独确认。");
+                p.Note(Ui.T("可选项保持原状。已就绪表示磁盘文件通过核对，游戏内加载仍需单独确认。"));
             if(p.Deploying)
             {
                 // Publish loader entry points last, after binaries, dependencies and plugin files.
@@ -688,9 +688,9 @@ namespace L4D2Desk
                 foreach(var change in loaders){p.Changes.Remove(change);p.Changes.Add(change);}
                 p.PrepareFolders();
             }
-            p.Note("按清单操作    "+p.Changes.Count+" 个文件"+(p.NewFolders.Count>0?"  ·  新建 "+p.NewFolders.Count+" 个目录":"")+
+            p.Note(Ui.T("按清单操作    ")+p.Changes.Count+Ui.T(" 个文件")+(p.NewFolders.Count>0?Ui.T("  ·  新建 ")+p.NewFolders.Count+Ui.T(" 个目录"):"")+
                 "\n"+string.Join("\n",p.Packages));
-            Assert(p.Changes.Count>0,"没有需要写入的文件。");
+            Assert(p.Changes.Count>0,Ui.T("没有需要写入的文件。"));
         }
     }
 }

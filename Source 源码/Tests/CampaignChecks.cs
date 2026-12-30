@@ -12,7 +12,7 @@ namespace L4D2Desk
     // Only used in a new, isolated scratch directory. No downloaded or game content.
     internal static class CampaignChecks
     {
-        static byte[] Pack(string info, string mission, string[] maps, bool textures=false, int version=2)
+        internal static byte[] Pack(string info, string mission, string[] maps, bool textures=false, int version=2)
         {
             using(var tree=new MemoryStream())
             using(var payload=new MemoryStream())

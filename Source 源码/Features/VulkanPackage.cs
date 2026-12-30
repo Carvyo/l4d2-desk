@@ -34,10 +34,10 @@ namespace L4D2Desk
         }
         internal static byte[] Load(string archive)
         {
-            Assert(!string.IsNullOrWhiteSpace(archive),"请从 DXVK 官方发布页选择 "+Name+"。");
+            Assert(!string.IsNullOrWhiteSpace(archive),Ui.T("请从 DXVK 官方发布页选择 ")+Name+Ui.T("。"));
             var gz=Read(archive,ArchiveLength);
             Assert(gz.Length==ArchiveLength && Hash(gz)==Fingerprint,
-                "DXVK 压缩包校验未通过。请选择官方原始 "+Name+"，不要解压或重新打包。");
+                Ui.T("DXVK 压缩包校验未通过。请选择官方原始 ")+Name+Ui.T("，不要解压或重新打包。"));
             return Extract(gz);
         }
         static void ReadExact(Stream stream,byte[] data,int length)
@@ -45,7 +45,7 @@ namespace L4D2Desk
             int at=0;
             while(at<length){
                 int n=stream.Read(data,at,length-at);
-                Assert(n>0,"DXVK 压缩包不完整。");at+=n;
+                Assert(n>0,Ui.T("DXVK 压缩包不完整。"));at+=n;
             }
         }
         static long Size(byte[] header)
@@ -54,7 +54,7 @@ namespace L4D2Desk
             for(int i=124;i<136;++i){
                 byte c=header[i];
                 if(c==0||c==32)continue;
-                Assert(c>=48&&c<=55,"DXVK 归档大小字段有误。");
+                Assert(c>=48&&c<=55,Ui.T("DXVK 归档大小字段有误。"));
                 size=size*8+c-48;
             }
             return size;
@@ -62,7 +62,7 @@ namespace L4D2Desk
         // Never use archive names as paths. Only return bytes of the x64 D3D9 provider.
         static byte[] Extract(byte[] compressed)
         {
-            const string problem="DXVK 包中未找到可用的 64 位 Direct3D 9 组件。";
+            string problem=Ui.T("DXVK 包中未找到可用的 64 位 Direct3D 9 组件。");
             using(var input=new MemoryStream(compressed,false))
             using(var stream=new GZipStream(input,CompressionMode.Decompress))
             {

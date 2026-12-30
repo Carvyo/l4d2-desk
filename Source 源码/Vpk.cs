@@ -51,7 +51,7 @@ namespace L4D2Desk
                 if (pending == null) pending = token;
                 else
                 {
-                    if (result.Count >= 30000) throw new InvalidDataException("清单条目过多");
+                    if (result.Count >= 30000) throw new InvalidDataException(Ui.T("清单条目过多"));
                     result[pending.Replace('\\','/')] = token;
                     pending = null;
                 }
@@ -77,9 +77,9 @@ namespace L4D2Desk
         {
             get
             {
-                if (Maps > 0) return "包内含 " + Maps + " 个地图文件" + (Missions > 0 ? "及战役清单。" : "，尚未找到战役清单。 ");
-                if (Missions > 0) return "包含战役清单，未见地图文件。可能需要其他分卷。";
-                return Types.Count > 0 ? "包内资源涉及：" + string.Join("、", Types) + "。具体用途以作者说明为准。" : "未识别到用途说明，可核对原始下载页。";
+                if (Maps > 0) return Ui.T("包内含 ") + Maps + Ui.T(" 个地图文件") + (Missions > 0 ? Ui.T("及战役清单。") : Ui.T("，尚未找到战役清单。 "));
+                if (Missions > 0) return Ui.T("包含战役清单，未见地图文件。可能需要其他分卷。");
+                return Types.Count > 0 ? Ui.T("包内资源涉及：") + string.Join(Ui.T("、"), Types.Select(Ui.T)) + Ui.T("。具体用途以作者说明为准。") : Ui.T("未识别到用途说明，可核对原始下载页。");
             }
         }
         static string Word(BinaryReader b, long stop)
@@ -95,7 +95,7 @@ namespace L4D2Desk
                 b.ReadByte();
                 return Library.Decode(bytes);
             }
-            throw new InvalidDataException("VPK 索引字符串过长或不完整");
+            throw new InvalidDataException(Ui.T("VPK 索引字符串过长或不完整"));
         }
         void Record(string dir, string file, string ext)
         {
@@ -150,13 +150,13 @@ namespace L4D2Desk
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             using (var h = new BinaryReader(stream))
             {
-                if (h.ReadUInt32() != 0x55AA1234) throw new InvalidDataException("非标准 VPK 文件头");
+                if (h.ReadUInt32() != 0x55AA1234) throw new InvalidDataException(Ui.T("非标准 VPK 文件头"));
                 uint version = h.ReadUInt32(), size = h.ReadUInt32();
-                if (version != 1 && version != 2) throw new InvalidDataException("尚不支持此 VPK 版本");
+                if (version != 1 && version != 2) throw new InvalidDataException(Ui.T("尚不支持此 VPK 版本"));
                 long start = version == 2 ? 28 : 12, end = start + size;
-                if (size == 0 || size > 33554432 || end > stream.Length) throw new InvalidDataException("VPK 目录过大或越界");
+                if (size == 0 || size > 33554432 || end > stream.Length) throw new InvalidDataException(Ui.T("VPK 目录过大或越界"));
                 long dataLimit = version == 2 ? end + h.ReadUInt32() : stream.Length;
-                if (dataLimit > stream.Length) throw new InvalidDataException("VPK 数据区不完整");
+                if (dataLimit > stream.Length) throw new InvalidDataException(Ui.T("VPK 数据区不完整"));
                 stream.Position = start;
                 var bytes = h.ReadBytes((int)size);
                 if (bytes.Length != size) throw new EndOfStreamException();
@@ -171,26 +171,26 @@ namespace L4D2Desk
                         token.ThrowIfCancellationRequested();
                         string ext = Word(b, size).ToLowerInvariant();
                         if (ext.Length == 0) break;
-                        if (++nodes > 300000) throw new InvalidDataException("索引过大");
+                        if (++nodes > 300000) throw new InvalidDataException(Ui.T("索引过大"));
                         for (;;)
                         {
                             token.ThrowIfCancellationRequested();
                             string dir = Word(b, size);
                             if (dir.Length == 0) break;
-                            if (++nodes > 300000) throw new InvalidDataException("索引过大");
+                            if (++nodes > 300000) throw new InvalidDataException(Ui.T("索引过大"));
                             for (;;)
                             {
                                 token.ThrowIfCancellationRequested();
                                 string name = Word(b, size);
                                 if (name.Length == 0) break;
-                                if (++info.Assets > 250000) throw new InvalidDataException("VPK 资源条目过多");
+                                if (++info.Assets > 250000) throw new InvalidDataException(Ui.T("VPK 资源条目过多"));
                                 uint crc = b.ReadUInt32();
                                 ushort preload = b.ReadUInt16(), archive = b.ReadUInt16();
                                 uint offset = b.ReadUInt32(), length = b.ReadUInt32();
                                 if (b.ReadUInt16() != 0xffff || tree.Position + preload > size)
-                                    throw new InvalidDataException("VPK 文件条目不完整");
+                                    throw new InvalidDataException(Ui.T("VPK 文件条目不完整"));
                                 if (archive == 0x7fff && length != 0 && end + offset + length > dataLimit)
-                                    throw new InvalidDataException("VPK 资源数据缺失");
+                                    throw new InvalidDataException(Ui.T("VPK 资源数据缺失"));
                                 info.ContentBytes += (long)preload + length;
                                 if (length > 0 && archive != 0x7fff)
                                 {

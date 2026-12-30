@@ -16,11 +16,11 @@ namespace L4D2Desk
     internal sealed partial class Desktop
     {
         static readonly Dictionary<string,string> Places=new Dictionary<string,string> {
-            {"游戏根目录",""},{"游戏数据",@"left4dead2"},{"本地模组",@"left4dead2\addons"},{"创意工坊",@"left4dead2\addons\workshop"},
-            {"战役地图",@"left4dead2\maps"},{"下载地图",@"left4dead2\downloads\maps"},{"游戏配置",@"left4dead2\cfg"},
-            {"插件配置",@"left4dead2\cfg\sourcemod"},{"插件目录",@"left4dead2\addons\sourcemod\plugins"},
-            {"停用插件",@"left4dead2\addons\sourcemod\plugins\disabled"},{"插件日志",@"left4dead2\addons\sourcemod\logs"},
-            {"媒体文件",@"left4dead2\media"}
+            {Ui.T("游戏根目录"),""},{Ui.T("游戏数据"),@"left4dead2"},{Ui.T("本地模组"),@"left4dead2\addons"},{Ui.T("创意工坊"),@"left4dead2\addons\workshop"},
+            {Ui.T("战役地图"),@"left4dead2\maps"},{Ui.T("下载地图"),@"left4dead2\downloads\maps"},{Ui.T("游戏配置"),@"left4dead2\cfg"},
+            {Ui.T("插件配置"),@"left4dead2\cfg\sourcemod"},{Ui.T("插件目录"),@"left4dead2\addons\sourcemod\plugins"},
+            {Ui.T("停用插件"),@"left4dead2\addons\sourcemod\plugins\disabled"},{Ui.T("插件日志"),@"left4dead2\addons\sourcemod\logs"},
+            {Ui.T("媒体文件"),@"left4dead2\media"}
         };
         readonly DispatcherTimer diskDebounce=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(180)};
         internal FileTree tree;
@@ -32,8 +32,8 @@ namespace L4D2Desk
         void ConnectFiles()
         {
             ConnectNavigation();
-            Fill("DiskSort","按名称","最大优先","最新优先","按类型");
-            Fill("DiskType","所有类型","VPK","SMX","CFG","BSP","SP","TXT","VMT","VTF","MDL","WAV","DEM","LOG","DLL","VDF","NAV");
+            Fill("DiskSort",Ui.T("按名称"),Ui.T("最大优先"),Ui.T("最新优先"),Ui.T("按类型"));
+            Fill("DiskType",Ui.T("所有类型"),"VPK","SMX","CFG","BSP","SP","TXT","VMT","VTF","MDL","WAV","DEM","LOG","DLL","VDF","NAV");
             Box("DiskType").SelectionChanged+=delegate {if(!settingPath)RefreshDisk();};
             Box("DiskSort").SelectionChanged+=delegate {if(!settingPath)RefreshDisk();};
             Field("DiskQuery").TextChanged+=delegate{diskDebounce.Stop();if(!settingPath)diskDebounce.Start();};
@@ -46,7 +46,7 @@ namespace L4D2Desk
             Button("DiskSave").Click+=delegate {
                 if(tree==null || fileJob!=null)return;
                 var rows=List("DiskRows").Items.Cast<DiskItem>().ToArray();
-                Export("游戏文件",new[]{"相对路径","类型","字节","修改时间","变化"},rows.Select(x=>new[]{x.Relative,x.Type,x.Folder?"":x.Length.ToString(),x.Modified,x.Delta}));
+                Export(Ui.T("游戏文件"),new[]{Ui.T("相对路径"),Ui.T("类型"),Ui.T("字节"),Ui.T("修改时间"),Ui.T("变化")},rows.Select(x=>new[]{x.Relative,x.Type,x.Folder?"":x.Length.ToString(),x.Modified,x.Delta}));
             };
             Button("DiskCopy").Click+=delegate {if(Highlighted!=null)CopyText(Path.Combine(data.Root,Highlighted.Relative));};
             Button("DiskCancel").Click+=delegate {fileJob?.Cancel();};
@@ -62,8 +62,8 @@ namespace L4D2Desk
             Button("Snapshot").Click+=delegate{
                 if(!Ready || fileJob!=null)return;
                 var when=FileTree.BaselineTime(data.Root);
-                if(!Confirm("记录文件状态","记录游戏目录中每个文件的相对路径、大小和修改时间。记录用于对比，不含可以还原的文件内容。"+
-                    (when.HasValue?"\n\n将替换 "+when.Value.ToString("yyyy-MM-dd HH:mm")+" 的上次记录。":"")+"\n\n开始记录吗？"))return;
+                if(!Confirm(Ui.T("记录文件状态"),Ui.T("记录游戏目录中每个文件的相对路径、大小和修改时间。记录用于对比，不含可以还原的文件内容。")+
+                    (when.HasValue?Ui.T("\n\n将替换 ")+when.Value.ToString("yyyy-MM-dd HH:mm")+Ui.T(" 的上次记录。"):"")+Ui.T("\n\n开始记录吗？")))return;
                 BrowseFolder("",null,1);
             };
             Button("EndCompare").Click+=delegate {EndResults();};
@@ -100,7 +100,7 @@ namespace L4D2Desk
                 }
                 catch(Exception) { /* Hide absent or unsafe optional directories. */ }
             }
-            if(data.LegacyFolder!="")try { Place("JSGME 旧包",FileTree.Relative(data.Root,data.LegacyFolder)); }catch(Exception){}
+            if(data.LegacyFolder!="")try { Place(Ui.T("JSGME 旧包"),FileTree.Relative(data.Root,data.LegacyFolder)); }catch(Exception){}
             if(changed)currentFolder="";
             if(currentFolder!="")
                 try{Dir(FileTree.Resolve(data.Root,currentFolder));}catch(Exception){currentFolder="";}
@@ -116,7 +116,7 @@ namespace L4D2Desk
         private void SnapshotLabel()
         {
             var time=FileTree.BaselineTime(data.Root);
-            Text("SnapshotHint").Text=time.HasValue?"上次记录  "+time.Value.ToString("MM-dd HH:mm"):"记录路径、大小与时间，对比之后的文件变化。";
+            Text("SnapshotHint").Text=time.HasValue?Ui.T("上次记录  ")+time.Value.ToString("MM-dd HH:mm"):Ui.T("记录路径、大小与时间，对比之后的文件变化。");
             Button("Compare").IsEnabled=time.HasValue && fileJob==null;
         }
         void OpenDiskRow()
@@ -181,14 +181,14 @@ namespace L4D2Desk
             bool deep=Deep;
             comparing=operation==2;duplicates=operation==3;
             Button("EndCompare").Visibility=Show(comparing || duplicates);
-            Button("EndCompare").Content=duplicates?"退出查重":"退出对比";
+            Button("EndCompare").Content=duplicates?Ui.T("退出查重"):Ui.T("退出对比");
             tree=null;List("DiskRows").ItemsSource=null;
             DiskControls(false);
-            Text("DiskPath").Text=folder==""?"游戏根目录":"根目录   /   "+folder.Replace(@"\","   /   ");
+            Text("DiskPath").Text=folder==""?Ui.T("游戏根目录"):Ui.T("根目录   /   ")+folder.Replace(@"\","   /   ");
             Text("DiskPath").ToolTip=Path.Combine(scan.Root,folder);
             Text("DiskEmpty").Visibility=Visibility.Visible;
-            Text("DiskEmpty").Text=duplicates?"正在核对当前目录及子目录的模组、插件和地图…":operation==1?"正在记录全目录文件状态…":operation==2?"正在比对游戏文件…":"正在读取目录…";
-            Text("DiskCount").Text="正在读取  ·  可随时取消";
+            Text("DiskEmpty").Text=duplicates?Ui.T("正在核对当前目录及子目录的模组、插件和地图…"):operation==1?Ui.T("正在记录全目录文件状态…"):operation==2?Ui.T("正在比对游戏文件…"):Ui.T("正在读取目录…");
+            Text("DiskCount").Text=Ui.T("正在读取  ·  可随时取消");
             foreach(var btn in Get<StackPanel>("Places").Children.OfType<Button>())
             {
                 bool same=Library.Ignore.Equals(currentFolder,btn.Tag as string);
@@ -202,7 +202,7 @@ namespace L4D2Desk
                     if(operation==3)return EqualFiles.Find(scan.Root,folder,job.Token,msg=>
                         Window.Dispatcher.BeginInvoke(new Action(()=>{if(fileJob==job && !closed)Text("DiskCount").Text=msg;})));
                     var t=FileTree.ReadFolder(scan.Root,folder,deep,job.Token,n=>{
-                        Window.Dispatcher.BeginInvoke(new Action(()=>{if(fileJob==job && !closed)Text("DiskCount").Text="已读取 "+n.ToString("N0")+" 个文件";}));
+                        Window.Dispatcher.BeginInvoke(new Action(()=>{if(fileJob==job && !closed)Text("DiskCount").Text=Ui.T("已读取 ")+n.ToString("N0")+Ui.T(" 个文件");}));
                     });
                     if(operation==1)t.Snapshot(scan.Root,when,job.Token);
                     if(operation==2)t.Compare(scan.Root,job.Token);
@@ -211,12 +211,12 @@ namespace L4D2Desk
                 if(closed || fileJob!=job || data!=scan)return;
                 job.Token.ThrowIfCancellationRequested();
                 tree=result;
-                if(operation==1)Tell("已记录 "+tree.Items.Count.ToString("N0")+" 个文件的状态，未复制游戏文件。");
+                if(operation==1)Tell(Ui.T("已记录 ")+tree.Items.Count.ToString("N0")+Ui.T(" 个文件的状态，未复制游戏文件。"));
                 RefreshDisk(select);
                 SnapshotLabel();
             }
-            catch(OperationCanceledException) {if(!closed && fileJob==job){Text("DiskEmpty").Text="读取已取消，可点击刷新。";Text("DiskCount").Text="已取消";}}
-            catch(Exception ex){ if(!closed && fileJob==job){Text("DiskEmpty").Text=ex.Message;Text("DiskCount").Text="无法完整读取，未产生对比结果。";}}
+            catch(OperationCanceledException) {if(!closed && fileJob==job){Text("DiskEmpty").Text=Ui.T("读取已取消，可点击刷新。");Text("DiskCount").Text=Ui.T("已取消");}}
+            catch(Exception ex){ if(!closed && fileJob==job){Text("DiskEmpty").Text=ex.Message;Text("DiskCount").Text=Ui.T("无法完整读取，未产生对比结果。");}}
             finally
             {
                 if(fileJob==job){fileJob=null;if(!closed)DiskControls(true);}
@@ -235,10 +235,11 @@ namespace L4D2Desk
             if(current!=null){list.SelectedItem=current;list.ScrollIntoView(current);}
             int folders=rows.Count(x=>x.Folder);
             Text("DiskEmpty").Visibility=Show(rows.Count==0);
-            Text("DiskEmpty").Text=duplicates?"此范围没有匹配的重复包。":comparing?"当前筛选范围没有变化。":"此目录为空或没有符合筛选条件的文件。";
-            Text("DiskCount").Text=(duplicates?rows.Select(x=>x.Duplicate).Distinct().Count()+" 组相同内容    ·    "+rows.Count+" 个文件    ·    旧库副本可能仍有用途":comparing?"与记录对比    新增 "+rows.Count(x=>x.Delta=="新增")+"    变化 "+rows.Count(x=>x.Delta=="变化")+"    缺失 "+rows.Count(x=>x.Missing):
-                (folders>0?folders+" 个文件夹    /    ":"")+(rows.Count-folders).ToString("N0")+" 个文件    /    "+DeskIndex.Size(rows.Sum(x=>x.Length)))+
-                (tree.Skipped>0?"    ·    跳过 "+tree.Skipped+" 个不可访问项":"")+(tree.Limited?"    ·    已到索引上限":"");
+            Text("DiskEmpty").Text=duplicates?Ui.T("此范围没有匹配的重复包。"):comparing?Ui.T("当前筛选范围没有变化。"):Ui.T("此目录为空或没有符合筛选条件的文件。");
+            Text("DiskCount").Text=(duplicates?rows.Select(x=>x.Duplicate).Distinct().Count()+Ui.T(" 组相同内容    ·    ")+rows.Count+Ui.T(" 个文件    ·    旧库副本可能仍有用途"):comparing?Ui.T("与记录对比    新增 ")+rows.Count(x=>x.Delta==Ui.T("新增"))+Ui.T("    变化 ")+rows.Count(x=>x.Delta==Ui.T("变化"))+Ui.T("    缺失 ")+rows.Count(x=>x.Missing):
+                (folders>0?Ui.English && folders==1?"1 folder    /    ":folders+Ui.T(" 个文件夹    /    "):"")+
+                (Ui.English && rows.Count-folders==1?"1 file    /    ":(rows.Count-folders).ToString("N0")+Ui.T(" 个文件    /    "))+DeskIndex.Size(rows.Sum(x=>x.Length)))+
+                (tree.Skipped>0?Ui.T("    ·    跳过 ")+tree.Skipped+Ui.T(" 个不可访问项"):"")+(tree.Limited?Ui.T("    ·    已到索引上限"):"");
             Text("DiskCount").ToolTip=Text("DiskCount").Text;
             DiskSelection();
         }
@@ -264,28 +265,28 @@ namespace L4D2Desk
             Button("ReadFile").IsEnabled=available;
             var cfg=SelectedConfig();
             Button("LinkDesk").Visibility=Show(available && (LinkedItem(item)!=null || cfg!=null));
-            Button("LinkDesk").Content=cfg!=null && LinkedItem(item)==null?"编辑参数":"查看所属内容";
-            Text("DiskSelected").Text=item==null?"双击进入文件夹或定位文件":item.Relative;
+            Button("LinkDesk").Content=cfg!=null && LinkedItem(item)==null?Ui.T("编辑参数"):Ui.T("查看所属内容");
+            Text("DiskSelected").Text=item==null?Ui.T("双击进入文件夹或定位文件"):item.Relative;
             Text("DiskSelected").ToolTip=Text("DiskSelected").Text;
             Field("HashResult").Visibility=Visibility.Collapsed;
         }
         internal Window PreviewFile(FileInspection preview)
         {
             var win=new Window {Owner=Window,WindowStartupLocation=WindowStartupLocation.CenterOwner,
-                Title="只读预览",Width=Math.Min(920,Window.ActualWidth-35),Height=Math.Min(720,Window.ActualHeight-25),MinWidth=510,MinHeight=360};
+                Title=Ui.T("只读预览"),Width=Math.Min(920,Window.ActualWidth-35),Height=Math.Min(720,Window.ActualHeight-25),MinWidth=510,MinHeight=360};
             DialogStyle(win);
             var layout=new DockPanel {Margin=new Thickness(22,18,22,18)};
             var heading=new StackPanel();
             heading.Children.Add(new TextBlock{Text=preview.Title,Style=(Style)Window.Resources["H2"]});
             var sub=Paragraph(preview.Info);
             sub.Margin=new Thickness(0,6,0,16);heading.Children.Add(sub);
-            var filter=new TextBox {Background=(Brush)Window.Resources["Raised"],MaxLength=180,MinWidth=180,ToolTip="按行筛选文本或内部文件名"};
+            var filter=new TextBox {Background=(Brush)Window.Resources["Raised"],MaxLength=180,MinWidth=180,ToolTip=Ui.T("按行筛选文本或内部文件名")};
             var controls=new DockPanel {Margin=new Thickness(0,0,0,10)};
-            var label=Paragraph("筛选内容");label.Margin=new Thickness(0,0,10,0);
+            var label=Paragraph(Ui.T("筛选内容"));label.Margin=new Thickness(0,0,10,0);
             controls.Children.Add(label);controls.Children.Add(filter);heading.Children.Add(controls);
             DockPanel.SetDock(heading,Dock.Top);layout.Children.Add(heading);
             var footer=new DockPanel {Margin=new Thickness(0,12,0,0)};
-            var close=new Button {Content="关闭",IsCancel=true,MinWidth=86};
+            var close=new Button {Content=Ui.T("关闭"),IsCancel=true,MinWidth=86};
             var total=Paragraph("");DockPanel.SetDock(close,Dock.Right);footer.Children.Add(close);footer.Children.Add(total);
             DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);
             var body=new TextBox {FontFamily=new FontFamily("Cascadia Mono, Consolas, Microsoft YaHei UI"),IsReadOnly=true,FontSize=13,
@@ -295,7 +296,7 @@ namespace L4D2Desk
             layout.Children.Add(body);win.Content=layout;
             Action render=()=>{
                 int count;body.Text=preview.Select(filter.Text,out count);
-                total.Text="匹配 "+count.ToString("N0")+" 行    /    共 "+preview.Lines.Count.ToString("N0")+" 行";
+                total.Text=Ui.T("匹配 ")+count.ToString("N0")+Ui.T(" 行    /    共 ")+preview.Lines.Count.ToString("N0")+Ui.T(" 行");
                 body.ScrollToHome();
             };
             var clock=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(150)};
@@ -332,11 +333,11 @@ namespace L4D2Desk
             string rootPath=data.Root,answer="";
             try
             {
-                Tell("计算 SHA-256   ·   "+item.Name);
+                Tell(Ui.T("计算 SHA-256   ·   ")+item.Name);
                 answer=await Task.Run(()=>FileTree.Fingerprint(rootPath,item,job.Token),job.Token);
-                if(!closed && fileJob==job)Tell("已计算 SHA-256   ·   "+item.Name);
+                if(!closed && fileJob==job)Tell(Ui.T("已计算 SHA-256   ·   ")+item.Name);
             }
-            catch(OperationCanceledException){if(!closed && fileJob==job)Tell("已取消指纹计算。");}
+            catch(OperationCanceledException){if(!closed && fileJob==job)Tell(Ui.T("已取消指纹计算。"));}
             catch(Exception ex){if(!closed && fileJob==job)Problem(ex);}
             finally
             {

@@ -34,7 +34,7 @@ internal static class ReleaseSmoke
             Assert(dir.StartsWith(Path.Combine(Environment.CurrentDirectory,"Scratch 临时")+"\\",StringComparison.OrdinalIgnoreCase),"isolated launch");
             var source=Path.Combine(dir,"L4D2Desk.exe");
             var assembly=Assembly.LoadFrom(source);
-            Assert(assembly.GetName().Version.ToString()=="0.14.3.0","expected product version");
+            Assert(assembly.GetName().Version.ToString()=="0.15.0.0","expected product version");
             Assert(assembly.GetType("L4D2Desk.Verify")==null && assembly.GetType("L4D2Desk.PhaseThree")==null &&
                 assembly.GetType("L4D2Desk.Journal").GetProperty("AfterStep",BindingFlags.NonPublic|BindingFlags.Static)==null,"no test hooks");
             Assert(assembly.GetManifestResourceNames().Contains("Shell.xaml"),"embedded UI");

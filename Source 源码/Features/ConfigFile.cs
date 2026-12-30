@@ -23,9 +23,9 @@ namespace L4D2Desk
         public int Offset;
         internal readonly List<string> OtherSources=new List<string>();
         public bool Changed=>Draft!=Current;
-        public string Condition => (Integer?"整数":"数值")+
-            (Min=="" && Max==""?"":"    "+(Min==""?"不限":Min)+"  –  "+(Max==""?"不限":Max))+
-            (Default==""?"":"    ·    默认 "+Default);
+        public string Condition => (Integer?Ui.T("整数"):Ui.T("数值"))+
+            (Min=="" && Max==""?"":"    "+(Min==""?Ui.T("不限"):Min)+"  –  "+(Max==""?Ui.T("不限"):Max))+
+            (Default==""?"":Ui.T("    ·    默认 ")+Default);
         public string Label
         {
             get
@@ -40,12 +40,12 @@ namespace L4D2Desk
         public static string Number(string value)=>Numeric(value)?Parse(value).ToString("0.########",CultureInfo.InvariantCulture):"";
         public string Problem(string value)
         {
-            if(!Numeric(value))return "请使用普通数字，小数部分最多 8 位";
+            if(!Numeric(value))return Ui.T("请使用普通数字，小数部分最多 8 位");
             decimal d=Parse(value);
-            if(Integer && value.Contains("."))return "请输入整数";
-            if(d>int.MaxValue || d<int.MinValue)return "超出可用的数值范围";
-            if(Min!="" && d<Parse(Min))return "不能小于 "+Min;
-            if(Max!="" && d>Parse(Max))return "不能大于 "+Max;
+            if(Integer && value.Contains("."))return Ui.T("请输入整数");
+            if(d>int.MaxValue || d<int.MinValue)return Ui.T("超出可用的数值范围");
+            if(Min!="" && d<Parse(Min))return Ui.T("不能小于 ")+Min;
+            if(Max!="" && d>Parse(Max))return Ui.T("不能大于 ")+Max;
             return "";
         }
     }
@@ -88,29 +88,29 @@ namespace L4D2Desk
             {"sm_firebomb_ticks","5 120"},{"sm_freezebomb_ticks","5 120"},{"sm_timebomb_ticks","5 120"}
         };
         static readonly Dictionary<string,string> Labels=new Dictionary<string,string>(Library.Ignore) {
-            {"l4d2_addons_eclipse","服务器加载附加内容的方式"},
-            {"sm_vote_ban","投票封禁所需的赞成比例"},{"sm_vote_kick","投票踢出所需的赞成比例"},
-            {"sm_vote_map","投票换图所需的赞成比例"},{"sm_voteban_time","投票封禁时长（分钟，0 为永久封禁）"},
-            {"sm_vote_alltalk","投票切换全员语音的赞成比例"},{"sm_vote_burn","投票点燃玩家的赞成比例"},
-            {"sm_vote_ff","投票切换友军伤害的赞成比例"},{"sm_vote_gravity","投票修改重力的赞成比例"},{"sm_vote_slay","投票处决玩家的赞成比例"},
-            {"sm_beacon_radius","信标光环半径"},{"sm_burn_duration","燃烧持续时间（秒）"},{"sm_freeze_duration","冰冻持续时间（秒）"},
-            {"sm_firebomb_mode","燃烧炸弹影响对象"},{"sm_firebomb_radius","燃烧炸弹半径"},{"sm_firebomb_ticks","燃烧炸弹倒计时（秒）"},
-            {"sm_freezebomb_mode","冰冻炸弹影响对象"},{"sm_freezebomb_radius","冰冻炸弹半径"},{"sm_freezebomb_ticks","冰冻炸弹倒计时（秒）"},
-            {"sm_timebomb_mode","定时炸弹影响对象"},{"sm_timebomb_radius","定时炸弹半径"},{"sm_timebomb_ticks","定时炸弹倒计时（秒）"},
-            {"lmc_aggressive_model_checks","强制显示基础模型（关闭时使用兼容模式）"},
-            {"lmc_noticetype","黑白通知方式"},{"lmc_teamnoticetype","黑白通知对象"},{"lmc_hinttime","通知时长（秒）"},
-            {"lmc_blackandwhite","幸存者黑白提示"},{"lmc_glow","黑白状态发光"},{"lmc_glowrange","发光可视距离"},
-            {"lmc_glowflash","低于该血量时光环闪烁"},{"lmc_hintrange","提示消息的可见距离"},
-            {"bots_give_time","发放装备的时机"},{"bots_give_type","发放装备的依据"},{"bots_join_respawn","无存活 Bot 时复活新加入的玩家"},{"bots_spec_notify","旁观者加入提示"},
-            {"wh_deploy_animation_speed","切换武器时的部署动画速度"},{"wh_double_pistol_cycle_rate","双持手枪射速"},{"wh_use_incap_cycle_cvar","倒地时使用独立射速"},
-            {"bots_limit","开局 Bot 数量"},{"bots_join_limit","加入生还者的人数上限"},{"bots_join_flags","额外玩家加入方式"},
-            {"bots_give_slot0","随机主武器"},{"bots_give_slot1","随机副武器"},{"bots_give_slot2","随机投掷物"},{"bots_give_slot3","随机医疗品"},{"bots_give_slot4","随机急救药品"}
+            {"l4d2_addons_eclipse",Ui.T("服务器加载附加内容的方式")},
+            {"sm_vote_ban",Ui.T("投票封禁所需的赞成比例")},{"sm_vote_kick",Ui.T("投票踢出所需的赞成比例")},
+            {"sm_vote_map",Ui.T("投票换图所需的赞成比例")},{"sm_voteban_time",Ui.T("投票封禁时长（分钟，0 为永久封禁）")},
+            {"sm_vote_alltalk",Ui.T("投票切换全员语音的赞成比例")},{"sm_vote_burn",Ui.T("投票点燃玩家的赞成比例")},
+            {"sm_vote_ff",Ui.T("投票切换友军伤害的赞成比例")},{"sm_vote_gravity",Ui.T("投票修改重力的赞成比例")},{"sm_vote_slay",Ui.T("投票处决玩家的赞成比例")},
+            {"sm_beacon_radius",Ui.T("信标光环半径")},{"sm_burn_duration",Ui.T("燃烧持续时间（秒）")},{"sm_freeze_duration",Ui.T("冰冻持续时间（秒）")},
+            {"sm_firebomb_mode",Ui.T("燃烧炸弹影响对象")},{"sm_firebomb_radius",Ui.T("燃烧炸弹半径")},{"sm_firebomb_ticks",Ui.T("燃烧炸弹倒计时（秒）")},
+            {"sm_freezebomb_mode",Ui.T("冰冻炸弹影响对象")},{"sm_freezebomb_radius",Ui.T("冰冻炸弹半径")},{"sm_freezebomb_ticks",Ui.T("冰冻炸弹倒计时（秒）")},
+            {"sm_timebomb_mode",Ui.T("定时炸弹影响对象")},{"sm_timebomb_radius",Ui.T("定时炸弹半径")},{"sm_timebomb_ticks",Ui.T("定时炸弹倒计时（秒）")},
+            {"lmc_aggressive_model_checks",Ui.T("强制显示基础模型（关闭时使用兼容模式）")},
+            {"lmc_noticetype",Ui.T("黑白通知方式")},{"lmc_teamnoticetype",Ui.T("黑白通知对象")},{"lmc_hinttime",Ui.T("通知时长（秒）")},
+            {"lmc_blackandwhite",Ui.T("幸存者黑白提示")},{"lmc_glow",Ui.T("黑白状态发光")},{"lmc_glowrange",Ui.T("发光可视距离")},
+            {"lmc_glowflash",Ui.T("低于该血量时光环闪烁")},{"lmc_hintrange",Ui.T("提示消息的可见距离")},
+            {"bots_give_time",Ui.T("发放装备的时机")},{"bots_give_type",Ui.T("发放装备的依据")},{"bots_join_respawn",Ui.T("无存活 Bot 时复活新加入的玩家")},{"bots_spec_notify",Ui.T("旁观者加入提示")},
+            {"wh_deploy_animation_speed",Ui.T("切换武器时的部署动画速度")},{"wh_double_pistol_cycle_rate",Ui.T("双持手枪射速")},{"wh_use_incap_cycle_cvar",Ui.T("倒地时使用独立射速")},
+            {"bots_limit",Ui.T("开局 Bot 数量")},{"bots_join_limit",Ui.T("加入生还者的人数上限")},{"bots_join_flags",Ui.T("额外玩家加入方式")},
+            {"bots_give_slot0",Ui.T("随机主武器")},{"bots_give_slot1",Ui.T("随机副武器")},{"bots_give_slot2",Ui.T("随机投掷物")},{"bots_give_slot3",Ui.T("随机医疗品")},{"bots_give_slot4",Ui.T("随机急救药品")}
         };
 
         public string Title {get;private set;}
         public string File {get;private set;}
         public string Relative=>Base+File;
-        public string Summary=>Options.Count+" 项参数";
+        public string Summary=>Options.Count+Ui.T(" 项参数");
         public readonly List<Option> Options=new List<Option>();
         public int Changed=>Options.Count(x=>x.Changed);
         internal string Stamp;
@@ -125,10 +125,10 @@ namespace L4D2Desk
         byte[] Encode(string value)=>header.Concat(codec.GetBytes(value)).ToArray();
         internal static ConfigFile Parse(string file,byte[] raw)
         {
-            Assert(Allowed(Base+file),"只可编辑已识别的玩法配置。");
+            Assert(Allowed(Base+file),Ui.T("只可编辑已识别的玩法配置。"));
             string[] parts=Schema[file].Split('|');
             var keys=new HashSet<string>(parts[1].Split(' '),Library.Ignore);
-            var cfg=new ConfigFile {Title=parts[0],File=file,Stamp=Hash(raw)};
+            var cfg=new ConfigFile {Title=Ui.T(parts[0]),File=file,Stamp=Hash(raw)};
             int n=raw.Length>=3 && raw[0]==239 && raw[1]==187 && raw[2]==191?3:0;
             cfg.header=raw.Take(n).ToArray();
             cfg.codec=new UTF8Encoding(false,true);
@@ -139,7 +139,7 @@ namespace L4D2Desk
                 cfg.codec=Encoding.GetEncoding(936,EncoderFallback.ExceptionFallback,DecoderFallback.ExceptionFallback);
                 cfg.body=cfg.codec.GetString(raw);
             }
-            Assert(cfg.body.IndexOf('\0')<0 && raw.SequenceEqual(cfg.Encode(cfg.body)),"无法无损识别配置编码，保留原文件。");
+            Assert(cfg.body.IndexOf('\0')<0 && raw.SequenceEqual(cfg.Encode(cfg.body)),Ui.T("无法无损识别配置编码，保留原文件。"));
             var notes=new List<string>();
             string def="",min="",max="";
             var seen=new HashSet<string>(Library.Ignore);
@@ -198,11 +198,11 @@ namespace L4D2Desk
                 {
                     var cfg=Parse(file,Read(Target(scan.Root,key),524288));
                     if(cfg.Options.Count>0)scan.Configs.Add(cfg);
-                    if(cfg.Repeated.Length>0)scan.Findings.Add(new Finding {Group="配置重复",Level=1,Title=cfg.File+" 内多次设置同名参数",
-                        SourcePath=Path.Combine(scan.Root,key),Body=string.Join("\n",cfg.Repeated),Suggest="这些参数已保留只读。请先核对重复设置的位置，再重新扫描。"});
+                    if(cfg.Repeated.Length>0)scan.Findings.Add(new Finding {Group=Ui.T("配置重复"),Level=1,Title=cfg.File+Ui.T(" 内多次设置同名参数"),
+                        SourcePath=Path.Combine(scan.Root,key),Body=string.Join("\n",cfg.Repeated),Suggest=Ui.T("这些参数已保留只读。请先核对重复设置的位置，再重新扫描。")});
                 }
                 catch(Exception ex) when(ex is ArgumentException || ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
-                {scan.Warnings.Add("配置仅供定位 · "+file+"  "+ex.Message);}
+                {scan.Warnings.Add(Ui.T("配置仅供定位 · ")+file+"  "+ex.Message);}
             }
             CheckOtherSettings(scan,token);
         }
@@ -236,23 +236,24 @@ namespace L4D2Desk
                             if(!byName.ContainsKey(name) || !sources.Add(name))continue;
                             var item=byName[name];
                             if(Library.Ignore.Equals(item.cfg.Relative,rel))continue;
-                            string note=Path.GetFileName(rel)+"    第 "+lineNumber+" 行";
+                            string position=Ui.English?"    line "+lineNumber:"    第 "+lineNumber+" 行";
+                            string note=Path.GetFileName(rel)+position;
                             item.opt.OtherSources.Add(note);
-                            scan.Findings.Add(new Finding{Level=1,Group="配置重复",Title=item.opt.Key+" 在多个文件中设值",SourcePath=path,
-                                Body="编辑位置    "+item.cfg.Relative+"\n另见    "+rel+"    第 "+lineNumber+" 行",
-                                Suggest="同一变量可能受配置执行顺序影响。请核对相关文件。这里只提示重复设置，无法确定运行时的生效值。"});
+                            scan.Findings.Add(new Finding{Level=1,Group=Ui.T("配置重复"),Title=item.opt.Key+Ui.T(" 在多个文件中设值"),SourcePath=path,
+                                Body=Ui.T("编辑位置    ")+item.cfg.Relative+Ui.T("\n另见    ")+rel+position,
+                                Suggest=Ui.T("同一变量可能受配置执行顺序影响。请核对相关文件。这里只提示重复设置，无法确定运行时的生效值。")});
                         }
                     }
                 }
                 catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is ArgumentException)
-                {scan.Warnings.Add("无法交叉核对配置  "+Path.GetFileName(rel));}
+                {scan.Warnings.Add(Ui.T("无法交叉核对配置  ")+Path.GetFileName(rel));}
             }
         }
         internal static ChangePlan Plan(ScanResult scan, CancellationToken token)
         {
-            var p=new ChangePlan(scan.Root,"更新玩法参数");p.Bind(scan);
+            var p=new ChangePlan(scan.Root,Ui.T("更新玩法参数"));p.Bind(scan);
             Append(scan,p,scan.Configs.SelectMany(c=>c.Options.Where(o=>o.Changed).Select(o=>new {ID=c.File+"/"+o.Key,Value=o.Draft})).ToDictionary(o=>o.ID,o=>o.Value,Library.Ignore),token);
-            Assert(p.Changes.Count>0,"没有修改的参数。");
+            Assert(p.Changes.Count>0,Ui.T("没有修改的参数。"));
             return p;
         }
         internal static Dictionary<string,string> Capture(ScanResult scan)
@@ -264,9 +265,9 @@ namespace L4D2Desk
         {
             var all=Capture(scan);
             int missed=values.Count(o=>!all.ContainsKey(o.Key));
-            if(missed>0)p.Note(missed+" 个参数在当前安装中不可用，已跳过。");
+            if(missed>0)p.Note(missed+Ui.T(" 个参数在当前安装中不可用，已跳过。"));
             if(!values.Any(o=>all.ContainsKey(o.Key) && all[o.Key]!=o.Value))return;
-            p.Note("只替换下列数值，保留其余配置、注释、换行与原始编码。生效时间由插件决定，建议重启游戏后核对。");
+            p.Note(Ui.T("只替换下列数值，保留其余配置、注释、换行与原始编码。生效时间由插件决定，建议重启游戏后核对。"));
             foreach(var cfg in scan.Configs)
             {
                 token.ThrowIfCancellationRequested();
@@ -279,7 +280,7 @@ namespace L4D2Desk
                 if(changes.Count==0)continue;
                 string path=Target(scan.Root,cfg.Relative);
                 byte[] original=Read(path,524288);
-                Assert(Hash(original)==cfg.Stamp,"配置已在外部修改，请重新扫描。");
+                Assert(Hash(original)==cfg.Stamp,Ui.T("配置已在外部修改，请重新扫描。"));
                 var current=Parse(cfg.File,original);
                 var content=new StringBuilder(current.body);
                 var summary=new List<string>();
@@ -292,14 +293,14 @@ namespace L4D2Desk
                     content.Remove(item.Offset,item.Current.Length).Insert(item.Offset,next);
                     var also=cfg.Options.First(o=>Library.Ignore.Equals(o.Key,item.Key)).OtherSources;
                     if(Library.Ignore.Equals(item.Key,"sm_voteban_time") && Option.Number(next)=="0")
-                        p.Note("注意，投票封禁时长设为 0 会让投票通过后的封禁永久生效。");
-                    summary.Insert(0,item.Key+"     "+item.Current+"  →  "+next+(also.Count==0?"":"\n    另有设置，可能覆盖该值    "+string.Join("、",also)));
+                        p.Note(Ui.T("注意，投票封禁时长设为 0 会让投票通过后的封禁永久生效。"));
+                    summary.Insert(0,item.Key+"     "+item.Current+"  →  "+next+(also.Count==0?"":Ui.T("\n    另有设置，可能覆盖该值    ")+string.Join(Ui.T("、"),also)));
                 }
-                Assert(summary.Count==changes.Count,"部分参数无法核对，已停止。");
+                Assert(summary.Count==changes.Count,Ui.T("部分参数无法核对，已停止。"));
                 p.Note(cfg.Title+"    /    "+cfg.File+"\n"+string.Join("\n",summary));
                 var after=current.Encode(content.ToString());
                 var checkedFile=Parse(cfg.File,after);
-                Assert(checkedFile.Options.Count==current.Options.Count && changes.All(c=>checkedFile.Options.Any(o=>o.Key==c.Key && o.Current==c.Value)),"配置回读失败。");
+                Assert(checkedFile.Options.Count==current.Options.Count && changes.All(c=>checkedFile.Options.Any(o=>o.Key==c.Key && o.Current==c.Value)),Ui.T("配置回读失败。"));
                 p.Config(cfg.Relative,original,after);
             }
         }

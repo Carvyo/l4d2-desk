@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using Microsoft.Win32;
 
 namespace L4D2Desk
 {
@@ -13,10 +13,10 @@ namespace L4D2Desk
     {
         internal SetupItem Item;
         public string Label=>Item.Title;
-        public string Subtitle=>Item.SourceFile!=""?"独立文件  ·  已检查":Item.Platform?"MetaMod:Source  +  SourceMod":
-            Item.External?"手动导入  ·  SMX":Item.Code.Count==0?Item.Spec.HasNative?"本地扩展  ·  Windows":"本地补丁  ·  SourceScramble":
+        public string Subtitle=>Item.SourceFile!=""?Ui.T("独立文件  ·  已检查"):Item.Platform?"MetaMod:Source  +  SourceMod":
+            Item.External?Ui.T("手动导入  ·  SMX"):Item.Code.Count==0?Item.Spec.HasNative?Ui.T("本地扩展  ·  Windows"):Ui.T("本地补丁  ·  SourceScramble"):
             string.Join("  ·  ",Item.Code.Keys.Select(Path.GetFileName));
-        public string Status=>Item.Block!=""?"需处理":Item.Active && Item.CanInstall?"缺前置":Item.Active?"已启用":Item.State==InstallState.Disabled?"已停用":"可安装";
+        public string Status=>Item.Block!=""?Ui.T("需处理"):Item.Active && Item.CanInstall?Ui.T("缺前置"):Item.Active?Ui.T("已启用"):Item.State==InstallState.Disabled?Ui.T("已停用"):Ui.T("可安装");
         public string Tone=>Item.Block!=""?"warn":Item.Active && !Item.CanInstall?"ok":Item.State==InstallState.Disabled?"off":"add";
         public string Tip=>Label+"\n"+Subtitle+"\n"+Item.Summary;
     }
@@ -25,40 +25,44 @@ namespace L4D2Desk
         SetupItem pickedFile;
         SetupItem CurrentSetup=>(List("SetupRows").SelectedItem as InstallationRow)?.Item;
         bool updatingSetup;
+        int sourceRevision;
         void SourceWarning(string problem="")
         {
             var hint=Text("SourceHelp");
-            string caption=problem!=""?problem:"选择 JS-MODS 或它的上一级目录，管理器只读取安装源。";
+            string caption=problem!=""?problem:Ui.English?"Choose a folder or paste the path to a folder, ZIP, 7Z, SMX or VPK.":"可选文件夹，也可粘贴文件夹、ZIP、7Z、SMX 或 VPK 的路径。";
             hint.Text=caption;hint.ToolTip=caption;
             hint.SetResourceReference(TextBlock.ForegroundProperty,problem!=""?"Danger":"Quiet");
         }
-        void OpenSource()
+        void OpenSource(string selected=null)
         {
             if(!Ready)return;
             Get<DockPanel>("EnvironmentBar").Visibility=Visibility.Collapsed;
             Get<StackPanel>("PackagePanel").Visibility=Visibility.Visible;
             var path=Field("PackagePath");
-            path.Text=data.LibraryRequest;
+            path.Text=selected??data.LibraryRequest;
             Button("SourceForget").Visibility=Show(data.LibraryRequest!="");
-            SourceWarning(data.LibraryProblem);SetupAccess();
+            SourceWarning(selected==null?data.LibraryProblem:"");SetupAccess();
             path.Focus();path.SelectAll();
+            if(preferences!=null && path.Text=="")SuggestSource(data,++sourceRevision);
+        }
+        async void SuggestSource(ScanResult scan,int revision)
+        {
+            // Only suggest a nearby source. Never connect it or replace an edit.
+            string suggestion=await Task.Run(()=>LegacyScanner.NearbySource(scan.Root));
+            if(closed || !Ready || scan!=data || page!="Install" || revision!=sourceRevision || string.IsNullOrEmpty(suggestion))return;
+            var path=Field("PackagePath");
+            if(!path.IsVisible || path.Text!="")return;
+            path.Text=suggestion;path.SelectAll();
+            var hint=Text("SourceHelp");
+            hint.Text=Ui.English?"Found next to the manager. Check the path before continuing.":"已找到程序旁的安装源，请核对路径后再识别。";
+            hint.ToolTip=hint.Text;
         }
         void CollapseSource()
         {
+            sourceRevision++;
             Get<DockPanel>("EnvironmentBar").Visibility=Visibility.Visible;
             Get<StackPanel>("PackagePanel").Visibility=Visibility.Collapsed;
             SetupAccess();
-        }
-        void ChooseSource()
-        {
-            if(!Ready)return;
-            using(var dlg=new System.Windows.Forms.FolderBrowserDialog{Description="选择外部插件库 JS-MODS 或包含它的目录",ShowNewFolderButton=false})
-            {
-                if(data.PackageLibrary!="" && data.LibraryProblem=="")dlg.SelectedPath=data.PackageLibrary;
-                if(dlg.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
-                Field("PackagePath").Text=dlg.SelectedPath;
-                Start(false,dlg.SelectedPath);
-            }
         }
         void ConnectSetup()
         {
@@ -66,18 +70,20 @@ namespace L4D2Desk
             Button("SourceStart").Click+=delegate{OpenSource();};
             Button("SourceClose").Click+=delegate{CollapseSource();};
             Button("SourceForget").Click+=delegate{if(Ready)Start(false,"");};
-            Button("SourceBrowse").Click+=delegate{ChooseSource();};
+            Button("SourceBrowse").Click+=delegate{Attempt(ChooseSource);};
+            Button("SourceBrowse").ToolTip=ImportFolderHint;
             var path=Field("PackagePath");
             path.TextChanged+=delegate{
+                sourceRevision++;
                 Text("PackageHint").Visibility=Show(path.Text=="");
                 SourceWarning();SetupAccess();
             };
             Action connect=()=>{
-                if(Ready && !string.IsNullOrWhiteSpace(path.Text))Start(false,path.Text.Trim());
+                if(Ready && !string.IsNullOrWhiteSpace(path.Text))ImportFiles(new[]{path.Text});
             };
             path.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Return){e.Handled=true;connect();}};
             Button("SourceApply").Click+=delegate{connect();};
-            Fill("SetupKind","全部状态","可安装","已启用","已停用","需处理","基础组件");
+            Fill("SetupKind",Ui.T("全部状态"),Ui.T("可安装"),Ui.T("已启用"),Ui.T("已停用"),Ui.T("需处理"),Ui.T("基础组件"));
             Box("SetupKind").SelectionChanged+=delegate{FilterSetup();};
             Field("SetupQuery").TextChanged+=delegate{FilterSetup();};
             List("SetupRows").SelectionChanged+=delegate{if(!updatingSetup)ShowSetup();};
@@ -88,14 +94,8 @@ namespace L4D2Desk
                 if(node.CanInstall)Manage(null,false,false,t=>data.Setup.Plan(node,t));
                 else if(node.Owner!=null)ChooseSetup(node);
             };
-            RoutedEventHandler pickSmx=delegate{
-                if(!CanWrite || data.Setup==null)return;
-                var dialog=new OpenFileDialog{Title="检查独立插件的前置",Filter="SourceMod 插件 (*.smx)|*.smx",Multiselect=false,CheckFileExists=true,RestoreDirectory=true};
-                if(dialog.ShowDialog(Window)!=true)return;
-                Attempt(()=>OpenSmx(dialog.FileName));
-            };
-            Button("ExamineSmx").Click+=pickSmx;
-            Button("SourceSmx").Click+=pickSmx;
+            Button("ExamineSmx").Click+=delegate{Attempt(ChooseImportFiles);};
+            Button("SourceSmx").Click+=delegate{Attempt(ChooseImportFiles);};
             Button("ViewPackage").Click+=delegate{
                 var node=CurrentSetup;
                 if(node==null || node.Owner==null)return;
@@ -113,9 +113,10 @@ namespace L4D2Desk
         internal void OpenSmx(string path)
         {
             var node=data.Setup.Examine(path);
+            CollapseSource();
             pickedFile=node.SourceFile!=""?node:null;
             ChooseSetup(node);
-            Tell(pickedFile!=null?"已检查独立 SMX，尚未写入游戏。":"已按文件内容匹配本地完整包，避免重复安装。");
+            Tell(pickedFile!=null?Ui.T("已检查独立 SMX，尚未写入游戏。"):Ui.T("已按文件内容匹配本地完整包，避免重复安装。"));
         }
         internal void ChooseSetup(SetupItem node)
         {
@@ -132,32 +133,32 @@ namespace L4D2Desk
             if(changed){Field("SetupQuery").Clear();Box("SetupKind").SelectedIndex=0;}
             bool ok=setup!=null && setup.Base.Active;
             Text("InstallCount").Text=setup==null?"":NavCount(setup.Items.Count);
-            Text("InstallCount").ToolTip="已识别的插件、前置与平台";
-            Text("EnvTitle").Text=ok?"Windows 插件平台已就绪":setup?.Base.CanInstall==true?"首次安装会自动带上平台":"需要检查 Windows 插件平台";
-            var caption=ok?"已核对 MetaMod + SourceMod 文件，实际加载请在游戏中确认。":
-                setup?.Base.CanInstall==true?"从下方选择插件，缺少的平台和必需前置会一起安装。":setup?.Base.Block??"请检查游戏目录和本地库。";
+            Text("InstallCount").ToolTip=Ui.T("已识别的插件、前置与平台");
+            Text("EnvTitle").Text=ok?Ui.T("Windows 插件平台已就绪"):setup?.Base.CanInstall==true?Ui.T("首次安装会自动带上平台"):Ui.T("需要检查 Windows 插件平台");
+            var caption=ok?Ui.T("已核对 MetaMod + SourceMod 文件，实际加载请在游戏中确认。"):
+                setup?.Base.CanInstall==true?Ui.T("从下方选择插件，缺少的平台和必需前置会一起安装。"):setup?.Base.Block??Ui.T("请检查游戏目录和本地库。");
             bool linked=data.LibraryRequest!="",bad=data.LibraryProblem!="";
             if(bad)
             {
-                Text("EnvTitle").Text="外部插件库不可用";caption=data.LibraryProblem;
+                Text("EnvTitle").Text=Ui.T("外部插件库不可用");caption=data.LibraryProblem;
             }
             else if(!ok && setup?.Base.Owner==null)
             {
-                Text("EnvTitle").Text="尚未找到 Windows 插件平台";
-                caption="连接包含 Windows 平台的插件库后，就能随插件一起安装。";
+                Text("EnvTitle").Text=Ui.T("尚未找到 Windows 插件平台");
+                caption=Ui.T("连接包含 Windows 平台的插件库后，就能随插件一起安装。");
             }
             Text("EnvDesc").Text=caption;Text("EnvDesc").ToolTip=caption;
-            string label=linked?"外部库  "+data.OutsidePackages+" 项":"本地插件";
-            if(linked && data.ShadowedPackages>0)label+="  ·  优先本地 "+data.ShadowedPackages+" 项";
-            Text("LocalSource").Text=bad?"本地插件":label;
+            string label=linked?Ui.T("外部库  ")+data.OutsidePackages+Ui.T(" 项"):Ui.T("本地插件");
+            if(linked && data.ShadowedPackages>0)label+=Ui.T("  ·  优先本地 ")+data.ShadowedPackages+Ui.T(" 项");
+            Text("LocalSource").Text=bad?Ui.T("本地插件"):label;
             Text("LocalSource").ToolTip=linked?data.LibraryRequest:data.LegacyFolder;
-            Button("SelectPackages").Content=bad?"重选插件库…":linked?"管理插件库…":"选择插件库…";
-            Button("SelectPackages").ToolTip=linked?data.LibraryRequest+"\n更换或断开，不删除文件。":"从游戏外的文件夹读取插件包";
+            Button("SelectPackages").Content=bad?Ui.T("重选插件库…"):linked?Ui.T("管理插件库…"):Ui.T("选择插件库…");
+            Button("SelectPackages").ToolTip=linked?data.LibraryRequest+Ui.T("\n更换或断开，不删除文件。"):ImportFolderHint;
             CollapseSource();
             Get<Border>("EnvBadge").SetResourceReference(Border.BackgroundProperty,ok?"Mint":"Blue");
             Get<System.Windows.Shapes.Path>("EnvGlyph").SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,ok?"Positive":"Info");
             Button("BaseOnly").Visibility=Show(setup?.Base.Owner!=null && !ok);
-            Button("BaseOnly").Content=setup?.Base.CanInstall==true?"只装平台":"查看问题";
+            Button("BaseOnly").Content=setup?.Base.CanInstall==true?Ui.T("只装平台"):Ui.T("查看问题");
             var again=changed || previous==null?null:setup?.Items.FirstOrDefault(x=>x.Owner.ItemKey==previous.Owner.ItemKey);
             FilterSetup(again);
         }
@@ -188,9 +189,9 @@ namespace L4D2Desk
                 if(list.SelectedItem!=null)list.ScrollIntoView(list.SelectedItem);
             }
             finally{updatingSetup=false;}
-            Text("SetupCount").Text=rows.Count+" 项";
+            Text("SetupCount").Text=rows.Count+Ui.T(" 项");
             Text("SetupEmpty").Visibility=Show(rows.Count==0);
-            Text("SetupEmpty").Text=ordered.Count>0?"没有匹配的插件，请换个关键词或筛选状态。":"未发现本地插件。\n也可以选择单个 SMX 检查前置。";
+            Text("SetupEmpty").Text=ordered.Count>0?Ui.T("没有匹配的插件，请换个关键词或筛选状态。"):Ui.English?"No local plugins found. Choose a folder or file.":"未发现本地插件，请选择文件夹或文件。";
             ShowSetup();
         }
         TextBlock NeedText(string value,string brush,double size,bool strong=false)
@@ -205,8 +206,8 @@ namespace L4D2Desk
             var other=edge.Item;bool ready=other.Active,pending=other.Pending,optional=edge.Optional;
             string ink=ready?"Positive":optional?"Quiet":pending?"Info":"Danger";
             string chip=ready?"Mint":optional?"Raised":pending?"Blue":"Risk";
-            string action=ready?"已就绪":optional?other.State==InstallState.Available?"可选装":other.Status:
-                other.State==InstallState.Available?"一起安装":other.State==InstallState.Disabled?"一起启用":other.Status;
+            string action=ready?Ui.T("已就绪"):optional?other.State==InstallState.Available?Ui.T("可选装"):other.Status:
+                other.State==InstallState.Available?Ui.T("一起安装"):other.State==InstallState.Disabled?Ui.T("一起启用"):other.Status;
             var panel=new DockPanel{Margin=new Thickness(0,7,0,7),ToolTip=other.Title+"\n"+edge.Reason+
                 (other.Problem!=""?"\n"+other.Problem:other.Extra!=""?"\n"+other.Extra:"")};
             var glyph=NeedText(ready?"\uE73E":optional?"\uE946":other.State==InstallState.Disabled?"\uE768":pending?"\uE710":"\uE7BA",ink,13);
@@ -238,22 +239,24 @@ namespace L4D2Desk
             {
                 bool fault=data.LibraryProblem!="";
                 bool linked=data.LibraryRequest!="";
-                Text("EmptySourceTitle").Text=fault?"外部插件库不可用":linked?"插件库中没有可识别的插件":"添加本地插件";
-                Text("EmptySourceHint").Text=fault?data.LibraryProblem:
-                    "选择 JS-MODS 文件夹，或打开一个 SMX 文件。安装前会检查平台和必需前置，原件留在游戏外。";
+                Text("EmptySourceTitle").Text=fault?Ui.T("外部插件库不可用"):linked?Ui.T("插件库中没有可识别的插件"):Ui.T("添加本地插件");
+                Text("EmptySourceHint").Text=fault?data.LibraryProblem:Ui.English?
+                    "Choose or drop JS-MODS, a plugin folder, left4dead2 or addons. You can also paste a path or select a ZIP, 7Z, SMX or VPK file.":
+                    "选择或拖入 JS-MODS、单个插件文件夹、left4dead2 或 addons。也可粘贴路径，或选择 ZIP、7Z、SMX 和 VPK 文件。";
                 Text("SourcePlatform").Text=Text("EnvTitle").Text;
                 Text("SourcePlatform").ToolTip=Text("EnvDesc").Text;
                 Text("SourcePlatform").Visibility=Show(!fault);
                 Button("SourceStart").Content=Button("SelectPackages").Content;
+                Button("SourceStart").ToolTip=Button("SelectPackages").ToolTip;
             }
             Get<StackPanel>("NeedsRows").Children.Clear();Get<StackPanel>("OptionalRows").Children.Clear();
             if(item==null){SetupAccess();return;}
             Text("SetupTitle").Text=item.Title;
             Text("SetupDescription").Text=item.Description;
             Text("SetupDescription").Visibility=Show(item.Description!="");
-            Button("ViewPackage").Content=item.SourceFile!=""?"定位文件":"查看文件";
+            Button("ViewPackage").Content=item.SourceFile!=""?Ui.T("定位文件"):Ui.T("查看文件");
             var required=item.Needs.Where(e=>!e.Optional).ToList();
-            Text("NeedCount").Text=required.Count==0?"基础组件":required.Count(x=>x.Item.Active)+" / "+required.Count+"  已就绪";
+            Text("NeedCount").Text=required.Count==0?Ui.T("基础组件"):required.Count(x=>x.Item.Active)+" / "+required.Count+Ui.T("  已就绪");
             if(item.Platform)
             {
                 var text=NeedText("MetaMod:Source + SourceMod 1.11  ·  Windows","Sub",13);
@@ -261,17 +264,17 @@ namespace L4D2Desk
             }
             foreach(var edge in item.Needs)NeedRow(edge);
             Get<StackPanel>("OptionalBox").Visibility=Show(item.Needs.Any(x=>x.Optional));
-            string detail=item.Code.Count==0?item.Platform?"核对加载入口和平台文件。保留已有配置，不会修改游戏的启动选项。":
-                item.Spec!=null && item.Spec.HasNative?"含 Windows DLL，仅在信任本地来源时安装。":"已检查本地包的补丁配置和安装位置。":
-                "已检查  "+string.Join("、",item.Code.Keys.Select(Path.GetFileName))+
-                (item.Needs.Any(x=>x.Reason.Contains("回调"))?"  ·  含回调接口":"  ·  SMX 声明");
+            string detail=item.Code.Count==0?item.Platform?Ui.T("核对加载入口和平台文件。保留已有配置，不会修改游戏的启动选项。"):
+                item.Spec!=null && item.Spec.HasNative?Ui.T("含 Windows DLL，仅在信任本地来源时安装。"):Ui.T("已检查本地包的补丁配置和安装位置。"):
+                Ui.T("已检查  ")+string.Join(Ui.T("、"),item.Code.Keys.Select(Path.GetFileName))+
+                (item.Needs.Any(x=>x.Reason.Contains(Ui.T("回调")))?Ui.T("  ·  含回调接口"):Ui.T("  ·  SMX 声明"));
             if(item.Extra!="")detail+="\n"+item.Extra;
             if(item.SourceFile!="")detail+="\n"+item.SourceFile;
-            if(item.Owner?.OutsideLibrary==true)detail+="  ·  外部插件库";
+            if(item.Owner?.OutsideLibrary==true)detail+=Ui.T("  ·  外部插件库");
             Text("CodeHint").Text=detail;
             var msg=Text("SetupSummary");msg.Text=item.Summary;msg.ToolTip=item.Summary;
             msg.SetResourceReference(TextBlock.ForegroundProperty,item.Block==""?"Ink":"Danger");
-            Text("SetupFoot").Text=item.Block!=""?"处理后重新扫描，再检查前置。":item.CanInstall?"下一步预览清单，确认后写入。":"文件已核对，请在游戏中确认加载。";
+            Text("SetupFoot").Text=item.Block!=""?Ui.T("处理后重新扫描，再检查前置。"):item.CanInstall?Ui.T("下一步预览清单，确认后写入。"):Ui.T("文件已核对，请在游戏中确认加载。");
             Get<ScrollViewer>("SetupScroll").ScrollToHome();SetupAccess();
         }
         void SetupAccess()
@@ -279,7 +282,7 @@ namespace L4D2Desk
             var item=CurrentSetup;
             Button("SetupOutputs").Visibility=Show(OutputKey(item)!=null);
             bool show=item!=null && item.Present && !item.CanInstall && item.Owner!=null;
-            Button("SetupApply").Content=show?"查看已安装":item?.ButtonLabel??"安装并启用";
+            Button("SetupApply").Content=show?Ui.T("查看已安装"):item?.ButtonLabel??Ui.T("安装并启用");
             bool editing=Get<StackPanel>("PackagePanel").Visibility==Visibility.Visible;
             Button("SetupApply").IsEnabled=!editing && (show && Ready || item!=null && CanWrite && item.CanInstall);
             bool empty=Get<StackPanel>("EmptySource").Visibility==Visibility.Visible;
@@ -290,7 +293,7 @@ namespace L4D2Desk
             Get<StackPanel>("PackagePanel").IsEnabled=Ready;
             Button("SourceApply").IsEnabled=Ready && !string.IsNullOrWhiteSpace(Field("PackagePath").Text);
             Button("BaseOnly").IsEnabled=CanWrite;
-            Button("SourceSmx").IsEnabled=Button("ExamineSmx").IsEnabled=!editing && CanWrite && data?.Setup!=null;
+            Button("SourceSmx").IsEnabled=Button("ExamineSmx").IsEnabled=!editing && Ready;
         }
     }
 }

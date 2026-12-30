@@ -114,25 +114,25 @@ namespace L4D2Desk
 
         private static void Walk(string path, string prefix, Bundle bundle)
         {
-            Assert(Library.Plain(path), "旧包目录包含链接，不能操作。");
+            Assert(Library.Plain(path), Ui.T("旧包目录包含链接，不能操作。"));
             foreach (var item in new DirectoryInfo(path).EnumerateFileSystemInfos())
             {
                 Leaf(item.Name);
-                Assert((item.Attributes & FileAttributes.ReparsePoint) == 0, "旧包内包含链接，不能操作。");
+                Assert((item.Attributes & FileAttributes.ReparsePoint) == 0, Ui.T("旧包内包含链接，不能操作。"));
                 string rel = prefix + item.Name;
                 if (item is DirectoryInfo)
                 {
-                    Assert(Layout.Keys.Any(p => p.StartsWith(rel + "\\", CI)), "包内有不受支持的目录：" + rel);
+                    Assert(Layout.Keys.Any(p => p.StartsWith(rel + "\\", CI)), Ui.T("包内有不受支持的目录：") + rel);
                     Walk(item.FullName, rel + "\\", bundle);
                     continue;
                 }
                 string ext;
                 if (Ignore.Equals(prefix, Sm + @"data\"))
                     Assert(bundle.Owner.Id.StartsWith("自选-换图类(自动换图)(", CI) && Ignore.Equals(item.Name, "map_changer.cfg"),
-                        "仅允许自动换图的专用数据配置。");
+                        Ui.T("仅允许自动换图的专用数据配置。"));
                 Assert(Layout.TryGetValue(prefix, out ext) && Ignore.Equals(item.Extension, ext) && item.Name.Length > ext.Length,
-                    "包内有不受支持的路径或类型：" + rel);
-                Assert(bundle.Files.Count < 64 && !bundle.Files.Contains(rel, Ignore), "包内文件过多或重名。");
+                    Ui.T("包内有不受支持的路径或类型：") + rel);
+                Assert(bundle.Files.Count < 64 && !bundle.Files.Contains(rel, Ignore), Ui.T("包内文件过多或重名。"));
                 bundle.Files.Add(rel);
                 if (Ignore.Equals(prefix, PluginDir)) bundle.Modules.Add(rel);
             }
@@ -158,7 +158,7 @@ namespace L4D2Desk
             {
                 HandleInfo info;
                 Assert(GetFileInformationByHandle(input.SafeFileHandle,out info) && info.Links==1 &&
-                    (info.Attributes & (uint)FileAttributes.ReparsePoint)==0,"文件存在硬链接或无法核验："+Path.GetFileName(path));
+                    (info.Attributes & (uint)FileAttributes.ReparsePoint)==0,Ui.T("文件存在硬链接或无法核验：")+Path.GetFileName(path));
             }
         }
         private static string Pin(Bundle bundle, string absolute, bool required)
@@ -172,12 +172,12 @@ namespace L4D2Desk
                 {
                     HandleInfo info;
                     Assert(GetFileInformationByHandle(input.SafeFileHandle, out info) && info.Links == 1 &&
-                        (info.Attributes & (uint)FileAttributes.ReparsePoint) == 0, "文件为链接或无法验证链接数：" + Path.GetFileName(absolute));
-                    Assert(input.Length <= 16 * 1024 * 1024 && (input.Length > 0 || !absolute.EndsWith(".smx", CI)), "文件异常过大或插件为空。");
+                        (info.Attributes & (uint)FileAttributes.ReparsePoint) == 0, Ui.T("文件为链接或无法验证链接数：") + Path.GetFileName(absolute));
+                    Assert(input.Length <= 16 * 1024 * 1024 && (input.Length > 0 || !absolute.EndsWith(".smx", CI)), Ui.T("文件异常过大或插件为空。"));
                     hash = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
                 }
             }
-            Assert(!bundle.Fingerprints.ContainsKey(absolute), "发现重复的插件路径。");
+            Assert(!bundle.Fingerprints.ContainsKey(absolute), Ui.T("发现重复的插件路径。"));
             bundle.Fingerprints.Add(absolute, hash);
             return hash;
         }
@@ -185,7 +185,7 @@ namespace L4D2Desk
         private static string Destination(string root, string rel)
         {
             string dir = Path.GetDirectoryName(Path.Combine(root, rel));
-            Assert(Library.Plain(dir), "目标目录不存在或包含链接：" + rel);
+            Assert(Library.Plain(dir), Ui.T("目标目录不存在或包含链接：") + rel);
             return Target(root, rel);
         }
 
@@ -193,31 +193,33 @@ namespace L4D2Desk
         {
             bool map;
             string[] wanted;
-            Assert(Candidate(owner, out map, out wanted), "此包不属于允许操作的普通插件。");
+            Assert(Candidate(owner, out map, out wanted), Ui.T("此包不属于允许操作的普通插件。"));
             string originFolder = r.SourceRoot(owner);
-            Assert(!string.IsNullOrEmpty(r.LegacyStamp) && !string.IsNullOrEmpty(originFolder), "无法核对旧库索引，请重新扫描。");
+            Assert(!string.IsNullOrEmpty(r.LegacyStamp) && !string.IsNullOrEmpty(originFolder), Ui.T("无法核对旧库索引，请重新扫描。"));
             Leaf(owner.Id);
             string lib = Path.GetFileName(originFolder);
-            Leaf(lib);
-            bool valid = owner.OutsideLibrary ? Ignore.Equals(originFolder, LegacyScanner.OutsidePath(originFolder,r.Root)) :
+            bool single=owner.OutsideLibrary && r.OnlyPackage!="";
+            if(!single)Leaf(lib);
+            bool valid = single ? Ignore.Equals(owner.Id,r.OnlyPackage) && Ignore.Equals(owner.Path,LegacyScanner.OutsidePath(owner.Path,r.Root)) :
+                owner.OutsideLibrary ? Ignore.Equals(originFolder, LegacyScanner.OutsidePath(originFolder,r.Root)) :
                 !Ignore.Equals(lib, "left4dead2") && Ignore.Equals(originFolder, Path.Combine(r.Root, lib));
             Assert(valid && Ignore.Equals(owner.Path, Path.Combine(originFolder, owner.Id)) && Path.GetFullPath(owner.Path) == owner.Path,
-                "旧包目录与扫描时的库位置不符。");
+                Ui.T("旧包目录与扫描时的库位置不符。"));
             var bundle = new Bundle { Owner = owner, Folder = owner.Path };
             Walk(owner.Path, "", bundle);
-            Assert(bundle.Modules.Count > 0 && new HashSet<string>(Inventory(owner), Ignore).SetEquals(bundle.Files), "包内文件不完整或已变化，请重新扫描。");
+            Assert(bundle.Modules.Count > 0 && new HashSet<string>(Inventory(owner), Ignore).SetEquals(bundle.Files), Ui.T("包内文件不完整或已变化，请重新扫描。"));
             var names = new HashSet<string>(bundle.Modules.Select(x => Path.GetFileNameWithoutExtension(x)), Ignore);
             Assert(map ? names.Count == 1 && MapName.IsMatch(names.First()) && names.Contains(owner.Id.StartsWith("自选-换图类(自动换图)(", CI) ? "map_changer" : "l4d2_map_vote") : names.SetEquals(wanted),
-                "插件文件与目录记录的功能不符，或包含共享核心、额外插件。");
+                Ui.T("插件文件与目录记录的功能不符，或包含共享核心、额外插件。"));
             foreach (string rel in bundle.Files)
             {
                 Entry unique;
-                Assert(owners.TryGetValue(Claim(rel), out unique) && unique == owner, "多个包争用同一文件：" + rel);
+                Assert(owners.TryGetValue(Claim(rel), out unique) && unique == owner, Ui.T("多个包争用同一文件：") + rel);
                 string stem = Path.GetFileNameWithoutExtension(rel);
                 if (stem.EndsWith(".phrases", CI)) stem = Path.GetFileNameWithoutExtension(stem);
                 bool pairedData = names.Count == 2 && names.Contains("l4d2_M60_nodrop_ammopile_patch") &&
                     Ignore.Equals(rel, Sm + @"gamedata\l4d2_M60_GrenadeLauncher_patches.txt");
-                Assert(names.Contains(stem) || pairedData, "关联文件与插件不对应：" + rel);
+                Assert(names.Contains(stem) || pairedData, Ui.T("关联文件与插件不对应：") + rel);
             }
 
             // Establish the state from the complete set of real modules, not from a label,
@@ -228,33 +230,33 @@ namespace L4D2Desk
                 string original = Pin(bundle, Path.Combine(owner.Path, rel), true);
                 string onHash = Pin(bundle, Destination(r.Root, rel), false);
                 string offHash = Pin(bundle, Destination(r.Root, off), false);
-                Assert(onHash == "-" || offHash == "-", "常规和停用目录同时有同名插件，不能覆盖。");
+                Assert(onHash == "-" || offHash == "-", Ui.T("常规和停用目录同时有同名插件，不能覆盖。"));
                 string action = onHash != "-" ? Disable : offHash != "-" ? Restore : Install;
-                Assert(bundle.Action == null || bundle.Action == action, "同一功能的插件分散在不同状态，不能拆分操作。");
+                Assert(bundle.Action == null || bundle.Action == action, Ui.T("同一功能的插件分散在不同状态，不能拆分操作。"));
                 bundle.Action = action;
                 var rows = r.PluginFiles.Where(f => Ignore.Equals(Claim(f.Id), rel)).ToArray();
                 if (action == Install)
                 {
                     Assert(rows.Length == 0 && owner.Status == "旧库候选" && !owner.Deployed && !owner.Attention,
-                        "不自动修复残缺包、未知文件或旧管理器已有安装记录的包。");
+                        Ui.T("不自动修复残缺包、未知文件或旧管理器已有安装记录的包。"));
                     continue;
                 }
-                Assert(original == (action == Disable ? onHash : offHash), "同名插件的 SHA-256 与旧包不同，保留只读。");
+                Assert(original == (action == Disable ? onHash : offHash), Ui.T("同名插件的 SHA-256 与旧包不同，保留只读。"));
                 string live = action == Restore ? off : rel;
                 Assert(rows.Length == 1 && Ignore.Equals(rows[0].Id, live) && Ignore.Equals(rows[0].Path, Path.Combine(r.Root, live)),
-                    "插件位置有冲突或在扫描后发生变化。");
+                    Ui.T("插件位置有冲突或在扫描后发生变化。"));
                 List<Entry> matches;
                 if (r.Matches.TryGetValue(live, out matches))
-                    Assert(matches.Count == 1 && matches[0] == owner, "插件归属不唯一。");
+                    Assert(matches.Count == 1 && matches[0] == owner, Ui.T("插件归属不唯一。"));
                 bundle.Rows.Add(rows[0], live);
             }
             foreach (string rel in bundle.Files.Except(bundle.Modules, Ignore))
             {
                 string source = Pin(bundle, Path.Combine(owner.Path, rel), true);
                 string current = Pin(bundle, Destination(r.Root, rel), false);
-                if (bundle.Action == Install) Assert(current == "-", "保留现有文件，不覆盖或合并安装：" + rel);
+                if (bundle.Action == Install) Assert(current == "-", Ui.T("保留现有文件，不覆盖或合并安装：") + rel);
                 else if (rel.EndsWith(".cfg", CI) && current != "-") bundle.CustomConfig |= source != current;
-                else Assert(current == source, "关联文件缺失或内容不同：" + rel);
+                else Assert(current == source, Ui.T("关联文件缺失或内容不同：") + rel);
             }
             return bundle;
         }
@@ -281,9 +283,9 @@ namespace L4D2Desk
             foreach (var e in r.Items.Concat(r.PluginFiles))
             {
                 e.ActionName = "";
-                e.BlockReason = e.Category == "平台" ? "基础平台及其自带组件受保护。" :
-                    e.Category != "插件" ? "此内容不使用插件开关。" : e.Source != "JSGME" || !e.Catalogued ? "旧包来源无法唯一核验，仅供查看。" :
-                    "仅支持已核对的普通可选功能；基础库、敏感操作、互斥版本及复杂包受保护。";
+                e.BlockReason = e.Category == "平台" ? Ui.T("基础平台及其自带组件受保护。") :
+                    e.Category != "插件" ? Ui.T("此内容不使用插件开关。") : e.Source != "JSGME" || !e.Catalogued ? Ui.T("旧包来源无法唯一核验，仅供查看。") :
+                    Ui.T("仅支持已核对的普通可选功能；基础库、敏感操作、互斥版本及复杂包受保护。");
             }
             foreach (var owner in r.Items.Where(x => x.Source == "JSGME" && x.Category == "插件" && x.Catalogued).ToArray())
             {
@@ -292,13 +294,13 @@ namespace L4D2Desk
                 if (!Candidate(owner, out map, out names)) continue;
                 Bundle b;
                 try { b = Inspect(r, owner, owners); }
-                catch (Exception ex) when (Expected(ex)) { owner.BlockReason = "保留只读：" + ex.Message; continue; }
+                catch (Exception ex) when (Expected(ex)) { owner.BlockReason = Ui.T("保留只读：") + ex.Message; continue; }
                 Enable(owner, b, ready);
                 if (b.Action == Restore)
                 {
                     owner.Status = "已停用";
                     owner.Attention = b.CustomConfig;
-                    string detail = "\n已在停用目录核对同名 SMX，SHA-256 与旧包常规目录一致：\n" + string.Join("\n", b.Rows.Values);
+                    string detail = Ui.T("\n已在停用目录核对同名 SMX，SHA-256 与旧包常规目录一致：\n") + string.Join("\n", b.Rows.Values);
                     if (!owner.Evidence.Contains(detail)) owner.Evidence += detail;
                 }
                 foreach (var pair in b.Rows)
@@ -309,8 +311,8 @@ namespace L4D2Desk
                         row.Source = "JSGME";
                         row.Original = owner.Id;
                         row.Description = owner.Description;
-                        row.Origin = "按停用文件与旧包常规目录的内容匹配，用途来自旧包说明。";
-                        row.Evidence = "停用目录中的同名 SMX 与旧包「" + owner.Title + "」的常规插件 SHA-256 一致。恢复会处理整组插件。";
+                        row.Origin = Ui.T("按停用文件与旧包常规目录的内容匹配，用途来自旧包说明。");
+                        row.Evidence = Ui.T("停用目录中的同名 SMX 与旧包「") + owner.Title + Ui.T("」的常规插件 SHA-256 一致。恢复会处理整组插件。");
                         row.Tags = row.Id + " SourceMod SMX " + owner.Title + " " + owner.Tags;
                         row.Attention = b.CustomConfig;
                         r.Matches[pair.Value] = new List<Entry> { owner };
@@ -334,23 +336,23 @@ namespace L4D2Desk
             Dictionary<Entry, Bundle> ready;
             Bundle saved;
             if (r == null || selected == null || plan == null || !Snapshots.TryGetValue(r, out ready) || !ready.TryGetValue(selected, out saved))
-                throw new InvalidDataException("所选插件不属于本次可操作的扫描结果。");
+                throw new InvalidDataException(Ui.T("所选插件不属于本次可操作的扫描结果。"));
             Assert(plan.Root == r.Root && r.Items.Contains(saved.Owner) && (selected == saved.Owner || r.PluginFiles.Contains(selected)) &&
                 selected.ActionName == saved.Action && saved.Owner.ActionName == saved.Action && saved.Folder == saved.Owner.Path,
-                "所选插件、位置或操作已改变，请重新扫描。");
+                Ui.T("所选插件、位置或操作已改变，请重新扫描。"));
             // Ownership only reads the immutable scan listing; Inspect reopens just this bundle and its destinations.
             Bundle now = Inspect(r, saved.Owner, Ownership(r));
             Assert(now.Action == saved.Action && now.Rows.Count == saved.Rows.Count && now.Rows.All(x => saved.Rows.ContainsKey(x.Key) && saved.Rows[x.Key] == x.Value) &&
-                now.Fingerprints.Count == saved.Fingerprints.Count, "插件状态或文件数量已变化，请重新扫描。");
+                now.Fingerprints.Count == saved.Fingerprints.Count, Ui.T("插件状态或文件数量已变化，请重新扫描。"));
             foreach (var file in saved.Fingerprints)
             {
                 string current;
-                Assert(now.Fingerprints.TryGetValue(file.Key, out current) && file.Value == current, "扫描后文件已变化，请重新扫描：" + Path.GetFileName(file.Key));
+                Assert(now.Fingerprints.TryGetValue(file.Key, out current) && file.Value == current, Ui.T("扫描后文件已变化，请重新扫描：") + Path.GetFileName(file.Key));
             }
             foreach (var file in saved.Fingerprints)
             {
                 plan.Require(file.Key);
-                Assert(plan.Guards[file.Key] == file.Value, "预览时文件发生了变化，请重新扫描。");
+                Assert(plan.Guards[file.Key] == file.Value, Ui.T("预览时文件发生了变化，请重新扫描。"));
             }
             return now;
         }
@@ -364,21 +366,21 @@ namespace L4D2Desk
         internal static void CheckInstalled(ScanResult r,Entry entry,ChangePlan p)
         {
             var current=Recheck(r,entry,p);
-            Assert(current.Action!=Install,"仅可卸载已部署的插件。");
-            if(current.CustomConfig)p.Note("此组有修改过的配置。完整卸载会同时备份并移除它们。");
+            Assert(current.Action!=Install,Ui.T("仅可卸载已部署的插件。"));
+            if(current.CustomConfig)p.Note(Ui.T("此组有修改过的配置。完整卸载会同时备份并移除它们。"));
         }
         public static void Plan(ScanResult r, Entry selected, ChangePlan plan)
         {
             var now=Recheck(r,selected,plan);
-            plan.Note("本地旧包：" + now.Owner.Id + "\n已核对本次扫描的 SHA-256；本地匹配不能验证作者身份或插件安全性。");
+            plan.Note(Ui.T("本地旧包：") + now.Owner.Id + Ui.T("\n已核对本次扫描的 SHA-256；本地匹配不能验证作者身份或插件安全性。"));
             if (now.Action == Install)
             {
-                plan.Note("仅新增本包所列的缺失文件；不覆盖原文件，不安装额外依赖。");
+                plan.Note(Ui.T("仅新增本包所列的缺失文件；不覆盖原文件，不安装额外依赖。"));
                 foreach (string rel in now.Files.OrderBy(f => f.EndsWith(".smx", CI))) plan.Add(Path.Combine(now.Folder, rel), rel);
             }
             else
             {
-                plan.Note("整组切换 " + now.Modules.Count + " 个 SMX；配置、源码与其他关联文件留在原位。" + (now.CustomConfig ? "已检测到自定义配置，保留修改。" : ""));
+                plan.Note(Ui.T("整组切换 ") + now.Modules.Count + Ui.T(" 个 SMX；配置、源码与其他关联文件留在原位。") + (now.CustomConfig ? Ui.T("已检测到自定义配置，保留修改。") : ""));
                 foreach (string rel in now.Modules)
                 {
                     string off = Off + Path.GetFileName(rel);

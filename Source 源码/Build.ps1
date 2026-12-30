@@ -1,7 +1,8 @@
 #Requires -Version 7.0
 <#
     Run in PowerShell 7 on Windows x64. No restore, dependency downloads or application installs.
-    -VerifyPortable checks the shell, demo campaigns, embedded files, texture reader and write queues.
+    -English sets English as the default for a fresh portable folder. Both builds can switch languages.
+    -VerifyPortable checks both languages, import routing, release metadata, demo campaigns, embedded files, texture reader and write queues.
     It needs no game data and never deploys or launches the game. Use this switch by itself.
     -VerifyRender checks a synthetic game directory, six rejected argument combinations, two Vulkan rejection cases and the local D3D9 renderer. It does not launch L4D2.
     -VerifyRenderLarge adds a 4160 MiB system-texture stress test. A low-memory system will skip the large allocation.
@@ -14,6 +15,7 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory,
+    [switch]$English,
     [switch]$VerifyLocal,
     [switch]$VerifyRender,
     [switch]$VerifyRenderLarge,
@@ -73,6 +75,7 @@ function Invoke-DeskCompiler([string]$ClassName,[string]$Executable) {
     else {
         $parameters += @('/target:exe','/define:VERIFICATION','Source 源码\Tests\Verify.cs','Source 源码\Tests\CampaignChecks.cs','Source 源码\Tests\PhaseTwo.cs',
             'Source 源码\Plugins\PluginRuleChecks.cs','Source 源码\Checklist\AddonListChecks.cs')
+        if ($ClassName -in 'LanguageChecks','SourceChecks','UpdateChecks') { $parameters += "Source 源码\Tests\$ClassName.cs" }
         if ($ClassName -eq 'RenderChecks') { $parameters += 'Source 源码\Tests\RenderChecks.cs' }
         if ($ClassName -eq 'RemovalMirror') { $parameters += 'Source 源码\Tests\RemovalMirror.cs' }
         if ($ClassName -eq 'PhaseThree') { $parameters += @('Source 源码\Tests\PhaseThree.cs','Source 源码\Tests\PhaseFour.cs','Source 源码\Tests\PhaseFive.cs','Source 源码\Tests\PhaseSix.cs') }
@@ -105,6 +108,8 @@ function Test-DeskResources {
     $manifest = [ordered]@{
         'Shell.xaml'          = Join-Path $source 'Shell.xaml'
         'Help.txt'            = Join-Path $source 'Help.txt'
+        'Help.en.txt'         = Join-Path $source 'Help.en.txt'
+        'English.tsv'         = Join-Path $source 'UI\English.tsv'
         'Horde.nut'           = Join-Path $source 'Features\Horde.nut'
         'Install.tsv'         = Join-Path $source 'Catalog\Install.tsv'
         'LegacyCatalog.tsv'   = Join-Path $source 'Catalog\LegacyCatalog.tsv'
@@ -151,6 +156,10 @@ try {
     $app = Join-Path $product 'L4D2Desk.exe'
     Invoke-DeskCompiler 'Desktop' $app
     Copy-Item -LiteralPath (Join-Path $source 'Help.txt') -Destination (Join-Path $product '使用说明.txt')
+    Copy-Item -LiteralPath (Join-Path $source 'Help.en.txt') -Destination (Join-Path $product 'User Guide.txt')
+    if ($English) {
+        [IO.File]::WriteAllText((Join-Path $product 'Language.txt'),"en`n",[Text.UTF8Encoding]::new($false))
+    }
     foreach ($notice in @('LICENSE','NOTICE.txt')) {
         $file=Join-Path $root $notice
         if (Test-Path -LiteralPath $file -PathType Leaf) {
@@ -163,6 +172,11 @@ try {
         $test = Join-Path $tests 'Verify.exe'
         Invoke-DeskCompiler 'Verify' $test
         Invoke-DeskVerification $test @($tests) (Join-Path $out 'Verify.log')
+        foreach ($name in 'SourceChecks','UpdateChecks','LanguageChecks') {
+            $check = Join-Path $tests "$name.exe"
+            Invoke-DeskCompiler $name $check
+            Invoke-DeskVerification $check @() (Join-Path $out "$name.log")
+        }
         Test-DeskResources
         Invoke-DeskReaderChecks
     }
@@ -296,6 +310,7 @@ try {
             '0.14.0'='069D23E142549C0768433BF8DA5B0F839D877B26127EEC294289C778849FFA47'
             '0.14.1'='B553065652DA668353DB0848E94AD6CA3C752FB57DADD5551F479CF36F8B8946'
             '0.14.2'='A63A271FC71592FB2B1D70FD0D6784DF58270E1560550BCFE5AF818D0B09EA9A'
+            '0.14.3'='5500B032C9638EDF56AD5F594C5A29A1EF169A9CFE9E3A3C7C20A344DF561197'
         }
         foreach($release in $originals.Keys) {
             $previous = Join-Path $root "Final 最终交付\Release 发布版 $release\L4D2Desk.exe"

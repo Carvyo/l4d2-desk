@@ -11,7 +11,7 @@ namespace L4D2Desk
 {
     // A preview owns its staging files until confirmation, cancellation or failure.
     // File names are never used as extraction paths. Only verified leaf names reach staging.
-    internal sealed class ArchiveInput : IDisposable
+    internal sealed partial class ArchiveInput : IDisposable
     {
         sealed class Member
         {
@@ -21,7 +21,7 @@ namespace L4D2Desk
             internal bool Selected;
         }
         const long MiB=1024*1024;
-        const string NormalZip="仅支持普通的单卷 ZIP，不能直接导入加密包、ZIP64 或损坏的目录。";
+        static readonly string NormalZip=Ui.T("仅支持普通的单卷 ZIP，不能直接导入加密包、ZIP64 或损坏的目录。");
         static readonly HashSet<string> Ignore=new HashSet<string>(new[]{".txt",".md",".jpg",".jpeg",".png",".gif",".webp"},Library.Ignore);
         static readonly Encoding NonUnicode=Encoding.GetEncoding(936,EncoderFallback.ExceptionFallback,DecoderFallback.ExceptionFallback);
         static readonly Encoding Unicode=new UTF8Encoding(false,true);
@@ -42,7 +42,7 @@ namespace L4D2Desk
 
         // PKWARE APPNOTE 4.3.12/4.3.16. Bound entry count before .NET materializes the archive.
         // https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT
-        static List<Member> DirectoryIndex(FileStream stream,Encoding fallback,CancellationToken token)
+        static List<Member> DirectoryIndex(FileStream stream,Encoding fallback,CancellationToken token,bool inspect=false)
         {
             Assert(stream.Length>=22 && stream.Length<uint.MaxValue,NormalZip);
             var rows=new List<Member>();
@@ -58,7 +58,7 @@ namespace L4D2Desk
                 Assert(end>=0 && Dword(tail,end+4)==0,NormalZip);
                 int count=Word(tail,end+10);
                 long size=Dword(tail,end+12),start=Dword(tail,end+16);
-                Assert(count>0 && count<=1024 && Word(tail,end+8)==count && size<=4*MiB && start+size==position+end,NormalZip);
+                Assert(count>0 && count<=(inspect?12000:1024) && Word(tail,end+8)==count && size<=4*MiB && start+size==position+end,NormalZip);
                 stream.Position=start;
                 for(int i=0;i<count;i++)
                 {
@@ -68,7 +68,7 @@ namespace L4D2Desk
                     int method=Word(h,10),flags=Word(h,8),filename=Word(h,28);
                     Assert((flags&~0x80e)==0 && (method==0 || method==8) && filename>0 && filename<=700,NormalZip);
                     uint attr=Dword(h,38),type=attr>>28;
-                    Assert((attr&0x400)==0 && (type==0 || type==4 || type==8),"ZIP 含链接或特殊文件，请先核对压缩包。");
+                    Assert((attr&0x400)==0 && (type==0 || type==4 || type==8),Ui.T("ZIP 含链接或特殊文件，请先核对压缩包。"));
                     byte[] bytes=input.ReadBytes(filename);
                     Assert(bytes.Length==filename,NormalZip);
                     var row=new Member {Name=((flags&0x800)!=0?Unicode:fallback).GetString(bytes),
@@ -80,21 +80,16 @@ namespace L4D2Desk
                     bool folder=normalized.EndsWith("/",StringComparison.Ordinal);
                     if(folder)normalized=normalized.Substring(0,normalized.Length-1);
                     var parts=normalized.Split('/');
-                    Assert(parts.Length<=12 && parts.All(x=>x.Length<=180),"ZIP 中的路径过长或层级过深。");
+                    Assert(parts.Length<=(inspect?20:12) && parts.All(x=>x.Length<=180),Ui.T("ZIP 中的路径过长或层级过深。"));
                     foreach(string part in parts)Leaf(part);
                     row.Leaf=parts.Last();
                     if(folder)Assert(row.Length==0 && type!=8,NormalZip);
                     else
                     {
                         Assert(type!=4 && (attr&16)==0,NormalZip);
-                        string ext=Path.GetExtension(row.Leaf).ToLowerInvariant();
-                        row.Selected=ext==".vpk" || ext==".smx";
-                        Assert(row.Selected || Ignore.Contains(ext),"ZIP 含其他文件，已停止整包导入。请按作者说明核对配套文件。  "+row.Leaf);
+                        if(!inspect)SelectMember(row);
                         if(row.Selected)
-                        {
-                            Assert(row.Length>0 && row.Length<=(ext==".smx"?16:2048)*MiB,"ZIP 中的包为空或过大。独立 SMX 限 16 MB，VPK 限 2 GB。");
-                            Assert(row.Packed>0 && (row.Length<=8*MiB || row.Length<=200*row.Packed),"ZIP 的展开比例异常。");
-                        }
+                            Assert(row.Packed>0 && (row.Length<=8*MiB || row.Length<=200*row.Packed),Ui.T("ZIP 的展开比例异常。"));
                     }
                     rows.Add(row);
                 }
@@ -103,7 +98,7 @@ namespace L4D2Desk
             stream.Position=0;
             return rows;
         }
-        static void Unpack(ZipArchiveEntry entry, Member row,FileStream output,CancellationToken token)
+        static void Unpack(ZipArchiveEntry entry, Member row,Stream output,CancellationToken token)
         {
             var buffer=new byte[131072];
             uint running=uint.MaxValue;
@@ -116,25 +111,39 @@ namespace L4D2Desk
                     int count=source.Read(buffer,0,buffer.Length);
                     if(count==0)break;
                     length+=count;
-                    Assert(length<=row.Length,"ZIP 实际展开量超出记录，已停止。");
+                    Assert(length<=row.Length,Ui.T("ZIP 实际展开量超出记录，已停止。"));
                     for(int i=0;i<count;i++)running=Table[(running^buffer[i])&255]^(running>>8);
                     output.Write(buffer,0,count);
                 }
             }
-            Assert(length==row.Length && ~running==row.Checksum,"ZIP 中的文件未通过完整性核对    "+row.Leaf);
+            Assert(length==row.Length && ~running==row.Checksum,Ui.T("ZIP 中的文件未通过完整性核对    ")+row.Leaf);
         }
         internal string Folder {get;private set;}
         internal string CleanupIssue {get;private set;}="";
         readonly Dictionary<string,string> created=new Dictionary<string,string>(Library.Ignore);
         internal ChangePlan Plan(ScanResult scan,string[] sources,CancellationToken token)
         {
-            if(!sources.Any(x=>Library.Ignore.Equals(Path.GetExtension(x),".zip")))return ContentActions.Import(scan,sources,token);
-            Assert(Folder==null && sources.Length==1,"每次请选择一个 ZIP，不能同时选择其他文件。");
-            string zip=sources[0];
-            Regular(zip);
-            Assert(!zip.StartsWith(scan.Root+"\\",StringComparison.OrdinalIgnoreCase),"请选择游戏目录外的 ZIP 文件。");
+            if(!sources.Any(PluginArchive.Supported))return ContentActions.Import(scan,sources,token);
+            Assert(Folder==null && sources.Length==1,
+                Ui.English?"Select one ZIP or 7Z archive with no other files.":"每次请选择一个 ZIP 或 7Z，不能同时选择其他文件。");
+            string path=sources[0];
+            Regular(path);
+            Assert(!path.StartsWith(scan.Root+"\\",StringComparison.OrdinalIgnoreCase),
+                Ui.English?"Select an archive outside the game folder.":"请选择游戏目录外的压缩包。");
             Journal.Store(scan.Root); // verifies this portable folder is outside the game
             token.ThrowIfCancellationRequested();
+            try
+            {
+                return PluginArchive.Seven(path)?SevenPlan(scan,path,token):ZipPlan(scan,path,token);
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+        ChangePlan ZipPlan(ScanResult scan,string zip,CancellationToken token)
+        {
             using(var input=File.OpenRead(zip))
             {
                 // Some ZIP writers use UTF-8 without setting the UTF-8 flag. Use one fallback for the entire directory.
@@ -146,20 +155,7 @@ namespace L4D2Desk
                     legacy=NonUnicode;input.Position=0;
                     rows=DirectoryIndex(input,legacy,token);
                 }
-                var batch=rows.Where(r=>r.Selected).ToArray();
-                Assert(batch.Length>0 && batch.Length<=24,"ZIP 里需要有 1 至 24 个独立 VPK 或 SMX。");
-                Assert(batch.Select(x=>Path.GetExtension(x.Leaf)).Distinct(Library.Ignore).Count()==1,"ZIP 同时包含模组和插件，请先解压并分批核对。");
-                Assert(batch.Select(x=>x.Leaf).Distinct(Library.Ignore).Count()==batch.Length,"ZIP 各目录间存在同名文件，无法安全合并。");
-                long bytes=batch.Sum(x=>x.Length);
-                Assert(bytes<=4096*MiB,"一次最多展开 4 GB，请分批导入。");
-                string parent=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-                Dir(parent);
-                var drive=new DriveInfo(Path.GetPathRoot(parent));
-                Assert(drive.AvailableFreeSpace>=bytes+16*MiB,"程序所在磁盘空间不足，无法临时展开 "+DeskIndex.Size(bytes)+" 的文件。");
-                string folder=Path.Combine(parent,".desk-zip-"+Guid.NewGuid().ToString("N").Substring(0,16));
-                Assert(!Exists(folder),"临时目录已被占用。");
-                Directory.CreateDirectory(folder);Dir(folder);Folder=folder;
-                var origins=new Dictionary<string,string>(Library.Ignore);
+                var batch=PrepareStaging(rows,token);
                 using(var archive=new ZipArchive(input,ZipArchiveMode.Read,true,legacy))
                 {
                     Assert(archive.Entries.Count==rows.Count,NormalZip);
@@ -169,33 +165,73 @@ namespace L4D2Desk
                         var row=rows[n];
                         var entry=archive.Entries[n];
                         Assert(entry.FullName==row.Name && entry.Length==row.Length && entry.CompressedLength==row.Packed,NormalZip);
-                        if(!row.Selected)continue;
-                        string dest=Path.Combine(folder,row.Leaf);
-                        Assert(Path.GetFullPath(dest)==dest && dest.Length<250,"ZIP 中的文件名过长。请先解压到较短路径。");
-                        Dir(folder);
-                        using(var output=new FileStream(dest,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-                        {
-                            created.Add(dest,"");
-                            try{Unpack(entry,row,output,token);}
-                            finally{output.Flush();}
-                        }
-                        created[dest]=Stamp(dest);
-                        origins.Add(dest,zip+"    /    "+row.Name);
+                        if(row.Selected)StageFile(row,output=>Unpack(entry,row,output,token));
                     }
                 }
-                token.ThrowIfCancellationRequested();
-                var plan=ContentActions.Import(scan,batch.Select(x=>Path.Combine(folder,x.Leaf)).ToArray(),token);
-                plan.Require(zip);
-                foreach(var change in plan.Changes.Where(c=>c.Addition))
-                {
-                    change.Origin=origins[change.Source];
-                    for(int i=0;i<plan.Notes.Count;i++)
-                        plan.Notes[i]=plan.Notes[i].Replace("来源   "+change.Source+"\n","来源   "+change.Origin+"\n");
-                }
-                plan.Notes.Insert(0,"ZIP   "+Path.GetFileName(zip)+"\n仅导入 "+batch.Length+" 个同类文件    ·    "+DeskIndex.Size(bytes)+
-                    "\n目录内的说明和图片不会复制。请核实作者要求的依赖。");
-                return plan;
+                return FinishArchive(scan,zip,batch,token);
             }
+        }
+        static void SelectMember(Member row)
+        {
+            string ext=Path.GetExtension(row.Leaf).ToLowerInvariant();
+            row.Selected=ext==".vpk" || ext==".smx";
+            Assert(row.Selected || Ignore.Contains(ext),(Ui.English?
+                "The archive contains an unsupported file. Check the author's instructions.  ":
+                "压缩包中含有不支持的文件，已停止导入。请按作者说明核对配套文件。  ")+row.Leaf);
+            if(row.Selected)
+                Assert(row.Length>0 && row.Length<=(ext==".smx"?16:2048)*MiB,Ui.English?
+                    "Empty or oversized file. Limit 16 MB per SMX or 2 GB per VPK.":"压缩包内的文件为空或过大。独立 SMX 限 16 MB，VPK 限 2 GB。");
+        }
+        Member[] PrepareStaging(List<Member> rows,CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var batch=rows.Where(r=>r.Selected).ToArray();
+            Assert(batch.Length>0 && batch.Length<=24,
+                Ui.English?"The archive must contain 1–24 standalone VPK or SMX files.":"压缩包里需要有 1 至 24 个独立 VPK 或 SMX。");
+            Assert(batch.Select(x=>Path.GetExtension(x.Leaf)).Distinct(Library.Ignore).Count()==1,
+                Ui.English?"The archive mixes mods and plugins. Extract and review separately.":"压缩包同时包含模组和插件，请先解压并分批核对。");
+            Assert(batch.Select(x=>x.Leaf).Distinct(Library.Ignore).Count()==batch.Length,
+                Ui.English?"Duplicate file names across archive folders. Cannot merge safely.":"压缩包各目录间存在同名文件，无法安全合并。");
+            long bytes=batch.Sum(x=>x.Length);
+            Assert(bytes<=4096*MiB,Ui.T("一次最多展开 4 GB，请分批导入。"));
+            string parent=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            Dir(parent);
+            var drive=new DriveInfo(Path.GetPathRoot(parent));
+            Assert(drive.AvailableFreeSpace>=bytes+16*MiB,Ui.T("程序所在磁盘空间不足，无法临时展开 ")+DeskIndex.Size(bytes)+Ui.T(" 的文件。"));
+            string folder=Path.Combine(parent,".desk-zip-"+Guid.NewGuid().ToString("N").Substring(0,16));
+            Assert(!Exists(folder),Ui.T("临时目录已被占用。"));
+            Directory.CreateDirectory(folder);Folder=folder;Dir(folder);
+            return batch;
+        }
+        void StageFile(Member row,Action<Stream> copy)
+        {
+            string dest=Path.Combine(Folder,row.Leaf);
+            Assert(Path.GetFullPath(dest)==dest && dest.Length<250,Ui.English?"File name too long. Extract to a shorter path.":"压缩包中的文件名过长。请先解压到较短路径。");
+            Dir(Folder);
+            using(var output=new FileStream(dest,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                created.Add(dest,"");
+                copy(output);
+            }
+            created[dest]=Stamp(dest);
+        }
+        ChangePlan FinishArchive(ScanResult scan,string path,Member[] batch,CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var origins=batch.ToDictionary(x=>Path.Combine(Folder,x.Leaf),x=>path+"    /    "+x.Name,Library.Ignore);
+            var plan=ContentActions.Import(scan,batch.Select(x=>Path.Combine(Folder,x.Leaf)).ToArray(),token);
+            plan.Require(path,token);
+            foreach(var change in plan.Changes.Where(c=>c.Addition))
+            {
+                Assert(created[change.Source]==Stamp(change.Source),Ui.English?"Temporary file changed during preview. Try again.":"预览期间临时文件已变化，请重试。");
+                change.Origin=origins[change.Source];
+                for(int i=0;i<plan.Notes.Count;i++)
+                    plan.Notes[i]=plan.Notes[i].Replace(Ui.T("来源   ")+change.Source+"\n",Ui.T("来源   ")+change.Origin+"\n");
+            }
+            string format=Path.GetExtension(path).Substring(1).ToUpperInvariant();
+            plan.Notes.Insert(0,format+"   "+Path.GetFileName(path)+Ui.T("\n仅导入 ")+batch.Length+Ui.T(" 个同类文件    ·    ")+DeskIndex.Size(batch.Sum(x=>x.Length))+
+                Ui.T("\n目录内的说明和图片不会复制。请核实作者要求的依赖。"));
+            return plan;
         }
 
         public void Dispose()
@@ -219,7 +255,7 @@ namespace L4D2Desk
                 Directory.Delete(Folder,false);
             }
             catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
-            {CleanupIssue="ZIP 临时文件未完全清理，请核对    "+Folder;}
+            {CleanupIssue=(Ui.English?"Temporary archive files remain. Check    ":"压缩包临时文件未完全清理，请核对    ")+Folder;}
             Folder=null;created.Clear();
         }
     }

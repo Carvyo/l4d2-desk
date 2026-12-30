@@ -15,6 +15,44 @@ namespace L4D2Desk
         bool invalid;
         static string Folder=>Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"L4D2Desk-Data");
         static string Filename=>Path.Combine(Folder,"desktop.dat");
+        // Kept out of desktop.dat so that older releases still read the same
+        // game, library and theme. A package default never wins over a saved choice.
+        static string LanguageFile=>Path.Combine(Folder,"language.txt");
+        static bool ReadEnglish(string path, out string hash)
+        {
+            var bytes=Read(path,32);
+            string code=Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF').Trim();
+            Assert(code=="en" || code=="zh-CN", Ui.English?"Unknown language setting.":"语言设置格式不符。");
+            hash=Hash(bytes);
+            return code=="en";
+        }
+        internal static bool StartInEnglish()
+        {
+            string unused;
+            try
+            {
+                if(Exists(Folder))
+                {
+                    Dir(Folder);
+                    if(Exists(LanguageFile))return ReadEnglish(LanguageFile,out unused);
+                }
+            }
+            catch(Exception) { /* Preserve unfamiliar preferences. */ }
+            try
+            {
+                var path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Language.txt");
+                return Exists(path) && ReadEnglish(path,out unused);
+            }
+            catch(Exception) { return false; }
+        }
+        internal static void SaveLanguage(bool english)
+        {
+            Dir(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'));
+            Directory.CreateDirectory(Folder);Dir(Folder);
+            string expected="-";
+            if(Exists(LanguageFile))ReadEnglish(LanguageFile,out expected);
+            WritePreference(LanguageFile,expected,Encoding.UTF8.GetBytes(english?"en\n":"zh-CN\n"));
+        }
         internal static Preferences ReadLocal()
         {
             var prefs=new Preferences();
@@ -27,10 +65,10 @@ namespace L4D2Desk
                 using(var r=new BinaryReader(new MemoryStream(payload),new UTF8Encoding(false,true)))
                 {
                     string version=r.ReadString();
-                    Assert(version==Format || version==WithLibrary,"设置版本不符");
+                    Assert(version==Format || version==WithLibrary,Ui.T("设置版本不符"));
                     bool light=r.ReadBoolean();string root=r.ReadString();
                     string library=version==WithLibrary?r.ReadString():"";
-                    Assert(r.BaseStream.Position==payload.Length && root.Length<1024 && library.Length<1024,"设置不完整");
+                    Assert(r.BaseStream.Position==payload.Length && root.Length<1024 && library.Length<1024,Ui.T("设置不完整"));
                     prefs.PackageLibrary=library;
                     prefs.Light=light;
                     if(DeskIndex.Game(root))prefs.GameRoot=root;
@@ -44,9 +82,9 @@ namespace L4D2Desk
         {
             library=library??PackageLibrary;
             if(light==Light && Library.Ignore.Equals(root,GameRoot) && Library.Ignore.Equals(library,PackageLibrary))return;
-            Assert(library.Length<1024,"插件库目录过长。");
-            Assert(!invalid,"偏好文件格式不可用。本次选择仅在当前窗口生效。");
-            if(!string.IsNullOrEmpty(root)){Assert(DeskIndex.Game(root),"请先选择游戏目录。");Journal.Store(root);}
+            Assert(library.Length<1024,Ui.T("插件库目录过长。"));
+            Assert(!invalid,Ui.T("偏好文件格式不可用。本次选择仅在当前窗口生效。"));
+            if(!string.IsNullOrEmpty(root)){Assert(DeskIndex.Game(root),Ui.T("请先选择游戏目录。"));Journal.Store(root);}
             Dir(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'));
             Directory.CreateDirectory(Folder);Dir(Folder);Expect(Filename,original);
             byte[] payload;
@@ -57,16 +95,20 @@ namespace L4D2Desk
                 if(library!="")w.Write(library);
                 w.Flush();payload=ms.ToArray();
             }
+            WritePreference(Filename,original,payload);
+            GameRoot=root??"";Light=light;PackageLibrary=library;original=Hash(payload);
+        }
+        internal static void WritePreference(string target,string expected,byte[] payload)
+        {
             string temp=Path.Combine(Folder,Guid.NewGuid().ToString("N")+".tmp");
             using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {f.Write(payload,0,payload.Length);f.Flush(true);}
             try
             {
-                Expect(Filename,original);
-                if(original=="-")File.Move(temp,Filename);else File.Replace(temp,Filename,null);
+                Expect(target,expected);
+                if(expected=="-")File.Move(temp,target);else File.Replace(temp,target,null);
             }
             finally {if(Exists(temp) && Optional(temp)==Hash(payload))File.Delete(temp);}
-            GameRoot=root??"";Light=light;PackageLibrary=library;original=Hash(payload);
         }
     }
 }

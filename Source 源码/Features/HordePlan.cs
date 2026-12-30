@@ -20,24 +20,24 @@ namespace L4D2Desk
         {Id=id;Map=map;Title=title;Folder=folder;}
         public override string ToString()=>Title;
         internal static readonly CampaignStart[] All={
-            new CampaignStart(1,"c1m1_hotel","死亡中心 · 旅馆"),
-            new CampaignStart(2,"c2m1_highway","黑色狂欢节 · 高速公路"),
-            new CampaignStart(3,"c3m1_plankcountry","沼泽激战 · 乡村"),
-            new CampaignStart(4,"c4m1_milltown_a","暴风骤雨 · 密尔城"),
-            new CampaignStart(5,"c5m1_waterfront","教区 · 码头"),
-            new CampaignStart(6,"c6m1_riverbank","短暂时刻 · 河畔","left4dead2_dlc1"),
-            new CampaignStart(7,"c7m1_docks","牺牲 · 码头","left4dead2_dlc2"),
-            new CampaignStart(8,"c8m1_apartment","毫不留情 · 公寓","left4dead2_dlc2"),
-            new CampaignStart(9,"c9m1_alleys","坠机险途 · 小巷","left4dead2_dlc3"),
-            new CampaignStart(10,"c10m1_caves","死亡丧钟 · 收费公路","left4dead2_dlc3"),
-            new CampaignStart(11,"c11m1_greenhouse","静寂时分 · 花房","left4dead2_dlc3"),
-            new CampaignStart(12,"c12m1_hilltop","血腥收获 · 森林","left4dead2_dlc3"),
-            new CampaignStart(13,"c13m1_alpinecreek","刺骨寒溪 · 高山小溪","left4dead2_dlc3"),
-            new CampaignStart(14,"c14m1_junkyard","临死一搏 · 废物场","update")
+            new CampaignStart(1,"c1m1_hotel",Ui.T("死亡中心 · 旅馆")),
+            new CampaignStart(2,"c2m1_highway",Ui.T("黑色狂欢节 · 高速公路")),
+            new CampaignStart(3,"c3m1_plankcountry",Ui.T("沼泽激战 · 乡村")),
+            new CampaignStart(4,"c4m1_milltown_a",Ui.T("暴风骤雨 · 密尔城")),
+            new CampaignStart(5,"c5m1_waterfront",Ui.T("教区 · 码头")),
+            new CampaignStart(6,"c6m1_riverbank",Ui.T("短暂时刻 · 河畔"),"left4dead2_dlc1"),
+            new CampaignStart(7,"c7m1_docks",Ui.T("牺牲 · 码头"),"left4dead2_dlc2"),
+            new CampaignStart(8,"c8m1_apartment",Ui.T("毫不留情 · 公寓"),"left4dead2_dlc2"),
+            new CampaignStart(9,"c9m1_alleys",Ui.T("坠机险途 · 小巷"),"left4dead2_dlc3"),
+            new CampaignStart(10,"c10m1_caves",Ui.T("死亡丧钟 · 收费公路"),"left4dead2_dlc3"),
+            new CampaignStart(11,"c11m1_greenhouse",Ui.T("静寂时分 · 花房"),"left4dead2_dlc3"),
+            new CampaignStart(12,"c12m1_hilltop",Ui.T("血腥收获 · 森林"),"left4dead2_dlc3"),
+            new CampaignStart(13,"c13m1_alpinecreek",Ui.T("刺骨寒溪 · 高山小溪"),"left4dead2_dlc3"),
+            new CampaignStart(14,"c14m1_junkyard",Ui.T("临死一搏 · 废物场"),"update")
         };
         internal static CampaignStart Find(int id)
         {
-            Assert(id>=1&&id<=All.Length&&All[id-1].Id==id,"不支持这个战役起点。");
+            Assert(id>=1&&id<=All.Length&&All[id-1].Id==id,Ui.T("不支持这个战役起点。"));
             return All[id-1];
         }
         internal bool Available(string root)
@@ -66,29 +66,29 @@ namespace L4D2Desk
         internal static readonly int[] Goals={500,1000,1500,2000};
         internal readonly CampaignStart Start;
         internal string Map=>Start.Map;
-        internal static readonly string[] Titles={"常规","本地守护","分批尸潮","阶梯压测"};
+        internal static readonly string[] Titles={Ui.T("常规"),Ui.T("本地守护"),Ui.T("分批尸潮"),Ui.T("阶梯压测")};
         internal string Label=>Titles[Mode];
         internal string Key=>string.Format(CultureInfo.InvariantCulture,"horde-{0}-{1}-{2}",Mode,Cap,Goal)+
             (Start.Id==CampaignStart.Highway?"":"-c"+Start.Id.ToString(CultureInfo.InvariantCulture));
         internal HordePlan(int mode,int cap,int goal,int campaign=CampaignStart.Highway)
         {
-            Assert(mode>=1 && mode<=3 && Caps.Contains(cap) && (mode==2?Goals.Contains(goal):goal==0),"尸潮模式或数量不受支持。");
-            Assert(mode==1||campaign==CampaignStart.Highway,"分批和阶梯测试使用固定起点。");
+            Assert(mode>=1 && mode<=3 && Caps.Contains(cap) && (mode==2?Goals.Contains(goal):goal==0),Ui.T("尸潮模式或数量不受支持。"));
+            Assert(mode==1||campaign==CampaignStart.Highway,Ui.T("分批和阶梯测试使用固定起点。"));
             Start=CampaignStart.Find(campaign);
             Mode=mode;Cap=cap;Goal=goal;
         }
         internal static HordePlan Decode(string key)
         {
             var m=Regex.Match(key??"",@"\Ahorde-([123])-([0-9]{3})-([0-9]{1,4})(?:-c([1-9]|1[0-4]))?\z");
-            Assert(m.Success,"无法识别尸潮方案。");
+            Assert(m.Success,Ui.T("无法识别尸潮方案。"));
             var p=new HordePlan(int.Parse(m.Groups[1].Value,CultureInfo.InvariantCulture),int.Parse(m.Groups[2].Value,CultureInfo.InvariantCulture),
                 int.Parse(m.Groups[3].Value,CultureInfo.InvariantCulture),m.Groups[4].Success?int.Parse(m.Groups[4].Value,CultureInfo.InvariantCulture):CampaignStart.Highway);
-            Assert(key==p.Key,"尸潮参数格式无效。");return p;
+            Assert(key==p.Key,Ui.T("尸潮参数格式无效。"));return p;
         }
-        internal string Detail=>Mode==1?"限制过高的导演上限，不主动刷怪":Mode==2?"分批生成 "+Goal.ToString("N0")+" 只，保留队友火力":"分三档增加负载，控制队友开火，结束后自动退出";
+        internal string Detail=>Mode==1?Ui.T("限制过高的导演上限，不主动刷怪"):Mode==2?Ui.T("分批生成 ")+Goal.ToString("N0")+Ui.T(" 只，保留队友火力"):Ui.T("分三档增加负载，控制队友开火，结束后自动退出");
         internal string Commands(string id)
         {
-            Assert(HordeFiles.ValidId(id),"本次标识无效。");
+            Assert(HordeFiles.ValidId(id),Ui.T("本次标识无效。"));
             // A direct +map at process start can bypass Steam Workshop mounting. Wait in
             // the menu before entering the local map. The script also verifies the host.
             // On the tested client, a single 9000/14400 wait both quit near the
@@ -100,10 +100,10 @@ namespace L4D2Desk
         }
         internal byte[] Script(string id)
         {
-            Assert(HordeFiles.ValidId(id),"本次标识无效。");
+            Assert(HordeFiles.ValidId(id),Ui.T("本次标识无效。"));
             using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("Horde.nut"))
             {
-                Assert(input!=null && input.Length>512 && input.Length<=24576,"缺少或无法读取内置尸潮脚本。");
+                Assert(input!=null && input.Length>512 && input.Length<=24576,Ui.T("缺少或无法读取内置尸潮脚本。"));
                 using(var reader=new StreamReader(input,Encoding.ASCII))
                     return Encoding.ASCII.GetBytes(reader.ReadToEnd().Replace("@ID@",id).Replace("@MAP@",Map)
                         .Replace("@MODE@",Mode.ToString(CultureInfo.InvariantCulture)).Replace("@CAP@",Cap.ToString(CultureInfo.InvariantCulture))
@@ -117,7 +117,7 @@ namespace L4D2Desk
         internal int Tick,State,Live,Peak,Front,Recent,Accepted,Tries,Held,Target;
         internal bool Terminal=>State==3||State>=5&&State!=6;
         internal bool Warning=>State>=5&&State<=9||Live>=500&&Target<=420;
-        internal static readonly string[] Labels={"等待读数","正在补充","等待空位","已完成","守护中","已停止 · 场景不符","等待可用出生点","已停止 · 达到限制","已停止 · 上限不可用","已停止 · 找不到出生点","已手动结束"};
+        internal static readonly string[] Labels={Ui.T("等待读数"),Ui.T("正在补充"),Ui.T("等待空位"),Ui.T("已完成"),Ui.T("守护中"),Ui.T("已停止 · 场景不符"),Ui.T("等待可用出生点"),Ui.T("已停止 · 达到限制"),Ui.T("已停止 · 上限不可用"),Ui.T("已停止 · 找不到出生点"),Ui.T("已手动结束")};
         internal string Text=>Labels[State];
         internal int[] Values=>new[]{Tick,State,Live,Peak,Front,Recent,Accepted,Tries,Held,Target};
         internal static HordePulse Parse(string input,string id)
@@ -155,7 +155,7 @@ namespace L4D2Desk
         HordeFiles(string root,HordePlan plan,string id,string hash,int made)
         {
             Plan=plan;Id=id;HashValue=hash;folders=made;
-            Assert(ValidId(id)&&Regex.IsMatch(hash,@"\A[A-F0-9]{64}\z"),"无法核对本地脚本指纹。");
+            Assert(ValidId(id)&&Regex.IsMatch(hash,@"\A[A-F0-9]{64}\z"),Ui.T("无法核对本地脚本指纹。"));
             Folder=Path.Combine(root,@"left4dead2\scripts\vscripts");
             Script=Path.Combine(Folder,"desk10_"+id+".nut");
             ems=Path.Combine(root,@"left4dead2\ems");
@@ -179,7 +179,7 @@ namespace L4D2Desk
         internal static HordeFiles Decode(string root,string ticket)
         {
             string[] a=ticket.Split('|');
-            Assert(a.Length==5&&a[0]=="LAB1"&&Regex.IsMatch(a[4],@"\A[013457]\z"),"无法核对本地脚本记录。");
+            Assert(a.Length==5&&a[0]=="LAB1"&&Regex.IsMatch(a[4],@"\A[013457]\z"),Ui.T("无法核对本地脚本记录。"));
             return new HordeFiles(root,HordePlan.Decode(a[1]),a[2],a[3],a[4][0]-'0');
         }
         internal void Install()
@@ -192,7 +192,7 @@ namespace L4D2Desk
             if(MadeEms)RenderBridge.Make(ems);
             Dir(ems);Expect(Signal,"-");
             var bytes=Plan.Script(Id);
-            Assert(Hash(bytes)==HashValue,"脚本版本发生变化。");
+            Assert(Hash(bytes)==HashValue,Ui.T("脚本版本发生变化。"));
             using(var fs=new FileStream(Script,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {fs.Write(bytes,0,bytes.Length);fs.Flush(true);}
             Expect(Script,HashValue);
@@ -228,7 +228,7 @@ namespace L4D2Desk
             {
                 var bytes=Read(Signal,192);
                 Assert(HordePulse.Parse(Encoding.ASCII.GetString(bytes),Id)!=null,
-                    "已还原渲染组件。临时读数不完整，已保留，请检查 "+Signal);
+                    Ui.T("已还原渲染组件。临时读数不完整，已保留，请检查 ")+Signal);
                 Expect(Signal,Hash(bytes));File.Delete(Signal);
             }
             if(MadeEms&&!Directory.EnumerateFileSystemEntries(ems).Any()){Dir(ems);Directory.Delete(ems);}

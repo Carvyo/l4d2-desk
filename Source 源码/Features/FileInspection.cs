@@ -24,18 +24,18 @@ namespace L4D2Desk
         static readonly Regex Sensitive=new Regex(@"(password|passwd|auth[_-]?key|access[_-]?key|apikey|api[_-]?key|token|private[_-]?key|login|credential|secret|rcon|steam[_-]?id|webhook|authorization|bearer|cookie|client[_-]?id|https?://[^\s]*@|密码|密钥)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         internal static FileInspection Inspect(string root,DiskItem item,CancellationToken token)
         {
-            Assert(Allowed(item),"此文件类型仅提供定位和校验。");
+            Assert(Allowed(item),Ui.T("此文件类型仅提供定位和校验。"));
             string path=FileTree.Resolve(root,item.Relative);
             string stamp=Stamp(path);var info=new FileInfo(path);
-            Assert(info.Length==item.Length && info.LastWriteTime==item.Time,"文件已经变化，请先刷新。");
+            Assert(info.Length==item.Length && info.LastWriteTime==item.Time,Ui.T("文件已经变化，请先刷新。"));
             token.ThrowIfCancellationRequested();
             var result=new FileInspection { Title=item.Name };
             if(item.Type=="VPK")
             {
                 var bag=new ScanResult();var entries=new AssetIndex(bag);
                 var metadata=Vpk.Read(path,token,entries.Add);
-                result.Info=(metadata.Title==""?"VPK 资源目录":metadata.Title)+"    ·    "+metadata.Assets.ToString("N0")+" 项    ·    只读索引"+
-                    (entries.Truncated?"（部分）":"")+(metadata.SeparateVolumes?"    ·    有外部分卷":"");
+                result.Info=(metadata.Title==""?Ui.T("VPK 资源目录"):metadata.Title)+"    ·    "+metadata.Assets.ToString("N0")+Ui.T(" 项    ·    只读索引")+
+                    (entries.Truncated?Ui.T("（部分）"):"")+(metadata.SeparateVolumes?Ui.T("    ·    有外部分卷"):"");
                 result.Lines.AddRange(entries.Items.Select(e=>e.Caption));
             }
             else if(item.Type=="SMX")
@@ -43,19 +43,19 @@ namespace L4D2Desk
                 var raw=Read(path,16777216);
                 result.Info="SMX    ·    "+SmxImports.Inspect(raw);
                 result.Lines.Add("SHA-256    "+Hash(raw));
-                result.Lines.Add("文件位置    "+item.Relative);
-                result.Lines.Add("仅核对文件头与段目录，未加载插件代码。格式有效不能证明文件可信或能在当前环境运行。");
+                result.Lines.Add(Ui.T("文件位置    ")+item.Relative);
+                result.Lines.Add(Ui.T("仅核对文件头与段目录，未加载插件代码。格式有效不能证明文件可信或能在当前环境运行。"));
             }
             else if(ConfigFile.Allowed(item.Relative))
             {
                 var config=ConfigFile.Parse(item.Name,Read(path,524288));
-                result.Info=config.Title+"    ·    只读数值预览";
+                result.Info=config.Title+Ui.T("    ·    只读数值预览");
                 foreach(var value in config.Options)result.Lines.Add(value.Key+"    =    "+value.Current+"    ·    "+value.Condition);
             }
             else
             {
-                var text=Library.Decode(Read(path,1048576));Assert(!text.Contains("\0"),"内容不适合作为文本预览。");
-                result.Info="文本预览    ·    不执行文件中的指令";
+                var text=Library.Decode(Read(path,1048576));Assert(!text.Contains("\0"),Ui.T("内容不适合作为文本预览。"));
+                result.Info=Ui.T("文本预览    ·    不执行文件中的指令");
                 int n=0;
                 using(var reader=new StringReader(text))
                 {
@@ -63,13 +63,13 @@ namespace L4D2Desk
                     while((line=reader.ReadLine())!=null)
                     {
                         token.ThrowIfCancellationRequested();
-                        if(++n>25000){result.Info+="    ·    显示前 25,000 行";break;}
-                        string clean=Sensitive.IsMatch(line)?"［已隐藏可能含凭据的整行］":Library.Clean(line,1000);
+                        if(++n>25000){result.Info+=Ui.T("    ·    显示前 25,000 行");break;}
+                        string clean=Sensitive.IsMatch(line)?Ui.T("［已隐藏可能含凭据的整行］"):Library.Clean(line,1000);
                         result.Lines.Add(n.ToString().PadLeft(5)+"    "+clean);
                     }
                 }
             }
-            Assert(Stamp(path)==stamp,"预览时文件发生变化，请刷新后重试。");
+            Assert(Stamp(path)==stamp,Ui.T("预览时文件发生变化，请刷新后重试。"));
             return result;
         }
         internal string Select(string query,out int count)
@@ -81,8 +81,8 @@ namespace L4D2Desk
                 if(q!="" && line.IndexOf(q,StringComparison.OrdinalIgnoreCase)<0)continue;
                 if(++count<=1500 && output.Length<200000)output.AppendLine(line);
             }
-            if(count==0)return "没有找到匹配的内容。";
-            if(count>1500 || output.Length>=200000)output.AppendLine("\n显示已截断，请进一步筛选。");
+            if(count==0)return Ui.T("没有找到匹配的内容。");
+            if(count>1500 || output.Length>=200000)output.AppendLine(Ui.T("\n显示已截断，请进一步筛选。"));
             return output.ToString();
         }
     }
@@ -105,7 +105,7 @@ namespace L4D2Desk
                     token.ThrowIfCancellationRequested();
                     if(checkedFiles++==0 || clock.ElapsedMilliseconds>160)
                     {
-                        progress("正在按内容核对  "+checkedFiles+" / "+total+"    ·    "+item.Name);
+                        progress(Ui.T("正在按内容核对  ")+checkedFiles+" / "+total+"    ·    "+item.Name);
                         clock.Restart();
                     }
                     string digest;
@@ -121,7 +121,7 @@ namespace L4D2Desk
                     group++;
                     foreach(var row in groupFiles)
                     {
-                        row.Delta="相同 "+group;row.Duplicate=group;
+                        row.Delta=Ui.T("相同 ")+group;row.Duplicate=group;
                         result.Items.Add(row);result.Bytes+=row.Length;
                     }
                 }

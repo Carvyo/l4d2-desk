@@ -27,7 +27,7 @@ namespace L4D2Desk
         internal const int TrendLimit=180;
         internal int Stride=10;
         internal readonly List<long[]> Trend=new List<long[]>();
-        internal static readonly string[] TrendColumns={"开始时间","渲染","方案","秒","游戏已用地址_字节","最大连续空闲_字节","渲染进程私有_字节","当前渲染资源","累计创建资源"};
+        internal static readonly string[] TrendColumns={Ui.T("开始时间"),Ui.T("渲染"),Ui.T("方案"),Ui.T("秒"),Ui.T("游戏已用地址_字节"),Ui.T("最大连续空闲_字节"),Ui.T("渲染进程私有_字节"),Ui.T("当前渲染资源"),Ui.T("累计创建资源")};
         internal IEnumerable<string[]> ExportTrend()
         {
             var prefix=new[]{Start.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture),Api,Mode};
@@ -47,10 +47,10 @@ namespace L4D2Desk
                     if(Trend[i][0]/Stride==Trend[i-1][0]/Stride)Trend.RemoveAt(i-1);
             }
         }
-        internal string Api=>(Backend==0?"原版 D3D9":Backend==2?"64 位 Vulkan":"64 位 D3D9")+
-            (Pool==2?" · 骨骼池 4 MiB":Pool==1?" · 骨骼池待确认":"")+
-            (Stack==2?" · 栈 2 MiB":Stack==1?" · 栈待确认":"")+Texture.Label;
-        internal string Mode=>Plan!=null?Plan.Label+(Plan.Mode==1?" · "+Plan.Start.Title:""):Scene==3?"旅馆快测":Scene==1?"旅馆":"主菜单";
+        internal string Api=>(Backend==0?Ui.T("原版 D3D9"):Backend==2?Ui.T("64 位 Vulkan"):Ui.T("64 位 D3D9"))+
+            (Pool==2?Ui.T(" · 骨骼池 4 MiB"):Pool==1?Ui.T(" · 骨骼池待确认"):"")+
+            (Stack==2?Ui.T(" · 栈 2 MiB"):Stack==1?Ui.T(" · 栈待确认"):"")+Texture.Label;
+        internal string Mode=>Plan!=null?Plan.Label+(Plan.Mode==1?" · "+Plan.Start.Title:""):Scene==3?Ui.T("旅馆快测"):Scene==1?Ui.T("旅馆"):Ui.T("主菜单");
         // Checkpoints have neither flag. A restored session can lack its final
         // telemetry while still having a real game exit code. Keep the v1 layout.
         internal bool StatsIncomplete=>!Finished&&Restored;
@@ -67,16 +67,16 @@ namespace L4D2Desk
             return sessions.Where(x=>x.CompletedStep&&x.Texture.Mode==Texture.Mode&&x.Pool==Pool&&x.Stack==Stack&&x.Plan.Key==Plan.Key&&(x.Backend==0)!=(Backend==0))
                 .OrderBy(x=>Math.Abs((x.Start-Start).Ticks)).FirstOrDefault();
         }
-        string ExitStatus=>StatsIncomplete?"统计未完整":!Finished?"记录中断":!Restored?"待还原":Exit!=0?"异常退出":WorkshopGap?"工坊待核对":Pulse?.State==10?"手动停止":Incomplete?"未完成":"正常退出";
-        internal string Status=>Errors==0?ExitStatus:ExitStatus+" · 渲染错误 "+Errors.ToString(CultureInfo.InvariantCulture);
+        string ExitStatus=>StatsIncomplete?Ui.T("统计未完整"):!Finished?Ui.T("记录中断"):!Restored?Ui.T("待还原"):Exit!=0?Ui.T("异常退出"):WorkshopGap?Ui.T("工坊待核对"):Pulse?.State==10?Ui.T("手动停止"):Incomplete?Ui.T("未完成"):Ui.T("正常退出");
+        internal string Status=>Errors==0?ExitStatus:ExitStatus+Ui.T(" · 渲染错误 ")+Errors.ToString(CultureInfo.InvariantCulture);
         internal string Label=>Start.ToLocalTime().ToString("MM/dd HH:mm:ss",CultureInfo.InvariantCulture)+"  ·  "+Mode+"  ·  "+Api+"  ·  "+Status;
-        internal static readonly string[] Columns={"秒","游戏已用地址_字节","最大连续空闲_字节","渲染进程私有_字节","FPS_x10","低1%_x10","P99_微秒","渲染错误","累计帧数",
-            "脚本步","阶段","存活","峰值","前方","预留","已生成","尝试","等待次数","目标"};
-        internal static readonly string[] ExportColumns=new[]{"开始时间","渲染","方案","状态","游戏退出码","本轮上限","计划总数"}.Concat(Columns).ToArray();
+        internal static readonly string[] Columns={Ui.T("秒"),Ui.T("游戏已用地址_字节"),Ui.T("最大连续空闲_字节"),Ui.T("渲染进程私有_字节"),"FPS_x10",Ui.T("低1%_x10"),Ui.T("P99_微秒"),Ui.T("渲染错误"),Ui.T("累计帧数"),
+            Ui.T("脚本步"),Ui.T("阶段"),Ui.T("存活"),Ui.T("峰值"),Ui.T("前方"),Ui.T("预留"),Ui.T("已生成"),Ui.T("尝试"),Ui.T("等待次数"),Ui.T("目标")};
+        internal static readonly string[] ExportColumns=new[]{Ui.T("开始时间"),Ui.T("渲染"),Ui.T("方案"),Ui.T("状态"),Ui.T("游戏退出码"),Ui.T("本轮上限"),Ui.T("计划总数")}.Concat(Columns).ToArray();
         internal IEnumerable<string[]> ExportRows(bool live=false)
         {
             var prefix=new[]{Start.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture),
-                Api,Mode,live&&!HasExitCode?"采集中":Status,HasExitCode?Exit.ToString(CultureInfo.InvariantCulture):"",Plan?.Cap.ToString(CultureInfo.InvariantCulture)??"",
+                Api,Mode,live&&!HasExitCode?Ui.T("采集中"):Status,HasExitCode?Exit.ToString(CultureInfo.InvariantCulture):"",Plan?.Cap.ToString(CultureInfo.InvariantCulture)??"",
                 Plan?.Goal.ToString(CultureInfo.InvariantCulture)??""};
             return Rows.Select(row=>prefix.Concat(row.Select(x=>x<0?"":x.ToString(CultureInfo.InvariantCulture))).ToArray());
         }
@@ -131,41 +131,41 @@ namespace L4D2Desk
             if(Pool!=0||WorkshopGap)meta+=","+Pool.ToString(CultureInfo.InvariantCulture);
             if(Stack!=0)
             {
-                Assert(Pool!=0&&(Stack==1||Stack==2),"线程栈状态无效。");
+                Assert(Pool!=0&&(Stack==1||Stack==2),Ui.T("线程栈状态无效。"));
                 meta+=","+Numbers(new long[]{WorkshopGap?1:0,Stack});
             }
             else if(WorkshopGap)meta+=",1";
             var tail=Trend.Count==0?"":"~"+Stride.ToString(CultureInfo.InvariantCulture)+"|"+string.Join("|",Trend.Select(Numbers));
-            Assert(Backend!=0||Texture.Mode==0,"原版不记录按需纹理。");
+            Assert(Backend!=0||Texture.Mode==0,Ui.T("原版不记录按需纹理。"));
             return Texture.Prefix()+meta+";"+(Plan?.Key??"-")+";"+(Pulse==null?"-":Numbers(Pulse.Values.Select(i=>(long)i)))+";"+string.Join(";",Rows.Select(Numbers))+tail;
         }
         static long[] Values(string part,int size)
         {
             var fields=part.Split(',');
             var v=new long[size];
-            Assert(fields.Length==size,"读数列数不符。");
+            Assert(fields.Length==size,Ui.T("读数列数不符。"));
             for(int j=0;j<v.Length;j++)
-                Assert(long.TryParse(fields[j],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out v[j]),"读数无效。");
+                Assert(long.TryParse(fields[j],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out v[j]),Ui.T("读数无效。"));
             return v;
         }
         internal static Flight Decode(string line)
         {
             TextureStatus texture;
-            Assert(TextureStatus.ReadPrefix(ref line,out texture),"无效的纹理记录。");
+            Assert(TextureStatus.ReadPrefix(ref line,out texture),Ui.T("无效的纹理记录。"));
             int index=line.IndexOf('~');
             var parts=(index<0?line:line.Substring(0,index)).Split(';');
-            Assert(parts.Length>=4&&parts.Length<=Keep+3,"记录长度错误。");
+            Assert(parts.Length>=4&&parts.Length<=Keep+3,Ui.T("记录长度错误。"));
             int width=parts[0].Count(c=>c==',')+1;
-            Assert(width>=13&&width<=16,"记录列数错误。");
+            Assert(width>=13&&width<=16,Ui.T("记录列数错误。"));
             var v=Values(parts[0],width);
-            Assert(width==13||v[13]==1||v[13]==2||(width==15&&v[13]==0),"骨骼池状态无效。");
-            Assert(width!=16||(v[15]==1||v[15]==2),"线程栈状态无效。");
-            Assert(width<15||(width==16&&v[14]==0)||(v[14]==1&&v[6]==1&&(v[4]!=0||parts[1]!="-")),"工坊状态无效。");
+            Assert(width==13||v[13]==1||v[13]==2||(width==15&&v[13]==0),Ui.T("骨骼池状态无效。"));
+            Assert(width!=16||(v[15]==1||v[15]==2),Ui.T("线程栈状态无效。"));
+            Assert(width<15||(width==16&&v[14]==0)||(v[14]==1&&v[6]==1&&(v[4]!=0||parts[1]!="-")),Ui.T("工坊状态无效。"));
             Assert(v[0]>0&&v[0]<=v[1]&&v[1]<=DateTime.MaxValue.Ticks&&v[2]>0&&v[2]<=int.MaxValue&&v[3]>=0&&v[3]<=2&&
                    (v[4]==0||v[4]==1||v[4]==3)&&v[5]>=int.MinValue&&v[5]<=int.MaxValue&&v[6]>=0&&v[6]<=1&&v[7]>=0&&v[7]<=1&&
                    v[8]>=0&&v[8]<=RenderSample.Limit&&v[9]>=-1&&v[9]<=RenderSample.Limit&&v[10]>=0&&v[10]<=1L<<48&&v[11]>=0&&
-                   v[12]>=0&&v[12]<=1,"记录超出范围。");
-            Assert(v[3]!=0||texture.Mode==0,"原版不记录按需纹理。");
+                   v[12]>=0&&v[12]<=1,Ui.T("记录超出范围。"));
+            Assert(v[3]!=0||texture.Mode==0,Ui.T("原版不记录按需纹理。"));
             var result=new Flight {Texture=texture,Start=new DateTime(v[0],DateTimeKind.Utc),End=new DateTime(v[1],DateTimeKind.Utc),Pid=(int)v[2],
                 Backend=(int)v[3],Scene=(int)v[4],Exit=(int)v[5],Finished=v[6]==1,Restored=v[7]==1,Peak=v[8],Minimum=v[9],
                 Host=v[10],Errors=v[11],Starved=v[12]==1,Pool=width>=14?(int)v[13]:0,WorkshopGap=width>=15&&v[14]==1,
@@ -173,7 +173,7 @@ namespace L4D2Desk
             if(parts[2]!="-")
             {
                 result.Pulse=HordePulse.Decode(Values(parts[2],10).Select(n=>checked((int)n)).ToArray());
-                Assert(result.Pulse!=null&&result.Plan!=null,"尸潮记录无效。");
+                Assert(result.Pulse!=null&&result.Plan!=null,Ui.T("尸潮记录无效。"));
             }
             if(parts.Length>4||parts[3].Length!=0)
                 foreach(string row in parts.Skip(3))
@@ -181,17 +181,17 @@ namespace L4D2Desk
                     var fields=Values(row,Columns.Length);
                     Assert(fields.All(n=>n>=-1&&n<=1L<<50)&&fields[0]>=0&&fields[0]<315360000 &&
                         (result.Rows.Count==0||result.Rows.Last()[0]<fields[0])&&fields[1]<=RenderSample.Limit&&fields[2]<=RenderSample.Limit,
-                        "时间线无效。");
-                    if(fields.Skip(9).Any(n=>n>=0))Assert(result.Plan!=null&&HordePulse.Decode(fields.Skip(9).Select(n=>checked((int)n)).ToArray())!=null,"采样阶段无效。");
+                        Ui.T("时间线无效。"));
+                    if(fields.Skip(9).Any(n=>n>=0))Assert(result.Plan!=null&&HordePulse.Decode(fields.Skip(9).Select(n=>checked((int)n)).ToArray())!=null,Ui.T("采样阶段无效。"));
                     result.Rows.Add(fields);
                 }
             if(index>=0)
             {
                 var cells=line.Substring(index+1).Split('|');
-                Assert(cells.Length>=2&&cells.Length<=TrendLimit+1,"整局曲线长度错误。");
+                Assert(cells.Length>=2&&cells.Length<=TrendLimit+1,Ui.T("整局曲线长度错误。"));
                 int stride;
                 Assert(int.TryParse(cells[0],NumberStyles.None,CultureInfo.InvariantCulture,out stride)&&stride>=10&&stride<=167772160&&
-                    stride%10==0&&((stride/10)&(stride/10-1))==0,"整局采样间隔无效。");
+                    stride%10==0&&((stride/10)&(stride/10-1))==0,Ui.T("整局采样间隔无效。"));
                 result.Stride=stride;
                 foreach(var part in cells.Skip(1))
                 {
@@ -199,7 +199,7 @@ namespace L4D2Desk
                     Assert(a.All(n=>n>=-1&&n<=1L<<50)&&a[0]>=0&&a[0]<315360000&&
                         (result.Trend.Count==0||result.Trend.Last()[0]/stride<a[0]/stride)&&a[1]<=RenderSample.Limit&&
                         a[2]<=RenderSample.Limit&&a[3]<=1L<<48&&((a[4]==-1&&a[5]==-1)||(a[4]>=0&&a[5]>=a[4])),
-                        "整局曲线数据无效。");
+                        Ui.T("整局曲线数据无效。"));
                     result.Trend.Add(a);
                 }
             }
@@ -231,11 +231,11 @@ namespace L4D2Desk
             var data=Read(file,1024*1024);
             hash=Hash(data);
             string value=Encoding.ASCII.GetString(data);
-            Assert(value.StartsWith(Header,StringComparison.Ordinal),"记录格式未知，原文件已保留。");
+            Assert(value.StartsWith(Header,StringComparison.Ordinal),Ui.T("记录格式未知，原文件已保留。"));
             var lines=value.Substring(Header.Length).Split('\n');
-            Assert(lines.Length>=1&&lines.Length<=(file==pending?1:Limit),"记录数量不符。");
+            Assert(lines.Length>=1&&lines.Length<=(file==pending?1:Limit),Ui.T("记录数量不符。"));
             var rows=lines.Select(Flight.Decode).ToArray();
-            Assert(Hash(Pack(rows))==hash,"记录发生变化，已保留。");
+            Assert(Hash(Pack(rows))==hash,Ui.T("记录发生变化，已保留。"));
             return rows;
         }
         internal Flight[] List(out string issue)
@@ -244,7 +244,7 @@ namespace L4D2Desk
             foreach(var source in new[]{pending,log})
             {
                 try{string h;rows.AddRange(ReadFile(source,out h));}
-                catch(Exception){issue="有一份记录不可读，已保留原文件。";}
+                catch(Exception){issue=Ui.T("有一份记录不可读，已保留原文件。");}
             }
             return rows.OrderByDescending(x=>x.Start).ThenByDescending(x=>x.Finished)
                 .GroupBy(x=>x.Start).Select(x=>x.First()).Take(Limit).ToArray();
@@ -252,7 +252,7 @@ namespace L4D2Desk
         void Put(string file,string before,Flight[] rows)
         {
             var raw=Pack(rows);
-            Assert(raw.Length<=1024*1024,"记录超出限制。");
+            Assert(raw.Length<=1024*1024,Ui.T("记录超出限制。"));
             Directory.CreateDirectory(dir);Dir(dir);
             string tmp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".flight");
             try

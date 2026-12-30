@@ -36,6 +36,8 @@
 !/Source 源码/Build.ps1
 !/Source 源码/Build.rsp
 !/Source 源码/Help.txt
+!/Source 源码/Help.en.txt
+!/Source 源码/UI/English.tsv
 !/Source 源码/Bridge/Build-Render.ps1
 !/Source 源码/Bridge/Client.def
 !/Source 源码/Brand/L4D2Desk.ico

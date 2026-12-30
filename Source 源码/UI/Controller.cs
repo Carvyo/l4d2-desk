@@ -39,7 +39,7 @@ namespace L4D2Desk
         private void Problem(Exception ex)
         {
             if(closed)return;
-            Tell("未完成操作  ·  "+ex.Message);
+            Tell(Ui.T("未完成操作  ·  ")+ex.Message);
             MessageBox.Show(Window,ex.Message,"L4D2 Desk",MessageBoxButton.OK,MessageBoxImage.Warning);
         }
         private void Attempt(Action action)
@@ -49,18 +49,18 @@ namespace L4D2Desk
         }
         private void CopyText(string value)
         {
-            if(!string.IsNullOrEmpty(value))Attempt(()=>{Clipboard.SetText(value);Tell("已复制到剪贴板");});
+            if(!string.IsNullOrEmpty(value))Attempt(()=>{Clipboard.SetText(value);Tell(Ui.T("已复制到剪贴板"));});
         }
         private void FindRoot()
         {
-            root.ToolTip=root.Text==""?"请输入包含 left4dead2.exe 的目录":root.Text;
+            root.ToolTip=root.Text==""?Ui.T("请输入包含 left4dead2.exe 的目录"):root.Text;
             Get<System.Windows.Shapes.Ellipse>("Dot").SetResourceReference(System.Windows.Shapes.Shape.FillProperty,SameRoot && !obsolete?"Positive":"Quiet");
         }
         static readonly Dictionary<string,int> Categories=new Dictionary<string,int> {
             {"Library",0},{"Saved",14},{"WorkshopNav",3},{"Campaign",6},{"Install",-1},{"Plugins",15},{"Outputs",-1},{"Render",-1},{"Legacy",2},{"Local",11},{"Disk",-1},{"Presets",-1},{"Settings",-1},{"Admins",-1},{"Inspect",-1},{"History",-1}
         };
         static readonly string[] PageNames={"Library","Install","Disk","Presets","Settings","Admins","Inspect","History","Outputs","Render"};
-        static readonly string[] ToolNames={"内容库","插件安装","游戏文件","玩法预设","配置编辑","管理员","检查中心","备份与撤销","生成文件","启动与渲染"};
+        static readonly string[] ToolNames={Ui.T("内容库"),Ui.T("插件安装"),Ui.T("游戏文件"),Ui.T("玩法预设"),Ui.T("配置编辑"),Ui.T("管理员"),Ui.T("检查中心"),Ui.T("备份与撤销"),Ui.T("生成文件"),Ui.T("启动与渲染")};
         static readonly string[] ToolSearch={"Query","SetupQuery","DiskQuery","SceneQuery","ConfigQuery","AdminInput","CheckQuery","","OutputQuery",""};
         static string NavCount(int value)=>value>0?value.ToString():"";
         private void SetCounts()
@@ -69,12 +69,12 @@ namespace L4D2Desk
             Text("FavCount").Text=NavCount(data.Items.Concat(data.PluginFiles).Distinct().Count(i=>i.Star));
             Text("Workshop").Text=NavCount(data.Workshop);
             Text("Maps").Text=NavCount(data.Items.Count(x=>x.InCampaigns));
-            Button("NavCampaign").ToolTip="地图战役   ·   "+data.Items.Sum(x=>x.ChaptersShown.Length)+" 关   ·   "+
-                data.Items.Count(x=>x.CampaignSet!=null && !x.Map)+" 个配套包";
+            Button("NavCampaign").ToolTip=Ui.T("地图战役   ·   ")+Ui.Chapters(data.Items.Sum(x=>x.ChaptersShown.Length))+"   ·   "+
+                data.Items.Count(x=>x.CampaignSet!=null && !x.Map)+Ui.T(" 个配套包");
             Text("Smx").Text=NavCount(data.PluginFiles.Count);
-            Text("Smx").ToolTip="常规目录 "+data.ActiveSmx+"，停用目录 "+data.DisabledSmx;
+            Text("Smx").ToolTip=Ui.T("常规目录 ")+data.ActiveSmx+Ui.T("，停用目录 ")+data.DisabledSmx;
             Text("Packages").Text=NavCount(data.Packages);
-            Text("Packages").ToolTip="已匹配 "+data.MatchedPackages+" 包，共 "+data.MatchedFiles.ToString("N0")+" 个文件";
+            Text("Packages").ToolTip=Ui.T("已匹配 ")+data.MatchedPackages+Ui.T(" 包，共 ")+data.MatchedFiles.ToString("N0")+Ui.T(" 个文件");
             Text("Manual").Text=NavCount(data.Items.Count(i=>i.ImportId!=""));
             Text("SceneCount").Text=NavCount(data.Notes.Presets.Count());
             Text("ConfigCount").Text=NavCount(data.Configs.Count);
@@ -141,8 +141,8 @@ namespace L4D2Desk
                 ShowExtra(true);
                 Button("Nav"+selected).BringIntoView();
             }
-            Button("Import").Visibility=Show(page=="Library");
-            Text("PageTitle").Text=page=="Library" && reviewPicks?"已选项目":page=="Library" && selected!="Library"?Text("Label"+selected).Text:ToolNames[Array.IndexOf(PageNames,page)];
+            Button("ImportFolder").Visibility=Button("Import").Visibility=Show(page=="Library");
+            Text("PageTitle").Text=page=="Library" && reviewPicks?Ui.T("已选项目"):page=="Library" && selected!="Library"?Text("Label"+selected).Text:ToolNames[Array.IndexOf(PageNames,page)];
         }
         private void LibraryMode(int index,bool resetOrder=false)
         {
@@ -193,7 +193,7 @@ namespace L4D2Desk
             for(int i=0;i<ColorNames.Length;i++)
                 Window.Resources[ColorNames[i]]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(Palette[light?1:0][i]));
             Button("Theme").Content=light?"\uE708":"\uE706";
-            Button("Theme").ToolTip=light?"切换到深色模式":"切换到浅色模式";
+            Button("Theme").ToolTip=light?Ui.T("切换到深色模式"):Ui.T("切换到浅色模式");
             TitleBar();
         }
         private void Adapt()
@@ -206,8 +206,11 @@ namespace L4D2Desk
             Button("Launch").MinHeight=shortWindow?34:42;
             Get<Border>("IdentityCard").Padding=shortWindow?new Thickness(13,7,12,8):new Thickness(17,13,15,14);
             foreach(DockPanel row in Get<StackPanel>("MyIdRows").Children)row.Height=shortWindow?26:32;
-            ((Grid)Window.Content).ColumnDefinitions[0].Width=new GridLength(slim?75:width<1240?181:204);
+            ((Grid)Window.Content).ColumnDefinitions[0].Width=new GridLength(slim?75:Ui.English?224:204);
             Get<StackPanel>("Brand").Visibility=Text("Version").Visibility=Text("LaunchLabel").Visibility=Show(!slim);
+            Text("FolderLabel").Visibility=Show(!small);
+            Get<StackPanel>("RailTools").Orientation=slim?Orientation.Vertical:Orientation.Horizontal;
+            Button("SwitchLanguage").Content=Ui.English?"中文":slim||width<1240?"EN":"English";
             Get<Grid>("Identity").Height=shortWindow?55:87;
             Get<StackPanel>("BrandRow").Margin=slim?new Thickness(4,0,0,0):new Thickness(7,0,0,0);
             Get<Border>("NavDivider").Margin=new Thickness(9,shortWindow?5:14,9,shortWindow?5:14);
@@ -216,14 +219,14 @@ namespace L4D2Desk
             Get<Grid>("MainArea").RowDefinitions[2].Height=new GridLength(shortWindow?36:44);
             Get<Grid>("SearchBar").Margin=new Thickness(0,0,0,shortWindow?10:16);
             Get<Border>("Art").Height=shortWindow?133:width<1270?164:192;
-            Get<System.Windows.Controls.Primitives.UniformGrid>("AdminFlags").Columns=width<1120?3:4;
+            Get<System.Windows.Controls.Primitives.UniformGrid>("AdminFlags").Columns=Ui.English && width<910?2:width<1120?3:4;
             AdaptOutputs(small,shortWindow);AdaptRender(small,shortWindow||height<760);
             Get<Grid>("SetupSplit").ColumnDefinitions[0].Width=new GridLength(small?43:39,GridUnitType.Star);
             Box("SetupKind").Width=small?104:111;
-            Text("SetupQueryHint").Text=small?"搜索插件":"搜索插件或前置";
+            Text("SetupQueryHint").Text=small || Ui.English && width<1240?Ui.T("搜索插件"):Ui.T("搜索插件或前置");
             Get<Border>("SetupTop").Padding=shortWindow?new Thickness(12,8,12,8):new Thickness(16,12,16,12);
             Get<Border>("SetupCard").Padding=small || shortWindow?new Thickness(15,13,15,12):new Thickness(22,19,22,18);
-            Get<Grid>("DiskSplit").ColumnDefinitions[0].Width=new GridLength(small?158:width<1240?187:215);
+            Get<Grid>("DiskSplit").ColumnDefinitions[0].Width=new GridLength(small?176:width<1240?187:215);
             Get<Grid>("LibrarySplit").ColumnDefinitions[0].Width=new GridLength(small?48:width<1240?52:55,GridUnitType.Star);
             Get<Grid>("LibrarySplit").ColumnDefinitions[2].Width=new GridLength(small?52:width<1240?48:45,GridUnitType.Star);
             bool open=Get<StackPanel>("NavExtra").Visibility==Visibility.Visible;
@@ -239,11 +242,12 @@ namespace L4D2Desk
                 foreach(var label in ((Grid)button.Content).Children.OfType<TextBlock>().Where(x=>Grid.GetColumn(x)==2))
                     label.Visibility=Show(!slim);
             }
-            scope.Width=small?134:175;
-            Box("StateFilter").Width=small?102:115;Box("Sort").Width=small?106:124;
+            scope.Width=small?(Ui.English?164:134):175;
+            Box("SceneScope").Width=Ui.English?148:123;
+            Box("StateFilter").Width=small&&!Ui.English?102:115;Box("Sort").Width=small&&!Ui.English?106:124;
             SearchHint(small);
             Text("TimeHead").Visibility=Text("LocateLabel").Visibility=Show(!small);
-            Button("Reveal").ToolTip="在资源管理器中定位文件";
+            Button("Reveal").ToolTip=Ui.T("在资源管理器中定位文件");
             Window.Tag=small?"slim":"normal";
         }
         private void Notice(string text,bool warning=false)
@@ -258,8 +262,8 @@ namespace L4D2Desk
         void SearchHint(bool small)
         {
             bool maps=scope.SelectedIndex==6 && !reviewPicks;
-            string hint=maps?"搜索战役、关卡名或 BSP 文件":"搜索名称、工坊 ID、文件或资源路径";
-            Text("Hint").Text=small?(maps?"搜索战役或关卡":"搜索名称或文件"):hint;
+            string hint=maps?Ui.T("搜索战役、关卡名或 BSP 文件"):Ui.T("搜索名称、工坊 ID、文件或资源路径");
+            Text("Hint").Text=small?(maps?Ui.T("搜索战役或关卡"):Ui.T("搜索名称或文件")):hint;
             query.ToolTip=hint;
         }
         private void ConnectTools()
@@ -277,7 +281,7 @@ namespace L4D2Desk
             Button("Theme").Click+=delegate {ChangeTheme();SavePreferences();};
             Button("Launch").Click+=delegate {
                 if(!Ready || !DeskIndex.Game(data.Root))return;
-                if(!StockLaunchSafe()){OpenPage("Render");Tell("请先退出游戏并核对启动程序与临时组件是否已还原。");return;}
+                if(!StockLaunchSafe()){OpenPage("Render");Tell(Ui.T("请先退出游戏并核对启动程序与临时组件是否已还原。"));return;}
                 Attempt(()=>Process.Start(new ProcessStartInfo("steam://rungameid/550"){UseShellExecute=true}));
             };
             foreach(var pair in Categories)Button("Nav"+pair.Key).Click+=delegate {
@@ -319,7 +323,7 @@ namespace L4D2Desk
             Button("CopyMap").Click+=delegate {CopyText(MapCommand((levels.SelectedItem as ChapterChoice)?.Id));};
             Button("MoreEvidence").Click+=delegate{
                 var t=Text("Evidence");t.Visibility=Show(t.Visibility!=Visibility.Visible);
-                Button("MoreEvidence").Content=t.IsVisible?"收起识别依据  ⌃":"查看识别依据  ⌄";
+                Button("MoreEvidence").Content=t.IsVisible?Ui.T("收起识别依据  ⌃"):Ui.T("查看识别依据  ⌄");
                 if(t.IsVisible)t.BringIntoView();
             };
             Button("GoConfig").Click+=delegate {
@@ -329,7 +333,7 @@ namespace L4D2Desk
             };
             Button("GoConflict").Click+=delegate {
                 var target=Selected;
-                var match=data.Findings.FirstOrDefault(x=>x.Group=="资源重叠" && (x.Subject==target || x.Other==target));
+                var match=data.Findings.FirstOrDefault(x=>x.Group==Ui.T("资源重叠") && (x.Subject==target || x.Other==target));
                 if(match==null)return;
                 OpenPage("Inspect");Field("CheckQuery").Clear();Box("FindingKind").SelectedIndex=0;
                 List("Problems").SelectedItem=match;List("Problems").ScrollIntoView(match);
@@ -349,8 +353,8 @@ namespace L4D2Desk
                 Text("PartSummary").SetResourceReference(TextBlock.ForegroundProperty,
                     set.Incomplete || set.Files.Any(x=>x.Enabled!=true) ? "Accent" : "Positive");
                 Text("PartInfo").Text=entry.Map ?
-                    (entry.ChaptersShown.Length>0?"本包包含战役地图":"本包未识别到可复制的关卡") :
-                    (entry.MapKind+"，不含独立关卡");
+                    (entry.ChaptersShown.Length>0?Ui.T("本包包含战役地图"):Ui.T("本包未识别到可复制的关卡")) :
+                    (entry.MapKind+Ui.T("，不含独立关卡"));
                 Button("ToMainMap").Visibility=Show(set.Main!=null && set.Main!=entry && !reviewPicks);
             }
             var levels=List("Chapter");
@@ -375,8 +379,8 @@ namespace L4D2Desk
                 }));
             }
             int total=entry.PackInfo?.Maps??entry.MapNames.Length;
-            Text("ChapterCount").Text=choices.Length+" 个关卡";
-            Text("ChapterNote").Text="另有 "+(total-choices.Length)+" 个 BSP 路径或名称重复或不适合生成命令，可在关联文件中查看。";
+            Text("ChapterCount").Text=Ui.English?Ui.Chapters(choices.Length):choices.Length+Ui.T(" 个关卡");
+            Text("ChapterNote").Text=Ui.T("另有 ")+(total-choices.Length)+Ui.T(" 个 BSP 路径或名称重复或不适合生成命令，可在关联文件中查看。");
             Text("ChapterNote").Visibility=Show(total>choices.Length);
             Get<StackPanel>("Chapters").Visibility=Show(choices.Length>0 || (entry.PackInfo!=null && total>0));
             Button("CopyMap").Visibility=Show(choices.Length>0);
@@ -418,7 +422,7 @@ namespace L4D2Desk
             Button("Withdraw").IsEnabled=CanWrite;
             Button("CleanRemnants").Visibility=Show(any && data.Remnants.Count>0);
             Button("CleanRemnants").IsEnabled=CanWrite;
-            if(any)Button("CleanRemnants").Content="清理残留  "+data.Remnants.Count;
+            if(any)Button("CleanRemnants").Content=Ui.T("清理残留  ")+data.Remnants.Count;
             foreach(string other in PageNames.Where(x=>x!="Library"))Get<Grid>(other+"Page").IsEnabled=Ready;
             OutputAccess();SetupAccess();
             if(any){SceneStatus();ParamStatus();AdminStatus();}
@@ -429,7 +433,7 @@ namespace L4D2Desk
         {
             if(data==null)return true;
             if((!allowOptions && data.Configs.Any(c=>c.Changed!=0)) || (!allowScene && SceneDirty) || (!allowAdmin && AdminDirty))
-                return Confirm("有未保存的修改","成功应用或重新扫描后，将丢弃尚未保存的配置、管理员或预设草稿。继续吗？");
+                return Confirm(Ui.T("有未保存的修改"),Ui.T("成功应用或重新扫描后，将丢弃尚未保存的配置、管理员或预设草稿。继续吗？"));
             return true;
         }
     }

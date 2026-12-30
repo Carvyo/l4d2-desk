@@ -29,8 +29,8 @@ namespace L4D2Desk
         internal const string Stock="4D01ED9FB856D57CE549B8587C386F361083EE581B001295FAC0EFF4C835D52D";
         internal const string Expanded="91577DDCB924A3E3070CC088115F2AEE0135D1FFB0DC793B398AA1E104836B4C";
 #endif
-        internal const string Unsupported="当前 client.dll 与已验证的版本不符。请关闭大尸潮增强并使用常规档位。";
-        internal const string Conflict=@"left4dead2_dlc3\bin 已有 client.dll，请核对来源。管理器不会覆盖或移除其他文件。";
+        internal static readonly string Unsupported=Ui.T("当前 client.dll 与已验证的版本不符。请关闭大尸潮增强并使用常规档位。");
+        internal static readonly string Conflict=Ui.T(@"left4dead2_dlc3\bin 已有 client.dll，请核对来源。管理器不会覆盖或移除其他文件。");
         internal readonly string Root,Original,Folder,Target,Stage;
         internal readonly bool MadeBin;
         internal string Ticket=>"POOL1|"+(MadeBin?"1":"0")+"|"+Expanded;
@@ -56,7 +56,7 @@ namespace L4D2Desk
         {
             Dir(root);
             var dlc=Path.Combine(root,"left4dead2_dlc3");
-            Assert(Exists(dlc),"没有找到 DLC 3 目录，请在 Steam 中检查本地文件。");Dir(dlc);
+            Assert(Exists(dlc),Ui.T("没有找到 DLC 3 目录，请在 Steam 中检查本地文件。"));Dir(dlc);
             Assert(!Occupied(root),Conflict);
             var result=new CrowdPool(root,!Exists(Path.Combine(dlc,"bin")));
             result.VerifyOriginal();
@@ -65,7 +65,7 @@ namespace L4D2Desk
         internal static CrowdPool Decode(string root,string record)
         {
             var result=new CrowdPool(root,record.StartsWith("POOL1|1|",StringComparison.Ordinal));
-            Assert(record==result.Ticket,"无法核对骨骼池临时文件版本，已保留现场。");
+            Assert(record==result.Ticket,Ui.T("无法核对骨骼池临时文件版本，已保留现场。"));
             return result;
         }
         void VerifyOriginal()
@@ -80,7 +80,7 @@ namespace L4D2Desk
             Assert(BitConverter.IsLittleEndian&&bytes.Length==Length&&Hash(bytes)==Stock&&
                 BitConverter.ToInt32(bytes,Offset)==OriginalSize,Unsupported);
             BitConverter.GetBytes(Capacity).CopyTo(bytes,Offset);
-            Assert(Hash(bytes)==Expanded,"扩容副本校验失败，已取消启动。");
+            Assert(Hash(bytes)==Expanded,Ui.T("扩容副本校验失败，已取消启动。"));
             using(var f=new FileStream(Stage,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {f.Write(bytes,0,bytes.Length);f.Flush(true);}
             Expect(Stage,Expanded);

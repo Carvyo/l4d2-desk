@@ -37,16 +37,17 @@ namespace L4D2Desk
         public string SwitchKey { get; set; } = "";
         public bool Switchable => SwitchKey.Length != 0;
         public bool? SwitchState { get; set; }
-        public string StateLabel => RemovalRecord!=""?"已卸载":Module ? Status=="常规目录"?"常规目录":"停用目录" : Enabled.HasValue ? (Enabled.Value ? "已启用" : "已停用") :
+        public string StateLabel => Ui.T(StateCode);
+        string StateCode => RemovalRecord!=""?"已卸载":Module ? Status=="常规目录"?"常规目录":"停用目录" : Enabled.HasValue ? (Enabled.Value ? "已启用" : "已停用") :
             SwitchState.HasValue ? (SwitchState.Value ? "已启用" : "已停用") :
             ActionName == "安装旧包" || ActionName == "安装并启用" ? "可安装" :
             Status == "完全匹配" ? "已匹配" : Status == "旧库候选" ? "未安装" : Status;
         public string Tone => Attention || Status == "索引待核对" ? "warn" :
-            StateLabel == "已启用" || Status == "常规目录" ? "ok" :
-            StateLabel == "可安装" ? "add" : StateLabel == "已匹配" ? "match" : "mute";
+            StateCode == "已启用" || Status == "常规目录" ? "ok" :
+            StateCode == "可安装" ? "add" : StateCode == "已匹配" ? "match" : "mute";
         public string HintLine => (Star ? "★  " : "") + (AddonKey != "" ?
-            (InCampaigns ? (CampaignSet!=null && Map?"地图主包  ·  ":"")+MapKind : Source == "创意工坊" ? "创意工坊" : Source) + "  ·  " + Size :
-            Module ? "SourceMod  ·  " + Size : Category + "  ·  " + Source);
+            (InCampaigns ? (CampaignSet!=null && Map?Ui.T("地图主包  ·  "):"")+MapKind : Ui.T(Source)) + "  ·  " + Size :
+            Module ? "SourceMod  ·  " + Size : Ui.T(Category) + "  ·  " + Ui.T(Source));
         public string Size => Bytes < 0 ? "—" : DeskIndex.Size(Bytes);
         public long Bytes = -1;
         public DateTime Modified;
@@ -140,14 +141,14 @@ namespace L4D2Desk
             try
             {
                 scan.Activity = Journal.History(scan.Root);
-                if (scan.Activity.Any(t=>t.Pending)) scan.LockReason = "上次操作未完成，请先打开备份与撤销。";
+                if (scan.Activity.Any(t=>t.Pending)) scan.LockReason = Ui.T("上次操作未完成，请先打开备份与撤销。");
                 scan.Notes = Notebook.ReadFrom(scan.Root);
             }
             catch (Exception ex)
             {
                 scan.Notes = new Notebook();
                 scan.Notes.ReadOnly = true;
-                scan.Warnings.Add("个人设置或备份不可用，保留原文件。" + ex.Message);
+                scan.Warnings.Add(Ui.T("个人设置或备份不可用，保留原文件。") + ex.Message);
                 try { Journal.HeadId(scan.Root); } catch (Exception problem) { scan.LockReason = problem.Message; }
             }
             PluginSetup.Analyze(scan,token);
@@ -187,7 +188,7 @@ namespace L4D2Desk
                     on = e.ActionName == "停用插件";
                 }
                 if (key.Length == 0) continue;
-                if (scan.Switches.ContainsKey(key)) throw new InvalidDataException("内容标识重复，无法确定开关归属。");
+                if (scan.Switches.ContainsKey(key)) throw new InvalidDataException(Ui.T("内容标识重复，无法确定开关归属。"));
                 scan.Switches.Add(key,e);
                 e.SwitchKey=key; e.SwitchState=on;
             }

@@ -50,7 +50,7 @@ namespace L4D2Desk
         }
         internal string Id=>Digest+"/"+FileName;
         internal string Title=>Owners.Length==0 || Owners[0].Platform?FileName:Owners[0].Title;
-        internal string Status=>Installed?Active?"在启用目录":"已停用":Unclear?"同名插件待核对":Archived?"已移除":"未安装";
+        internal string Status=>Installed?Active?Ui.T("在启用目录"):Ui.T("已停用"):Unclear?Ui.T("同名插件待核对"):Archived?Ui.T("已移除"):Ui.T("未安装");
         internal string Label=>Title+(Title==FileName?"":"  ·  "+FileName);
         internal static OutputModule Create(string name,string hash,SmxInfo info)
         {
@@ -98,12 +98,12 @@ namespace L4D2Desk
             Location.Substring(PluginCatalog.Sm.Length):Location.StartsWith(@"left4dead2\",StringComparison.OrdinalIgnoreCase)?
             Location.Substring(@"left4dead2\".Length):Location;
         public string Subtitle=>Unassigned?Location:Folder+"   ·   "+Origin;
-        public string Badge=>Removed?"插件已移除":Status;
-        public string Origin=>Sources.Count==0?Packaged?InstallName:"尚未确定":Sources[0].Title+(Sources.Count>1?" 等 "+Sources.Count+" 个":"");
+        public string Badge=>Removed?Ui.T("插件已移除"):Status;
+        public string Origin=>Sources.Count==0?Packaged?InstallName:Ui.T("尚未确定"):Sources[0].Title+(Sources.Count>1?Ui.T(" 等 ")+Sources.Count+Ui.T(" 个"):"");
         public string Size=>Stamp==null?"—":DeskIndex.Size(Stamp.Size);
         public string Modified=>Stamp==null?"—":new DateTime(Stamp.Time,DateTimeKind.Utc).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
         public string Tone=>Removed?"removed":New?"new":Changed?"changed":!Present?"pending":"default";
-        public string Flag=>Removed?"插件已移除":Shared?"可能共用":Protected?"谨慎处理":"";
+        public string Flag=>Removed?Ui.T("插件已移除"):Shared?Ui.T("可能共用"):Protected?Ui.T("谨慎处理"):"";
         public string Tip=>Relative+"\n"+Origin+"  ·  "+State;
         internal string SearchText;
         internal void Describe(OutputRecord record)
@@ -115,10 +115,10 @@ namespace L4D2Desk
                 new[]{"databases.cfg","server.cfg","autoexec.cfg","config.cfg","core.cfg","plugin_settings.cfg"}.Contains(Name,Library.Ignore);
             bool local=Name.StartsWith("sourcemod-local.sq3",StringComparison.OrdinalIgnoreCase) ||
                 Name.StartsWith("clientprefs-sqlite.sq3",StringComparison.OrdinalIgnoreCase);
-            Kind=database?"数据库":log?"日志":Relative.IndexOf(@"\translations\",StringComparison.OrdinalIgnoreCase)>=0?"翻译":
-                Relative.IndexOf(@"\gamedata\",StringComparison.OrdinalIgnoreCase)>=0?"游戏数据":
-                Name.EndsWith(".cfg",StringComparison.OrdinalIgnoreCase) || Relative.IndexOf(@"\configs\",StringComparison.OrdinalIgnoreCase)>=0?"配置":
-                Name.EndsWith(".smx",StringComparison.OrdinalIgnoreCase)?"插件":Name.EndsWith(".dll",StringComparison.OrdinalIgnoreCase)?"组件":"数据文件";
+            Kind=database?Ui.T("数据库"):log?Ui.T("日志"):Relative.IndexOf(@"\translations\",StringComparison.OrdinalIgnoreCase)>=0?Ui.T("翻译"):
+                Relative.IndexOf(@"\gamedata\",StringComparison.OrdinalIgnoreCase)>=0?Ui.T("游戏数据"):
+                Name.EndsWith(".cfg",StringComparison.OrdinalIgnoreCase) || Relative.IndexOf(@"\configs\",StringComparison.OrdinalIgnoreCase)>=0?Ui.T("配置"):
+                Name.EndsWith(".smx",StringComparison.OrdinalIgnoreCase)?Ui.T("插件"):Name.EndsWith(".dll",StringComparison.OrdinalIgnoreCase)?Ui.T("组件"):Ui.T("数据文件");
             Shared=local || Sources.Any(x=>x.Unclear) || Sources.Count>1 || Packages.Count>1 || database && Sources.Any(s=>s.Owners.Any(o=>o.Number==71 || o.Number==72));
             Protected=Shared || database || admin || log || Packaged;
             Removed=Present && !Packaged && !Unassigned && Sources.All(x=>x.Archived && !x.Installed && !x.Unclear);
@@ -129,28 +129,28 @@ namespace L4D2Desk
                 New=Present && !Packaged && !existed;
                 Changed=Present && existed && previous.Differs(Stamp);
             }
-            Status=!Present?previous!=null?"已不在":"未发现":Packaged?Changed?"随包有变化":"安装自带":
-                New?"记录后新增":Changed?"已有变化":baseline!=null?"记录时已有":"已存在";
-            Category=!Present?"预期路径":Packaged?"安装文件":Unassigned?"未归属":"运行文件";
-            string how=string.Join("、",Methods.OrderBy(x=>x,StringComparer.Ordinal));
-            if(Packaged)Evidence="管理器的安装记录包含这个文件。"+(how!=""?"插件也有写入线索，可能在运行时更新。\n"+how:"");
-            else if(Unassigned)Evidence="此文件在记录后出现变化，未匹配到已知写入路径。可能来自游戏、其他插件或手动操作。";
-            else Evidence=(!Present?"代码指向该路径，当前未找到对应文件。":New?"在记录后出现，路径与插件的写入调用一致。":
-                Changed?"记录时就有此文件，之后大小或修改时间发生变化。":"路径与插件写入调用一致，无法确认最初由谁创建。")+
-                (Pattern?"\n按动态路径规则匹配。":"")+"\n"+how;
-            if(Sources.Any(x=>x.Unclear))Evidence+="\n发现同名插件，但当前版本或内容无法与旧记录对应。请核对后再处理。";
+            Status=!Present?previous!=null?Ui.T("已不在"):Ui.T("未发现"):Packaged?Changed?Ui.T("随包有变化"):Ui.T("安装自带"):
+                New?Ui.T("记录后新增"):Changed?Ui.T("已有变化"):baseline!=null?Ui.T("记录时已有"):Ui.T("已存在");
+            Category=!Present?Ui.T("预期路径"):Packaged?Ui.T("安装文件"):Unassigned?Ui.T("未归属"):Ui.T("运行文件");
+            string how=string.Join(Ui.T("、"),Methods.OrderBy(x=>x,StringComparer.Ordinal));
+            if(Packaged)Evidence=Ui.T("管理器的安装记录包含这个文件。")+(how!=""?Ui.T("插件也有写入线索，可能在运行时更新。\n")+how:"");
+            else if(Unassigned)Evidence=Ui.T("此文件在记录后出现变化，未匹配到已知写入路径。可能来自游戏、其他插件或手动操作。");
+            else Evidence=(!Present?Ui.T("代码指向该路径，当前未找到对应文件。"):New?Ui.T("在记录后出现，路径与插件的写入调用一致。"):
+                Changed?Ui.T("记录时就有此文件，之后大小或修改时间发生变化。"):Ui.T("路径与插件写入调用一致，无法确认最初由谁创建。"))+
+                (Pattern?Ui.T("\n按动态路径规则匹配。"):"")+"\n"+how;
+            if(Sources.Any(x=>x.Unclear))Evidence+=Ui.T("\n发现同名插件，但当前版本或内容无法与旧记录对应。请核对后再处理。");
             if(Present && !Packaged && !Unassigned && PluginCatalog.ByPath.ContainsKey(Relative))
-                Evidence+="\n已知安装包也含此路径，请核实原件。";
-            if(Removed)Warning="关联插件已从磁盘移除。";
-            if(Shared)Warning+="可能由多个插件或版本共用。";
-            if(!Present)Warning+=Pattern?"这是动态路径。? 表示一位数字，* 表示可变部分。游戏结束后按 F5 核对实际位置。":
-                "当前没有可定位的文件。是否生成还取决于插件设置、加载状态和触发条件。";
-            else if(database)Warning+="数据库可能保存玩家进度，请先完整备份。";
-            else if(admin)Warning+="可能包含权限或服务器设置，请保留。";
-            else if(log)Warning+="日志可能包含玩家信息，本页不读取正文。";
-            else if(Packaged)Warning+="请通过插件卸载或备份与撤销处理。";
-            else if(Unassigned)Warning+="归属不明，先核对用途。";
-            if(Warning=="")Warning="路径关联无法证明写入者。清理前请退出游戏并保留备份。";
+                Evidence+=Ui.T("\n已知安装包也含此路径，请核实原件。");
+            if(Removed)Warning=Ui.T("关联插件已从磁盘移除。");
+            if(Shared)Warning+=Ui.T("可能由多个插件或版本共用。");
+            if(!Present)Warning+=Pattern?Ui.T("这是动态路径。? 表示一位数字，* 表示可变部分。游戏结束后按 F5 核对实际位置。"):
+                Ui.T("当前没有可定位的文件。是否生成还取决于插件设置、加载状态和触发条件。");
+            else if(database)Warning+=Ui.T("数据库可能保存玩家进度，请先完整备份。");
+            else if(admin)Warning+=Ui.T("可能包含权限或服务器设置，请保留。");
+            else if(log)Warning+=Ui.T("日志可能包含玩家信息，本页不读取正文。");
+            else if(Packaged)Warning+=Ui.T("请通过插件卸载或备份与撤销处理。");
+            else if(Unassigned)Warning+=Ui.T("归属不明，先核对用途。");
+            if(Warning=="")Warning=Ui.T("路径关联无法证明写入者。清理前请退出游戏并保留备份。");
             SearchText=string.Join(" ",new[]{Relative,Origin,Status,Kind,Flag,how,InstallName,string.Join(" ",Sources.Select(s=>s.Status)),string.Join(" ",Sources.Select(s=>s.Label))});
         }
     }
@@ -185,7 +185,7 @@ namespace L4D2Desk
             if(!row.Sources.Contains(module))row.Sources.Add(module);
             foreach(var owner in module.Owners)row.Packages.Add(owner.Number);
             row.Pattern|=hint.Template;
-            row.Methods.Add(hint.Method+(hint.Template && file!=hint.Key?"  ·  "+hint.Key:""));
+            row.Methods.Add(Ui.T(hint.Method)+(hint.Template && file!=hint.Key?"  ·  "+hint.Key:""));
         }
         void Connect(OutputModule module,CancellationToken token)
         {
@@ -198,7 +198,7 @@ namespace L4D2Desk
                 if(!matches.TryGetValue(hint.Key,out hits))
                 {
                     matchBudget-=Disk.Files.Count;
-                    if(matchBudget<0){Warning="动态路径过多，只列出已核对的部分。";continue;}
+                    if(matchBudget<0){Warning=Ui.T("动态路径过多，只列出已核对的部分。");continue;}
                     var found=new List<string>();
                     foreach(string key in Disk.Files.Keys)
                     {
@@ -208,7 +208,7 @@ namespace L4D2Desk
                     matches[hint.Key]=hits=found.ToArray();
                 }
                 associationBudget-=hits.Length;
-                if(associationBudget<0){Warning="关联文件过多，只列出已核对的部分。";continue;}
+                if(associationBudget<0){Warning=Ui.T("关联文件过多，只列出已核对的部分。");continue;}
                 if(hits.Length==0)Claim(module,hint,hint.Key);
                 foreach(string key in hits)Claim(module,hint,key);
             }
@@ -297,9 +297,9 @@ namespace L4D2Desk
             var view=new GeneratedFiles(OutputInventory.Collect(scan.Root,token));
             try{view.Record=OutputRecord.ReadFrom(scan.Root);}
             catch(Exception e) when(OutputInventory.Expected(e))
-            {view.Warning="生成文件记录无法读取，已保留原件。仍可查看当前路径。";}
-            if(view.Record!=null && view.Record.Reinstalled)view.Warning="游戏目录已重建，之前的记录未参与对比。";
-            if(!view.Disk.Complete)view.Warning="部分位置无法核对。已跳过链接、无权访问或超出范围的文件，列表可能不完整。";
+            {view.Warning=Ui.T("生成文件记录无法读取，已保留原件。仍可查看当前路径。");}
+            if(view.Record!=null && view.Record.Reinstalled)view.Warning=Ui.T("游戏目录已重建，之前的记录未参与对比。");
+            if(!view.Disk.Complete)view.Warning=Ui.T("部分位置无法核对。已跳过链接、无权访问或超出范围的文件，列表可能不完整。");
             view.ActiveSources(scan,token);
             view.Receipts(scan,token);
             if(view.HasBaseline)

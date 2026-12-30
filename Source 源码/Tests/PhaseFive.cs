@@ -279,7 +279,8 @@ namespace L4D2Desk
             path.Text="\""+libraryParent+"\"";
             reload("SourceApply");
             var rows=ui.Get<ListBox>("SetupRows");
-            Check(!panel.IsVisible && rows.Items.Count>=5 && ui.Get<Button>("BaseOnly").IsVisible,"accept quoted parent directory and locate external JS-MODS");
+            Check(!panel.IsVisible && rows.Items.Count>=5 && ui.Get<Button>("BaseOnly").IsVisible,"accept quoted parent directory and locate external JS-MODS ("+
+                (panel.IsVisible?ui.Get<TextBlock>("SourceHelp").Text:"library rows "+rows.Items.Count)+")");
             var graph=Library.Scan(root,s=>{},token,library);
             Check(graph.OutsidePackages==rows.Items.Count && graph.Items.All(e=>e.OutsideLibrary) &&
                 graph.PackageLibrary==library && graph.LegacyFolder=="" && graph.Setup.Packages[60].CanInstall,

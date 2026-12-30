@@ -28,8 +28,8 @@ namespace L4D2Desk
         internal const string Original="C1007187E05ED681173B1C44C043980EDF72DFCB2183AD90EC8E6D874D1B14E3";
         internal const string Expanded="3BD609063369E1610A4E8A23EFB7021AEE642FEB5C94407C49154242DB2450D6";
 #endif
-        internal const string Unsupported="启动程序和已验证版本不匹配，无法临时扩容线程栈。";
-        internal const string Conflict="启动文件或备份与本局不符，已保留现场。请检查 bin\\DeskRender 中的原件。";
+        internal static readonly string Unsupported=Ui.T("启动程序和已验证版本不匹配，无法临时扩容线程栈。");
+        internal static readonly string Conflict=Ui.T("启动文件或备份与本局不符，已保留现场。请检查 bin\\DeskRender 中的原件。");
         internal readonly string Root,Exe,Backup,Stage;
         internal string Ticket=>"STACK1|"+Expanded;
         internal GameStack(string root)
@@ -43,7 +43,7 @@ namespace L4D2Desk
         internal static GameStack Decode(string root,string line)
         {
             var stack=new GameStack(root);
-            Assert(line==stack.Ticket,"无法核对启动副本版本，保留原件与还原记录。");
+            Assert(line==stack.Ticket,Ui.T("无法核对启动副本版本，保留原件与还原记录。"));
             return stack;
         }
         static bool Match(string path,string fingerprint)
@@ -60,7 +60,7 @@ namespace L4D2Desk
             // The result must byte-match the local EDITBIN /STACK /RELEASE reference.
             BitConverter.GetBytes(Capacity).CopyTo(copy,ReserveAt);
             BitConverter.GetBytes(StockSum+((Capacity-Initial)>>16)).CopyTo(copy,SumAt);
-            Assert(Hash(copy)==Expanded,"线程栈副本校验失败，未启动游戏。");
+            Assert(Hash(copy)==Expanded,Ui.T("线程栈副本校验失败，未启动游戏。"));
             return copy;
         }
         internal void Install()

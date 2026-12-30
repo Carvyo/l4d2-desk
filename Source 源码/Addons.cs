@@ -14,26 +14,26 @@ namespace L4D2Desk
             try
             {
                 if (!Directory.Exists(folder)) return new string[0];
-                if (!Library.Plain(folder)) { r.Warnings.Add("跳过链接目录：" + folder); return new string[0]; }
+                if (!Library.Plain(folder)) { r.Warnings.Add(Ui.T("跳过链接目录：") + folder); return new string[0]; }
                 return Directory.EnumerateFiles(folder, "*" + extension, SearchOption.TopDirectoryOnly)
                     .Where(p => Library.Ignore.Equals(Path.GetExtension(p), extension)).ToArray();
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
-            { r.Warnings.Add("目录无法读取：" + folder + " · " + ex.Message); return new string[0]; }
+            { r.Warnings.Add(Ui.T("目录无法读取：") + folder + " · " + ex.Message); return new string[0]; }
         }
         static Dictionary<string,string> GetList(string file, ScanResult r)
         {
             var states = new Dictionary<string,string>(Library.Ignore);
             try
             {
-                if (!File.Exists(file)) throw new InvalidDataException("尚无附加内容清单。请先在游戏中打开附加内容，再退出游戏重新扫描。");
+                if (!File.Exists(file)) throw new InvalidDataException(Ui.T("尚无附加内容清单。请先在游戏中打开附加内容，再退出游戏重新扫描。"));
                 byte[] bytes = SafeFiles.Read(file);
                 var pairs = AddonListEditor.Read(bytes);
                 r.ChecklistHash = SafeFiles.Hash(bytes);
                 foreach (var kv in pairs) states[kv.Key] = kv.Value ? "1" : "0";
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is ArgumentException)
-            { r.ChecklistError = "清单保持只读：" + ex.Message; r.Warnings.Add(r.ChecklistError); }
+            { r.ChecklistError = Ui.T("清单保持只读：") + ex.Message; r.Warnings.Add(r.ChecklistError); }
             return states;
         }
         internal static void Scan(ScanResult r, Action<string> progress, CancellationToken token)
@@ -60,12 +60,12 @@ namespace L4D2Desk
                     string key = (workshop ? "workshop/" : "") + name;
                     local.Add(key);
                     if (workshop) r.Workshop++; else r.LocalVpk++;
-                    progress("索引 VPK · " + (r.LocalVpk + r.Workshop) + "   " + name);
+                    progress(Ui.T("索引 VPK · ") + (r.LocalVpk + r.Workshop) + "   " + name);
                     Entry e;
                     bool linked = known.TryGetValue(path, out e);
                     string flag;
                     states.TryGetValue(key, out flag);
-                    string state = flag == "1" ? "清单开启" : flag == "0" ? "清单关闭" : "开关未知";
+                    string state = flag == "1" ? Ui.T("清单开启") : flag == "0" ? Ui.T("清单关闭") : Ui.T("开关未知");
                     if (!linked)
                     {
                         e = new Entry { Title = stem, Source = workshop ? "创意工坊" : "本地", Category = "本地模组", Status = state, Path = path,
@@ -76,19 +76,19 @@ namespace L4D2Desk
                     e.Enabled = flag == "1" ? true : flag == "0" ? false : (bool?)null;
                     e.Tags += " " + state + " " + name;
                     if (workshop && Regex.IsMatch(stem, @"^[1-9][0-9]{0,19}$")) e.WorkshopId = stem;
-                    if (!linked) e.Evidence = workshop ? "工坊目录中的本地文件。未登录 Steam，账号订阅及线上版本未知。" : "附加内容目录中的本地文件。没有可靠的下载来源证明，不能确定由谁安装。";
-                    e.Evidence += "\n游戏附加内容清单：" + state + "。清单状态不代表实际加载。";
+                    if (!linked) e.Evidence = workshop ? Ui.T("工坊目录中的本地文件。未登录 Steam，账号订阅及线上版本未知。") : Ui.T("附加内容目录中的本地文件。没有可靠的下载来源证明，不能确定由谁安装。");
+                    e.Evidence += Ui.T("\n游戏附加内容清单：") + state + Ui.T("。清单状态不代表实际加载。");
                     try
                     {
-                        if (!Library.Plain(path)) throw new InvalidDataException("已跳过链接文件");
+                        if (!Library.Plain(path)) throw new InvalidDataException(Ui.T("已跳过链接文件"));
                         e.Stamp = SafeFiles.Stamp(path);
                         var assets = new AssetIndex(r);
                         var meta = Vpk.Read(path, token, assets.Add);
-                        if (SafeFiles.Stamp(path) != e.Stamp) throw new InvalidDataException("扫描期间文件发生变化，请重新扫描");
+                        if (SafeFiles.Stamp(path) != e.Stamp) throw new InvalidDataException(Ui.T("扫描期间文件发生变化，请重新扫描"));
                         e.Assets = assets;
                         e.PackInfo = meta;
                         e.Bytes = new FileInfo(path).Length;
-                        if (assets.Truncated) r.Warnings.Add(name + " 的资源清单超出索引上限，仅检查已读取的部分。");
+                        if (assets.Truncated) r.Warnings.Add(name + Ui.T(" 的资源清单超出索引上限，仅检查已读取的部分。"));
                         e.MapNames = meta.Chapters.ToArray();
                         e.Map = meta.IsMap;
                         if (e.Map) e.Category = "地图战役";
@@ -96,24 +96,24 @@ namespace L4D2Desk
                         if (meta.Title.Length > 0 && !meta.Title.StartsWith("#"))
                         {
                             if (!linked) e.Title = meta.Title;
-                            else e.Evidence += "\n包内标题：" + meta.Title;
+                            else e.Evidence += Ui.T("\n包内标题：") + meta.Title;
                         }
                         if (!linked)
                         {
                             e.Description = meta.Description.Length > 0 && !meta.Description.StartsWith("#") ? meta.Description : meta.Hint;
-                            e.Origin = meta.Description.Length > 0 && !meta.Description.StartsWith("#") ? "说明来自本地 VPK 内的作者自述。" : "用途按包内资源类型推测。";
+                            e.Origin = meta.Description.Length > 0 && !meta.Description.StartsWith("#") ? Ui.T("说明来自本地 VPK 内的作者自述。") : Ui.T("用途按包内资源类型推测。");
                         }
                         e.Author = meta.Author;
-                        e.Evidence += "\n" + meta.Assets.ToString("N0") + " 个资源条目" + (meta.Version.Length > 0 ? "  ·  标注版本 " + meta.Version : "") + "。";
+                        e.Evidence += "\n" + meta.Assets.ToString("N0") + Ui.T(" 个资源条目") + (meta.Version.Length > 0 ? Ui.T("  ·  标注版本 ") + meta.Version : "") + Ui.T("。");
                         if (meta.IsMap || meta.Description.Length > 0) e.Evidence += "\n" + meta.Hint;
-                        if (meta.Chapters.Count != 0) e.Files += "\n\n包内地图（最多列出 64 项）\n" + string.Join("\n", meta.Chapters.Select(c => c+".bsp"));
-                        if (meta.ExternalInfo) e.Evidence += "\n说明位于外部分卷或过大，未读取。";
-                        if (!linked && meta.Title.Length == 0 && e.WorkshopId.Length > 0) e.Title = "工坊项目 " + stem;
+                        if (meta.Chapters.Count != 0) e.Files += Ui.T("\n\n包内地图（最多列出 64 项）\n") + string.Join("\n", meta.Chapters.Select(c => c+".bsp"));
+                        if (meta.ExternalInfo) e.Evidence += Ui.T("\n说明位于外部分卷或过大，未读取。");
+                        if (!linked && meta.Title.Length == 0 && e.WorkshopId.Length > 0) e.Title = Ui.T("工坊项目 ") + stem;
                         if (workshop && e.WorkshopId == "241090600" && !linked)
                         {
-                            e.Tags += " Charger 彩虹拖尾 闪光";
-                            if (stem == e.Title || e.Title == "工坊项目 " + stem || Library.Ignore.Equals(meta.Title,"Charger's rainbow")) e.Title = "Charger 彩虹拖尾";
-                            e.Evidence += "\n公开条目参考：Charger's rainbow · fox.57005。按 ID 匹配，不代表文件来源已认证。";
+                            e.Tags += Ui.T(" Charger 彩虹拖尾 闪光");
+                            if (stem == e.Title || e.Title == Ui.T("工坊项目 ") + stem || Library.Ignore.Equals(meta.Title,"Charger's rainbow")) e.Title = Ui.T("Charger 彩虹拖尾");
+                            e.Evidence += Ui.T("\n公开条目参考：Charger's rainbow · fox.57005。按 ID 匹配，不代表文件来源已认证。");
                         }
                         if (!workshop && !linked) e.Attention = true;
                         if (meta.Missions > 0 && meta.Maps == 0) e.Attention = true;
@@ -123,9 +123,9 @@ namespace L4D2Desk
                     catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is UnauthorizedAccessException || ex is NotSupportedException)
                     {
                         e.Attention = true; e.Status = "索引待核对";
-                        e.Evidence += "\n无法完整读取 VPK：" + ex.Message;
-                        if (e.Description.Length == 0) e.Description = "保留文件记录。文件可能下载不完整、被占用或使用其他格式。";
-                        r.Warnings.Add(name + "：" + ex.Message);
+                        e.Evidence += Ui.T("\n无法完整读取 VPK：") + ex.Message;
+                        if (e.Description.Length == 0) e.Description = Ui.T("保留文件记录。文件可能下载不完整、被占用或使用其他格式。");
+                        r.Warnings.Add(name + Ui.T("：") + ex.Message);
                     }
                 }
             }
@@ -133,7 +133,7 @@ namespace L4D2Desk
                 if (!local.Contains(kv.Key))
                 {
                     r.Missing.Add(kv.Key);
-                    r.Warnings.Add("清单内有记录，未在常规位置找到：" + Library.Clean(kv.Key, 250));
+                    r.Warnings.Add(Ui.T("清单内有记录，未在常规位置找到：") + Library.Clean(kv.Key, 250));
                 }
             foreach (string folder in new[] {Path.Combine(game,"maps"), Path.Combine(game,"downloads","maps")})
             foreach (string path in Collect(r, folder, ".bsp"))
@@ -142,11 +142,11 @@ namespace L4D2Desk
                 string stem = Path.GetFileNameWithoutExtension(path);
                 // 没有可信原生清单时，常见原版名称从候选列表隐藏，不凭名称判断文件真伪。
                 if (Library.Ignore.Equals(folder, Path.Combine(game,"maps")) && StandardNames.Contains(stem)) continue;
-                try { if (!Library.Plain(path)) { r.Warnings.Add("跳过链接地图：" + path); continue; } }
+                try { if (!Library.Plain(path)) { r.Warnings.Add(Ui.T("跳过链接地图：") + path); continue; } }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { r.Warnings.Add(ex.Message); continue; }
                 r.Items.Add(new Entry { Id = path, Path = path, Title = stem, Category = "地图战役", Source = "本地", Status = "归属待确认", Attention = true, Deployed = true, Map = true, MapNames = new[] { stem },
-                    Description = "单独的 BSP 地图候选。没有原版清单或导入记录，不能确认是否为手动地图。",
-                    Evidence = "按目录和扩展名识别；可能属于游戏本体、下载内容或第三方战役。不会做删除或移动。", Files = path.Substring(r.Root.Length + 1) });
+                    Description = Ui.T("单独的 BSP 地图候选。没有原版清单或导入记录，不能确认是否为手动地图。"),
+                    Evidence = Ui.T("按目录和扩展名识别；可能属于游戏本体、下载内容或第三方战役。不会做删除或移动。"), Files = path.Substring(r.Root.Length + 1) });
             }
         }
         static readonly HashSet<string> StandardNames = new HashSet<string>(("c1m1_hotel c1m2_streets c1m3_mall c1m4_atrium c2m1_highway c2m2_fairgrounds c2m3_coaster c2m4_barns c2m5_concert " +

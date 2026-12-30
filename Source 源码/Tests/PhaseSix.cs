@@ -182,7 +182,7 @@ namespace L4D2Desk
             Click(ui,"OutputReset");
             var help=ui.Guide();Invisible(help);
             Check((string)((ListBox)help.FindName("GuideTopics")).SelectedItem=="插件生成文件" &&
-                ((ListBox)help.FindName("GuideTopics")).Items.Count==16,"F1 picks the generated file topic");
+                ((ListBox)help.FindName("GuideTopics")).Items.Count==20,"F1 picks the generated file topic");
             help.Close();
             ui.Display(played,0.3);
             Click(ui,"NavPlugins");

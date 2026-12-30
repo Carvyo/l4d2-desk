@@ -13,7 +13,7 @@ namespace L4D2Desk
         internal string Member;
         internal long Bytes;
         internal int Width, Height, Frames;
-        internal string Detail => Width==0?"尺寸未知":Width+" × "+Height+(Frames>1?"  ·  "+Frames+" 帧":"");
+        internal string Detail => Width==0?Ui.T("尺寸未知"):Width+" × "+Height+(Frames>1?"  ·  "+Frames+Ui.T(" 帧"):"");
     }
 
     internal sealed class TexturePack : IDisposable
@@ -34,14 +34,14 @@ namespace L4D2Desk
         public string Title=>Source.DisplayName;
         internal static string Size(long n)=>DeskIndex.Size(n).Replace(" KB"," KiB").Replace(" MB"," MiB").Replace(" GB"," GiB").Replace(" TB"," TiB");
         public string Amount=>Problem==""?Size(Bytes):"—";
-        public string Caption=>(Source.Enabled==true?"启用":Source.Enabled==false?"停用":"开关未知")+
-            (Problem!=""?"   ·   读取失败":"   ·   "+Count+" 张"+(Ultra>0?"   ·   "+Ultra+" 张 ≥ 4K":High>0?"   ·   "+High+" 张 ≥ 2K":"")+(Unknown>0?"   ·   "+Unknown+" 张未知":""));
+        public string Caption=>(Source.Enabled==true?Ui.T("启用"):Source.Enabled==false?Ui.T("停用"):Ui.T("开关未知"))+
+            (Problem!=""?Ui.T("   ·   读取失败"):"   ·   "+Count+Ui.T(" 张")+(Ultra>0?"   ·   "+Ultra+Ui.T(" 张 ≥ 4K"):High>0?"   ·   "+High+Ui.T(" 张 ≥ 2K"):"")+(Unknown>0?"   ·   "+Unknown+Ui.T(" 张未知"):""));
         bool chosen;
         public bool Chosen {get=>chosen;set{if(chosen==value||value&&!Available)return;chosen=value;Changed?.Invoke();}}
         public bool Available {get;internal set;}
-        public string ActionHint=>Available?"加入停用预览":Problem!=""?"无法读取包索引，请先重新扫描。":
-            Source.Enabled==false?"这个模组已停用。":!string.IsNullOrWhiteSpace(Source.BlockReason)?Source.BlockReason:
-            !CanDisable?"当前无法安全切换这个模组。":"仅查看。请在游戏退出且内容库可写时预览停用。";
+        public string ActionHint=>Available?Ui.T("加入停用预览"):Problem!=""?Ui.T("无法读取包索引，请先重新扫描。"):
+            Source.Enabled==false?Ui.T("这个模组已停用。"):!string.IsNullOrWhiteSpace(Source.BlockReason)?Source.BlockReason:
+            !CanDisable?Ui.T("当前无法安全切换这个模组。"):Ui.T("仅查看。请在游戏退出且内容库可写时预览停用。");
         internal Action Changed;
         public void Dispose(){if(volume!=null){volume.Dispose();volume=null;}}
         string Part(ushort number)
@@ -62,7 +62,7 @@ namespace L4D2Desk
             }
             if(stamp==null)return null;
             Dispose();
-            if(SafeFiles.Stamp(path)!=stamp)throw new InvalidDataException("分卷已发生变化，请重新扫描。");
+            if(SafeFiles.Stamp(path)!=stamp)throw new InvalidDataException(Ui.T("分卷已发生变化，请重新扫描。"));
             current=number;
             return volume=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
         }
@@ -116,10 +116,10 @@ namespace L4D2Desk
         }
         internal void Check()
         {
-            if(SafeFiles.Stamp(Source.Path)!=Source.Stamp)throw new InvalidDataException("文件已更新，请重新扫描。");
+            if(SafeFiles.Stamp(Source.Path)!=Source.Stamp)throw new InvalidDataException(Ui.T("文件已更新，请重新扫描。"));
             foreach(var pair in stamps)
                 if(pair.Value!=null&&SafeFiles.Stamp(Part(pair.Key))!=pair.Value)
-                    throw new InvalidDataException("分卷已更新，请重新扫描。");
+                    throw new InvalidDataException(Ui.T("分卷已更新，请重新扫描。"));
         }
     }
 
@@ -138,7 +138,7 @@ namespace L4D2Desk
                 if(progress!=null&&(i==0||DateTime.UtcNow.Ticks-last>TimeSpan.TicksPerMillisecond*150))
                 {
                     last=DateTime.UtcNow.Ticks;
-                    progress.Report("读取贴图头   "+(i+1)+" / "+targets.Length+"     "+Path.GetFileName(entry.Path));
+                    progress.Report(Ui.T("读取贴图头   ")+(i+1)+" / "+targets.Length+"     "+Path.GetFileName(entry.Path));
                 }
                 try
                 {

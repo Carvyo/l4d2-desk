@@ -51,7 +51,7 @@ namespace L4D2Desk
         {
             if(!Ready || fileJob!=null || data==null)return;
             string path=FileTree.Address(data.Root,text);
-            Assert(Directory.Exists(path) || File.Exists(path),"没有找到该文件或目录。");
+            Assert(Directory.Exists(path) || File.Exists(path),Ui.T("没有找到该文件或目录。"));
             StopEditingAddress();FindInFiles(path);List("DiskRows").Focus();
         }
         Visit ViewNow()

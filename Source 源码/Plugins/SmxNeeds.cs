@@ -38,9 +38,9 @@ namespace L4D2Desk
         static int I(byte[] a,int p)=>BitConverter.ToInt32(a,p);
         static string CString(byte[] data,int pos,int end)
         {
-            Assert(pos>=0 && end<=data.Length && pos<end,"SMX 元数据偏移不正确。");
+            Assert(pos>=0 && end<=data.Length && pos<end,Ui.T("SMX 元数据偏移不正确。"));
             int n=Array.IndexOf(data,(byte)0,pos,Math.Min(256,end-pos));
-            Assert(n>=pos,"SMX 元数据缺少终止符。");
+            Assert(n>=pos,Ui.T("SMX 元数据缺少终止符。"));
             return Encoding.ASCII.GetString(data,pos,n-pos);
         }
         static byte[] Inflate(byte[] raw)
@@ -48,7 +48,7 @@ namespace L4D2Desk
             if(raw[6]==0)return raw;
             int off=I(raw,20),length=I(raw,11);
             Assert(length>off && length<=Limit && off<=raw.Length-6 && (raw[off]&15)==8 &&
-                (raw[off+1]&32)==0 && (raw[off]*256+raw[off+1])%31==0,"SMX 压缩格式不受支持。");
+                (raw[off+1]&32)==0 && (raw[off]*256+raw[off+1])%31==0,Ui.T("SMX 压缩格式不受支持。"));
             var data=new byte[length];
             Buffer.BlockCopy(raw,0,data,0,off);
             using(var stream=new MemoryStream(raw,off+2,raw.Length-off-6,false))
@@ -58,14 +58,14 @@ namespace L4D2Desk
                 while(p<data.Length)
                 {
                     int next=decoder.Read(data,p,data.Length-p);
-                    Assert(next!=0,"SMX 压缩数据提前结束。");p+=next;
+                    Assert(next!=0,Ui.T("SMX 压缩数据提前结束。"));p+=next;
                 }
-                Assert(decoder.ReadByte()==-1,"SMX 展开数据超出目录范围。");
+                Assert(decoder.ReadByte()==-1,Ui.T("SMX 展开数据超出目录范围。"));
             }
             uint a=1,b=0;
             for(int i=off;i<data.Length;i++){a=(a+data[i])%65521;b=(b+a)%65521;}
             int last=raw.Length-4;
-            Assert(((b<<16)|a)==(uint)(raw[last]<<24|raw[last+1]<<16|raw[last+2]<<8|raw[last+3]),"SMX 压缩数据校验失败。");
+            Assert(((b<<16)|a)==(uint)(raw[last]<<24|raw[last+1]<<16|raw[last+2]<<8|raw[last+3]),Ui.T("SMX 压缩数据校验失败。"));
             return data;
         }
         static void Functions(Dictionary<string,int> sections,string key,byte[] data,int names,int end,HashSet<string> dst,List<string> ordered=null)
@@ -73,11 +73,11 @@ namespace L4D2Desk
             int sec;
             if(!sections.TryGetValue(key,out sec))return;
             int start=I(data,sec),size=I(data,sec+4),stride=key==".natives"?4:8;
-            Assert(size%stride==0 && size/stride<=32768,"SMX 函数表范围异常。");
+            Assert(size%stride==0 && size/stride<=32768,Ui.T("SMX 函数表范围异常。"));
             for(int i=start+stride-4;i<start+size;i+=stride)
             {
                 int ptr=I(data,i);
-                Assert(ptr>=0 && ptr<end-names,"SMX 函数名偏移无效。");
+                Assert(ptr>=0 && ptr<end-names,Ui.T("SMX 函数名偏移无效。"));
                 string name=CString(data,names+ptr,end);
                 dst.Add(name);ordered?.Add(name);
             }
@@ -117,28 +117,28 @@ namespace L4D2Desk
             Functions(sections,".publics",data,names,namesEnd,info.Publics);
             int start=I(data,ds),size=I(data,ds+4);
             int table=sections.TryGetValue(".pubvars",out v)?I(data,v):0,bytes=table!=0?I(data,v+4):0;
-            Assert(size>=12 && bytes>=0 && bytes<=8192*8 && bytes%8==0,"SMX 公共变量目录不完整。");
+            Assert(size>=12 && bytes>=0 && bytes<=8192*8 && bytes%8==0,Ui.T("SMX 公共变量目录不完整。"));
             int ofs=I(data,start+8),len=I(data,start);
-            Assert(ofs>=12 && ofs<=size && len>=0 && len<=size-ofs,"SMX 数据段范围不正确。");
+            Assert(ofs>=12 && ofs<=size && len>=0 && len<=size-ofs,Ui.T("SMX 数据段范围不正确。"));
             int content=start+ofs;
             Literals(data,content,len,info.Symbols);
             if(sections.TryGetValue(".code",out v))PluginWrites.Inspect(info,data,content,len,v,imports.ToArray());
             for(int i=table;i<table+bytes;i+=8)
             {
                 int name=I(data,i+4);
-                Assert(name>=0 && name<namesEnd-names,"SMX 变量名无效。");
+                Assert(name>=0 && name<namesEnd-names,Ui.T("SMX 变量名无效。"));
                 var key=CString(data,names+name,namesEnd);
                 bool ext=key.StartsWith("__ext_",StringComparison.Ordinal);
                 if(!ext && !key.StartsWith("__pl_",StringComparison.Ordinal))continue;
                 int ptr=I(data,i);
-                Assert(ptr>=0 && ptr<=len-(ext?16:12) && list.Count<256,"SMX 前置记录超出范围。");
+                Assert(ptr>=0 && ptr<=len-(ext?16:12) && list.Count<256,Ui.T("SMX 前置记录超出范围。"));
                 int file=I(data,content+ptr+4),flag=I(data,content+ptr+(ext?12:8));
-                Assert(file>=0 && file<len && (flag==0 || flag==1),"SMX 前置记录无效。");
+                Assert(file>=0 && file<len && (flag==0 || flag==1),Ui.T("SMX 前置记录无效。"));
                 string label=CString(data,content+file,content+len);
                 if(ext && label=="core")continue;
-                Assert(Regex.IsMatch(label,@"\A[a-zA-Z0-9_][a-zA-Z0-9_+.-]{0,119}\z") && !label.Contains(".."),"SMX 前置名称不受支持。");
+                Assert(Regex.IsMatch(label,@"\A[a-zA-Z0-9_][a-zA-Z0-9_+.-]{0,119}\z") && !label.Contains(".."),Ui.T("SMX 前置名称不受支持。"));
                 int lib=I(data,content+ptr);
-                Assert(lib>=0 && lib<len,"SMX 库标识超出范围。");
+                Assert(lib>=0 && lib<len,Ui.T("SMX 库标识超出范围。"));
                 var id=CString(data,content+lib,content+len);
                 if(!Regex.IsMatch(id,@"\A[A-Za-z0-9_.+-]{1,100}\z"))id="";
                 list.Add(new SmxNeed(label,flag==1,ext,id,ext?"扩展声明":"库声明"));
@@ -147,7 +147,7 @@ namespace L4D2Desk
             // that the audited provider actually publishes, never an arbitrary WH_ prefix.
             var forward=info.Publics.FirstOrDefault(n=>WeaponForwards.Contains(n));
             if(forward!=null && !info.Registers("WeaponHandling"))
-                list.Add(new SmxNeed("WeaponHandling.smx",true,false,"WeaponHandling",forward+" 回调"));
+                list.Add(new SmxNeed("WeaponHandling.smx",true,false,"WeaponHandling",forward+Ui.T(" 回调")));
             return info;
         }
     }

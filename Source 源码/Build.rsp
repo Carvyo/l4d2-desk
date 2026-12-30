@@ -10,9 +10,12 @@
 /warn:4
 /warnaserror+
 /lib:C:\Windows\Microsoft.NET\Framework64\v4.0.30319,C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF
-/r:mscorlib.dll,System.dll,System.Core.dll,System.IO.Compression.dll,System.Xaml.dll,System.Xml.dll,System.Drawing.dll,System.Windows.Forms.dll,PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Security.dll
+/r:mscorlib.dll,System.dll,System.Core.dll,System.IO.Compression.dll,System.Xaml.dll,System.Xml.dll,System.Drawing.dll,System.Windows.Forms.dll,PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Security.dll,System.Net.Http.dll,System.Runtime.Serialization.dll
 /resource:"Source 源码\Shell.xaml",Shell.xaml
 /resource:"Source 源码\Help.txt",Help.txt
+/resource:"Source 源码\Help.en.txt",Help.en.txt
+/resource:"Source 源码\UI\English.tsv",English.tsv
+"Source 源码\UI\UiText.cs"
 /resource:"Source 源码\Features\Horde.nut",Horde.nut
 /resource:"Source 源码\Catalog\LegacyCatalog.tsv",LegacyCatalog.tsv
 /resource:"Source 源码\Catalog\Install.tsv",Install.tsv
@@ -62,6 +65,12 @@
 "Source 源码\Plugins\SmxNeeds.cs"
 "Source 源码\Plugins\PluginWrites.cs"
 "Source 源码\Plugins\PluginCatalog.cs"
+"Source 源码\Plugins\PluginSources.cs"
+"Source 源码\Changes\PluginArchive.cs"
+"Source 源码\Changes\ArchiveReader.cs"
+"Source 源码\UI\ImportSource.cs"
+"Source 源码\UI\Updates.cs"
+"Source 源码\Changes\SevenPlan.cs"
 "Source 源码\Plugins\PluginSetup.cs"
 "Source 源码\UI\Installation.cs"
 "Source 源码\UI\GeneratedFiles.cs"

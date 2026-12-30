@@ -25,7 +25,7 @@ namespace L4D2Desk
         internal string Steam64=>(IndividualBase+Id).ToString(Invariant);
         internal string Mask=>"•••• "+Steam64.Substring(Steam64.Length-4);
         internal bool Current,Played;
-        internal string Hint=>Current?"Steam 当前账号":Played?"有 L4D2 记录":"本机 Steam 目录";
+        internal string Hint=>Current?Ui.T("Steam 当前账号"):Played?Ui.T("有 L4D2 记录"):Ui.T("本机 Steam 目录");
         public override string ToString()=>Hint+"    "+Mask;
         private SteamIdentity(uint value){Id=value;}
         internal static SteamIdentity From(ulong number)=>number>0 && number<UInt32.MaxValue?new SteamIdentity((uint)number):null;
@@ -103,18 +103,18 @@ namespace L4D2Desk
                 result.Accounts.Sort((a,b)=>a.Current!=b.Current?b.Current.CompareTo(a.Current):
                     a.Played!=b.Played?b.Played.CompareTo(a.Played):a.Id.CompareTo(b.Id));
                 result.uncertain=active!=0 && !result.Accounts.Any(x=>x.Current);
-                if(result.uncertain)result.Status="当前账号未匹配，请手动核对。";
-                else if(limited)result.Status="候选账号较多，仅列出前 128 项。请核对或手动填写。";
-                else if(result.Accounts.Any(x=>x.Current))result.Status="按本机 Steam 运行信息匹配，请核对账号。";
+                if(result.uncertain)result.Status=Ui.T("当前账号未匹配，请手动核对。");
+                else if(limited)result.Status=Ui.T("候选账号较多，仅列出前 128 项。请核对或手动填写。");
+                else if(result.Accounts.Any(x=>x.Current))result.Status=Ui.T("按本机 Steam 运行信息匹配，请核对账号。");
                 else if(result.Accounts.Count==1 && result.Accounts[0].Played)
-                    result.Status="有 L4D2 记录，当前登录状态未知。";
-                else if(result.Accounts.Count!=0)result.Status="从本机记录中选择要用的账号。";
-                else result.Status="未找到本机账号，可手动输入 Steam ID。";
+                    result.Status=Ui.T("有 L4D2 记录，当前登录状态未知。");
+                else if(result.Accounts.Count!=0)result.Status=Ui.T("从本机记录中选择要用的账号。");
+                else result.Status=Ui.T("未找到本机账号，可手动输入 Steam ID。");
             }
             catch(Exception)
             {
                 result.Accounts.Clear();
-                result.Status="未读取到 Steam 目录，可手动输入。";
+                result.Status=Ui.T("未读取到 Steam 目录，可手动输入。");
             }
             return result;
         }

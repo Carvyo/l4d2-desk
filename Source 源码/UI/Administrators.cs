@@ -24,7 +24,7 @@ namespace L4D2Desk
         bool AdminDirty=>admins!=null && admins.Editable && !changingAdmin && (editing==null || editing.Writable) &&
             ((editing==null && Field("AdminInput").Text.Trim().Length!=0) ||
             initialRights!=currentRights || initialLevel!=Field("AdminLevel").Text);
-        bool CanLeaveAdmin()=>!AdminDirty || Confirm("切换账号","当前管理员草稿还没有保存。要放弃这份草稿并切换吗？");
+        bool CanLeaveAdmin()=>!AdminDirty || Confirm(Ui.T("切换账号"),Ui.T("当前管理员草稿还没有保存。要放弃这份草稿并切换吗？"));
 #if VERIFICATION
         internal Func<LocalSteam> TestSteam { get;set; }
 #endif
@@ -101,7 +101,7 @@ namespace L4D2Desk
             var box=Box("SteamUsers");
             box.ItemsSource=list.Accounts;box.SelectedItem=list.Suggested;box.IsEnabled=list.Accounts.Count>0;
             Text("LocalStatus").Text=list.Status;
-            Text("SelectSteamHint").Text=list.Accounts.Count==0?"暂无本机账号":"选择本机账号";
+            Text("SelectSteamHint").Text=list.Accounts.Count==0?Ui.T("暂无本机账号"):Ui.T("选择本机账号");
             changingAdmin=false;
             PaintIdentity();
         }
@@ -143,13 +143,13 @@ namespace L4D2Desk
             list.ItemsSource=admins.Records.OrderBy(x=>x.Account.Id).ToArray();
             string count=admins.Editable?admins.Records.Count.ToString():"";
             Text("AdminCount").Text=count=="0"?"":count;
-            Text("AdminRosterCount").Text="管理员名单"+(count==""?"":"   "+count);
-            Text("AdminProtected").Text=admins.Hidden+" 条其他身份记录已隐藏";
+            Text("AdminRosterCount").Text=Ui.T("管理员名单")+(count==""?"":"   "+count);
+            Text("AdminProtected").Text=admins.Hidden+Ui.T(" 条其他身份记录已隐藏");
             Text("AdminProtected").Visibility=Show(admins.Hidden!=0);
-            Text("NoAdmins").Text=admins.Editable?"还没有 Steam 管理员\n从右侧添加第一个账号":"暂时无法读取名单";
+            Text("NoAdmins").Text=admins.Editable?Ui.T("还没有 Steam 管理员\n从右侧添加第一个账号"):Ui.T("暂时无法读取名单");
             Text("NoAdmins").Visibility=Show(admins.Records.Count==0);
-            var roles=new List<string>{"基础管理   ·   管理菜单","日常管理   ·   踢出、聊天、投票","房主   ·   完整权限","自定义   ·   逐项选择"};
-            roles.AddRange(admins.Groups.Select(g=>"权限组   ·   "+g.Name));
+            var roles=new List<string>{Ui.T("基础管理   ·   管理菜单"),Ui.T("日常管理   ·   踢出、聊天、投票"),Ui.T("房主   ·   完整权限"),Ui.T("自定义   ·   逐项选择")};
+            roles.AddRange(admins.Groups.Select(g=>Ui.T("权限组   ·   ")+g.Name));
             Box("AdminRole").ItemsSource=roles;
             var flags=Get<UniformGrid>("AdminFlags");
             foreach(var flag in admins.Definitions.Where(x=>x.Key!="root"))
@@ -161,7 +161,7 @@ namespace L4D2Desk
                 row.Children.Add(label);
                 row.Children.Add(new TextBlock {Text=flag.Label,FontSize=13,VerticalAlignment=VerticalAlignment.Center});
                 var option=new CheckBox {Content=row,Tag=flag.Letter,MinHeight=34,VerticalContentAlignment=VerticalAlignment.Center,
-                    ToolTip=flag.Letter+"   "+flag.Label+"   ·   "+flag.Key+(flag.Sensitive?"（高权限）":"")};
+                    ToolTip=flag.Letter+"   "+flag.Label+"   ·   "+flag.Key+(flag.Sensitive?Ui.T("（高权限）"):"")};
                 rightsBoxes.Add(flag.Letter,option);flags.Children.Add(option);
                 option.Click+=delegate {
                     if(changingAdmin || !flags.IsEnabled)return;
@@ -192,9 +192,9 @@ namespace L4D2Desk
             int index=inherited>=0?4+inherited:currentRights==BaseFlags?0:currentRights==DailyFlags?1:
                 RootFlags!="" && currentRights.Contains(RootFlags)?2:3;
             Box("AdminRole").SelectedIndex=row!=null && !row.Writable || !admins.Editable?-1:index;
-            Text("AdminHeading").Text=!admins.Editable?"管理员设置":row==null?"添加管理员":row.Writable?"编辑管理员":"查看管理员";
+            Text("AdminHeading").Text=!admins.Editable?Ui.T("管理员设置"):row==null?Ui.T("添加管理员"):row.Writable?Ui.T("编辑管理员"):Ui.T("查看管理员");
             Text("AdminDocument").Text="SourceMod   /   "+(row?.Source??"admins_simple.ini");
-            Text("AdminReason").Text=!admins.Editable?admins.Problem+"  本机身份仍可复制。":row?.Lock??"";
+            Text("AdminReason").Text=!admins.Editable?admins.Problem+Ui.T("  本机身份仍可复制。"):row?.Lock??"";
             Get<Border>("AdminAdvice").Visibility=Show(Text("AdminReason").Text!="");
             Button("AddAdmin").IsEnabled=admins.Editable;
             var doc=Path.Combine(data.Root,AdminFile.DirectoryKey,row?.Source??"admins_simple.ini");
@@ -234,10 +234,10 @@ namespace L4D2Desk
             bool valid=AdminFile.ValidLevel(level);
             Text("AdminInputHint").Visibility=Show(entry=="");
             Button("OpenExistingAdmin").Visibility=Show(conflict);
-            Text("AdminParsed").Text=conflict?"此账号已在名单里，不能重复添加。":
-                entry==""?"支持 UID、SteamID2、SteamID3、SteamID64。请勿使用临时 #userid。":
-                target==null?"无法识别，请检查账号格式和数字范围。":
-                target.Steam3+"    ·    "+target.Steam64+(MyAccount?.Id==target.Id?"    ·    本机匹配":"");
+            Text("AdminParsed").Text=conflict?Ui.T("此账号已在名单里，不能重复添加。"):
+                entry==""?Ui.T("支持 UID、SteamID2、SteamID3、SteamID64。请勿使用临时 #userid。"):
+                target==null?Ui.T("无法识别，请检查账号格式和数字范围。"):
+                target.Steam3+"    ·    "+target.Steam64+(MyAccount?.Id==target.Id?Ui.T("    ·    本机匹配"):"");
             Text("AdminParsed").SetResourceReference(TextBlock.ForegroundProperty,conflict?"Accent":entry!="" && target==null?"Danger":target!=null?"Positive":"Quiet");
             bool rootRole=writable && RootFlags!="" && currentRights.Contains(RootFlags) && !currentRights.StartsWith("@");
             var group=admins.Groups.FirstOrDefault(g=>"@"+g.Name==currentRights);
@@ -247,18 +247,18 @@ namespace L4D2Desk
             var panel=Get<UniformGrid>("AdminFlags");
             panel.IsEnabled=writable && !rootRole && group==null;
             foreach(var item in rightsBoxes)item.Value.IsChecked=writable && (all || effective.Contains(item.Key));
-            Text("FlagCount").Text=all?"全部权限":group!=null?"继承权限组":"已选 "+rightsBoxes.Count(x=>x.Value.IsChecked==true);
+            Text("FlagCount").Text=all?Ui.T("全部权限"):group!=null?Ui.T("继承权限组"):Ui.T("已选 ")+rightsBoxes.Count(x=>x.Value.IsChecked==true);
             Get<Grid>("RolePick").IsEnabled=writable;
-            Text("AdminRoleHint").Text=!writable?"这条记录的权限由配置文件管理。":
-                !valid?"免疫等级应为 0 至 999 的整数。":currentRights==""?"请勾选至少一项权限。":
-                elevated?"高权限   ·   "+admins.Describe(currentRights)+"，请确认只授予可信账号。":
-                currentRights==BaseFlags?"基础管理仅提供通用权限。踢出、封禁等操作需要另选相应权限。":
+            Text("AdminRoleHint").Text=!writable?Ui.T("这条记录的权限由配置文件管理。"):
+                !valid?Ui.T("免疫等级应为 0 至 999 的整数。"):currentRights==""?Ui.T("请勾选至少一项权限。"):
+                elevated?Ui.T("高权限   ·   ")+admins.Describe(currentRights)+Ui.T("，请确认只授予可信账号。"):
+                currentRights==BaseFlags?Ui.T("基础管理仅提供通用权限。踢出、封禁等操作需要另选相应权限。"):
                 admins.Describe(currentRights);
             bool warning=elevated || !valid || currentRights=="";
             Get<Border>("RightsBand").SetResourceReference(Border.BackgroundProperty,warning?"Warm":"Blue");
             Text("AdminRoleHint").SetResourceReference(TextBlock.ForegroundProperty,warning?"Accent":"Info");
             var code=valid && currentRights!=""?(level=="0"?"":level+":")+currentRights:"";
-            Text("AdminFooterSummary").Text=!writable?"仅查看":editing!=null?"":code==""?"请核对权限":"权限代码   "+code;
+            Text("AdminFooterSummary").Text=!writable?Ui.T("仅查看"):editing!=null?"":code==""?Ui.T("请核对权限"):Ui.T("权限代码   ")+code;
             Button("ApplyAdmin").IsEnabled=CanWrite && writable && !conflict && target!=null && code!="" && AdminDirty;
             Button("RevokeAdmin").Visibility=Show(editing!=null && writable);
             Button("RevokeAdmin").IsEnabled=CanWrite && editing!=null && writable;

@@ -10,7 +10,7 @@ using System.Threading;
 
 namespace L4D2Desk
 {
-    internal static class LegacyScanner
+    internal static partial class LegacyScanner
     {
         private const string Sm = @"left4dead2\addons\sourcemod\";
         private const string Plugins = Sm + @"plugins\";
@@ -31,39 +31,40 @@ namespace L4D2Desk
             try
             {
                 if (!Regex.IsMatch(root, @"^[A-Za-z]:\\") || new DriveInfo(root.Substring(0, 3)).DriveType == DriveType.Network)
-                    throw new IOException("需要本地游戏根目录");
+                    throw new IOException(Ui.T("需要本地游戏根目录"));
                 Check(Path.Combine(root, "left4dead2"), true);
             }
             catch (Exception ex) when (Recoverable(ex))
             {
-                result.Warnings.Add("无法安全访问游戏目录：" + ex.Message);
+                result.Warnings.Add(Ui.T("无法安全访问游戏目录：") + ex.Message);
                 return;
             }
             var scan = new Session(root, result, progress, token);
             try { scan.Packages(); }
-            catch (Exception ex) when (Recoverable(ex)) { result.Warnings.Add("旧库读取中断：" + ex.Message); }
+            catch (Exception ex) when (Recoverable(ex)) { result.Warnings.Add(Ui.T("旧库读取中断：") + ex.Message); }
             if(!string.IsNullOrWhiteSpace(result.LibraryRequest))
             {
                 try { scan.OutsidePackages(); }
                 catch(Exception ex) when(Recoverable(ex) || ex is InvalidDataException)
                 {
+                    result.Dispose();
                     result.LibraryProblem=Library.Clean(ex.Message,160);
-                    result.Warnings.Add("外部插件库不可用。"+result.LibraryProblem);
+                    result.Warnings.Add(Ui.T("外部插件库不可用。")+result.LibraryProblem);
                 }
             }
             scan.PluginsOnDisk();
         }
 
-        internal static string OutsidePath(string value,string root)
+        internal static string OutsidePath(string value,string root,bool? directory=true)
         {
             string input=(value??"").Trim().Trim('"').Replace('/','\\');
             if(!Regex.IsMatch(input,@"^[a-zA-Z]:\\") || input.IndexOf(':',2)>=0 ||
                 new DriveInfo(input.Substring(0,3)).DriveType!=DriveType.Fixed)
-                throw new IOException("请选择本机固定磁盘上的插件库文件夹。");
+                throw new IOException(Ui.T("请选择本机固定磁盘上的插件库文件夹。"));
             string folder=Path.GetFullPath(input).TrimEnd('\\');
             if(folder.Length<4 || (folder+"\\").StartsWith(root+"\\",CI) || (root+"\\").StartsWith(folder+"\\",CI))
-                throw new IOException("外部库需与游戏目录分开。游戏内的 JS-MODS 已自动扫描。");
-            Check(folder,true);
+                throw new IOException(Ui.T("外部库需与游戏目录分开。游戏内的 JS-MODS 已自动扫描。"));
+            Check(folder,directory);
             return folder;
         }
 
@@ -86,17 +87,18 @@ namespace L4D2Desk
 
         // Check from the volume down, never probing a descendant through a known junction.
         // All callers construct paths from checked directory entries, not from manifest paths.
-        private static void Check(string path, bool directory)
+        private static void Check(string path, bool? directory)
         {
             string current = path.Substring(0, 3);
             foreach (string part in path.Substring(3).Split('\\'))
             {
-                if (!Component(part)) throw new IOException("不安全的路径分段");
+                if (!Component(part)) throw new IOException(Ui.T("不安全的路径分段"));
                 current = Path.Combine(current, part);
                 FileAttributes a = File.GetAttributes(current);
-                if ((a & FileAttributes.ReparsePoint) != 0) throw new IOException("跳过重解析点：" + current);
-                if (((a & FileAttributes.Directory) != 0) != (directory || current.Length < path.Length))
-                    throw new IOException("文件与目录类型不符：" + current);
+                if ((a & FileAttributes.ReparsePoint) != 0) throw new IOException(Ui.T("跳过重解析点：") + current);
+                bool isFolder=(a & FileAttributes.Directory)!=0;
+                if (current.Length<path.Length?!isFolder:directory.HasValue && isFolder!=directory.Value)
+                    throw new IOException(Ui.T("文件与目录类型不符：") + current);
             }
         }
 
@@ -146,7 +148,7 @@ namespace L4D2Desk
 
             private void Warn(string path, Exception ex)
             {
-                result.Warnings.Add("未能核对 " + path + "：" + ex.Message);
+                result.Warnings.Add(Ui.T("未能核对 ") + path + Ui.T("：") + ex.Message);
             }
 
             private string Text(string path)
@@ -157,7 +159,7 @@ namespace L4D2Desk
                     Check(path, false);
                     using (var input = new BinaryReader(File.OpenRead(path)))
                     {
-                        if (input.BaseStream.Length > 4 * 1024 * 1024) throw new IOException("旧索引或日志过大");
+                        if (input.BaseStream.Length > 4 * 1024 * 1024) throw new IOException(Ui.T("旧索引或日志过大"));
                         byte[] bytes = input.ReadBytes((int)input.BaseStream.Length);
                         if (bytes.Length >= 2 && bytes[0] == 255 && bytes[1] == 254) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
                         if (bytes.Length >= 2 && bytes[0] == 254 && bytes[1] == 255) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
@@ -199,7 +201,7 @@ namespace L4D2Desk
                 foreach (string candidate in configured ? new[] { name.Trim('"') } : new[] { "JS-MODS", "MODS" })
                 {
                     if (!Component(candidate) || ExcludedDirs.Contains(candidate) || Ignore.Equals(candidate, "left4dead2"))
-                        throw new IOException("旧库位置必须是游戏根目录内独立的一级子目录");
+                        throw new IOException(Ui.T("旧库位置必须是游戏根目录内独立的一级子目录"));
                     string path = Path.Combine(root, candidate);
                     try { Check(path, true); return path; }
                     catch (Exception ex) when (!configured && Missing(ex)) { }
@@ -218,11 +220,11 @@ namespace L4D2Desk
                 foreach (DirectoryInfo dir in packages)
                 {
                     token.ThrowIfCancellationRequested();
-                    progress?.Invoke("旧库核对  " + (++number) + " / " + packages.Length + "  ·  " + dir.Name);
+                    progress?.Invoke(Ui.T("旧库核对  ") + (++number) + " / " + packages.Length + "  ·  " + dir.Name);
                     try
                     {
                         if (!Component(dir.Name) || (dir.Attributes & FileAttributes.ReparsePoint) != 0)
-                            throw new IOException("跳过链接或异常目录名");
+                            throw new IOException(Ui.T("跳过链接或异常目录名"));
                         string value;
                         int order;
                         string serial = index.TryGetValue(dir.Name, out value) && int.TryParse(value, out order) ? order.ToString() : null;
@@ -238,14 +240,14 @@ namespace L4D2Desk
             // leave any locally managed package, including its recorded state, in charge.
             internal void OutsidePackages()
             {
-                string selected=OutsidePath(result.LibraryRequest,root);
-                string nested=Path.Combine(selected,"JS-MODS");
-                if(SafeFiles.Exists(nested) && Directory.Exists(nested))selected=OutsidePath(nested,root);
+                string selected=ResolveSource(result,progress,token);
                 var local=new HashSet<string>(result.Items.Where(x=>x.Source=="JSGME").Select(x=>x.Id),Ignore);
                 if(result.LegacyFolder!="")
                     local.UnionWith(Section(result.LegacyFolder,"[MODS]").Keys);
                 var found=new List<DirectoryInfo>();
-                foreach(var dir in new DirectoryInfo(selected).EnumerateDirectories())
+                var candidates=result.OnlyPackage==""?new DirectoryInfo(selected).EnumerateDirectories():
+                    new[]{new DirectoryInfo(Path.Combine(selected,result.OnlyPackage))};
+                foreach(var dir in candidates)
                 {
                     token.ThrowIfCancellationRequested();
                     if(dir.Name.StartsWith("!",CI) || !Component(dir.Name) || ExcludedDirs.Contains(dir.Name) ||
@@ -258,23 +260,23 @@ namespace L4D2Desk
                              Text(Path.Combine(result.LegacyFolder,"!INSTLOGS",dir.Name+" install.log"))!=null))
                         { result.ShadowedPackages++;continue; }
                         found.Add(dir);
-                        if(found.Count>1024)throw new InvalidDataException("一次最多选择含 1024 个插件包的目录。");
+                        if(found.Count>1024)throw new InvalidDataException(Ui.T("一次最多选择含 1024 个插件包的目录。"));
                     }
                     catch(Exception ex) when(Missing(ex)){}
                     catch(Exception ex) when(Recoverable(ex)){Warn(dir.FullName,ex);}
                 }
                 if(found.Count==0 && result.ShadowedPackages==0)
-                    throw new IOException("没有找到插件包。请选择包含多个插件文件夹的 JS-MODS 目录。");
+                    throw new IOException(Ui.T("未找到插件包。请选择整合包、JS-MODS、插件目录或其中的 left4dead2。"));
                 result.PackageLibrary=selected;
                 foreach(var dir in found.OrderBy(x=>x.Name,Ignore))
                 {
                     token.ThrowIfCancellationRequested();
-                    progress?.Invoke("核对外部插件库  "+(result.OutsidePackages+1)+" / "+found.Count+"  ·  "+dir.Name);
+                    progress?.Invoke(Ui.T("核对外部插件库  ")+(result.OutsidePackages+1)+" / "+found.Count+"  ·  "+dir.Name);
                     try { Package(dir,null,null,true); }
                     catch(Exception ex) when(Recoverable(ex)){Warn(dir.FullName,ex);}
                 }
                 if(result.OutsidePackages==0 && result.ShadowedPackages==0)
-                    throw new IOException("此处没有识别出可用的 Windows 安装包，请检查插件库层级。");
+                    throw new IOException(Ui.T("此处没有识别出可用的 Windows 安装包，请检查插件库层级。"));
             }
 
             // Only enumerate package trees and the actual plugins directory. Entries skipped
@@ -297,8 +299,8 @@ namespace L4D2Desk
                             string rel = item.FullName.Substring(start.Length + 1);
                             if (!Component(item.Name) || (item.Attributes & FileAttributes.ReparsePoint) != 0)
                             {
-                                skipped.Add(rel + "  ·  已跳过链接或异常路径");
-                                result.Warnings.Add("已跳过链接或异常路径：" + item.FullName);
+                                skipped.Add(rel + Ui.T("  ·  已跳过链接或异常路径"));
+                                result.Warnings.Add(Ui.T("已跳过链接或异常路径：") + item.FullName);
                                 continue;
                             }
                             if (item is DirectoryInfo)
@@ -306,7 +308,7 @@ namespace L4D2Desk
                                 if (ExcludedDirs.Contains(item.Name) || (package && folder == start && !Ignore.Equals(item.Name, "left4dead2")))
                                 {
                                     // Stock packages may contain empty logs directories.
-                                    if (package && Directory.EnumerateFileSystemEntries(item.FullName).Any()) skipped.Add(rel + @"\  ·  范围外，未核验");
+                                    if (package && Directory.EnumerateFileSystemEntries(item.FullName).Any()) skipped.Add(rel + Ui.T(@"\  ·  范围外，未核验"));
                                     continue;
                                 }
                                 pending.Push(item.FullName);
@@ -317,7 +319,7 @@ namespace L4D2Desk
                     catch (Exception ex) when (Recoverable(ex))
                     {
                         if (!package && folder == start && Missing(ex)) break;
-                        skipped.Add((folder == start ? "." : folder.Substring(start.Length + 1)) + "  ·  目录未能读取");
+                        skipped.Add((folder == start ? "." : folder.Substring(start.Length + 1)) + Ui.T("  ·  目录未能读取"));
                         Warn(folder, ex);
                     }
                 }
@@ -394,18 +396,18 @@ namespace L4D2Desk
                     {
                         case Match.Equal:
                             same.Add(rel);
-                            state = "一致";
+                            state = Ui.T("一致");
                             if (!history && IsPlugin(rel))
                             {
-                                if (Disabled(rel)) { disabled++; state += " · 停用目录"; }
-                                else { regular++; state += " · 常规目录"; }
+                                if (Disabled(rel)) { disabled++; state += Ui.T(" · 停用目录"); }
+                                else { regular++; state += Ui.T(" · 常规目录"); }
                             }
                             if (!history && vpk == null && rel.EndsWith(".vpk", CI) && Ignore.Equals(Path.GetDirectoryName(rel), @"left4dead2\addons"))
                                 vpk = Path.Combine(root, rel);
                             break;
-                        case Match.Absent: absent++; state = "目标缺失"; break;
-                        case Match.Different: different++; state = "内容不同"; break;
-                        default: unknown++; state = "未核验"; break;
+                        case Match.Absent: absent++; state = Ui.T("目标缺失"); break;
+                        case Match.Different: different++; state = Ui.T("内容不同"); break;
+                        default: unknown++; state = Ui.T("未核验"); break;
                     }
                     lines.Add(rel + "  ·  " + state);
                 }
@@ -430,18 +432,18 @@ namespace L4D2Desk
                     files.Any(f => f.EndsWith(".cfg", CI)) ? "配置" : "其他";
                 string status = history ? "Linux 历史线索" : full ? "完全匹配" : same.Count > 0 ? "部分匹配" :
                     unknown > 0 || files.Count == 0 ? "未能核验" : different > 0 ? "内容不同" : recorded ? "记录待核对" : "旧库候选";
-                string evidence = "JSGME 旧包：" + name + "\n[MODS] " + (serial == null ? "未见有效序号" : "序号 " + serial) +
-                    "  ·  " + (log == null ? "未见可读安装日志" : "安装日志与包内路径相符 " + logHits + " / " + logged.Count + " 条") +
-                    "\n同路径、长度及 SHA-256 一致 " + same.Count + " / " + lines.Count + " 项" +
-                    "  ·  缺少 " + absent + "  ·  不同 " + different + "  ·  未核验 " + unknown + "。";
-                if(outside)evidence="外部插件库  ·  "+dir.FullName+"\n同路径、长度及 SHA-256 一致 "+same.Count+" / "+lines.Count+" 项"+
-                    "  ·  缺少 "+absent+"  ·  不同 "+different+"  ·  未核验 "+unknown+"。";
-                if (regular + disabled > 0) evidence += "\n匹配 SMX：常规目录 " + regular + "，停用目录 " + disabled + "。";
-                evidence += history ? "\nLinux 平台发行记录仅作历史线索，不计入当前 Windows 平台或插件归属。" : "\n文件一致不代表已在游戏中加载。";
+                string evidence = Ui.T("JSGME 旧包：") + name + "\n[MODS] " + (serial == null ? Ui.T("未见有效序号") : Ui.T("序号 ") + serial) +
+                    "  ·  " + (log == null ? Ui.T("未见可读安装日志") : Ui.T("安装日志与包内路径相符 ") + logHits + " / " + logged.Count + Ui.T(" 条")) +
+                    Ui.T("\n同路径、长度及 SHA-256 一致 ") + same.Count + " / " + lines.Count + Ui.T(" 项") +
+                    Ui.T("  ·  缺少 ") + absent + Ui.T("  ·  不同 ") + different + Ui.T("  ·  未核验 ") + unknown + Ui.T("。");
+                if(outside)evidence=Ui.T("外部插件库  ·  ")+dir.FullName+Ui.T("\n同路径、长度及 SHA-256 一致 ")+same.Count+" / "+lines.Count+Ui.T(" 项")+
+                    Ui.T("  ·  缺少 ")+absent+Ui.T("  ·  不同 ")+different+Ui.T("  ·  未核验 ")+unknown+Ui.T("。");
+                if (regular + disabled > 0) evidence += Ui.T("\n匹配 SMX：常规目录 ") + regular + Ui.T("，停用目录 ") + disabled + Ui.T("。");
+                evidence += history ? Ui.T("\nLinux 平台发行记录仅作历史线索，不计入当前 Windows 平台或插件归属。") : Ui.T("\n文件一致不代表已在游戏中加载。");
                 result.Items.Add(new Entry
                 {
                     Title = name, Category = category, Source = "JSGME", Status = status, Id = name, OutsideLibrary=outside,
-                    Description = (outside?"来自外部插件库  ·  ":"来自 JSGME 旧库：") + name, Evidence = evidence, Path = vpk ?? dir.FullName,
+                    Description = (outside?Ui.T("来自外部插件库  ·  "):Ui.T("来自 JSGME 旧库：")) + name, Evidence = evidence, Path = vpk ?? dir.FullName,
                     Files = string.Join("\n", lines), Tags = name + " " + string.Join(" ", files.Select(f => Path.GetFileName(f)).Distinct(Ignore)),
                     Deployed = full, LegacyPayload = files.ToArray(), LegacyRecorded=recorded, LegacyIncomplete=lines.Count!=files.Count,
                     Attention = !history && ((!full && (recorded || same.Count > 0 || unknown > 0 || files.Count == 0)) ||
@@ -465,7 +467,7 @@ namespace L4D2Desk
             internal void PluginsOnDisk()
             {
                 token.ThrowIfCancellationRequested();
-                progress?.Invoke("反查 SourceMod 常规与停用目录…");
+                progress?.Invoke(Ui.T("反查 SourceMod 常规与停用目录…"));
                 string start = Path.Combine(root, Plugins.TrimEnd('\\'));
                 foreach (string name in Tree(start, false, new List<string>()))
                 {
@@ -477,9 +479,9 @@ namespace L4D2Desk
                     var file = new Entry
                     {
                         Title = Path.GetFileName(name), Category = "插件", Source = "本地", Status = state,
-                        Description = "SourceMod 插件，旧包归属待确认。", Id = rel, Path = Path.Combine(root, rel),
-                        Files = rel + "  ·  " + state, Tags = name + " SourceMod SMX", Deployed = true, Attention = true,
-                        Evidence = "未在可核验的 Windows 旧包中找到同路径、同内容的文件。目录位置不代表实际加载状态。"
+                        Description = Ui.T("SourceMod 插件，旧包归属待确认。"), Id = rel, Path = Path.Combine(root, rel),
+                        Files = rel + "  ·  " + Ui.T(state), Tags = name + " SourceMod SMX", Deployed = true, Attention = true,
+                        Evidence = Ui.T("未在可核验的 Windows 旧包中找到同路径、同内容的文件。目录位置不代表实际加载状态。")
                     };
                     result.PluginFiles.Add(file);
                     if (!result.Matches.ContainsKey(rel)) result.Items.Add(file);

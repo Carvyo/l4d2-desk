@@ -262,8 +262,19 @@
         </Grid>
         <StackPanel x:Name="RailFooter" DockPanel.Dock="Bottom" Margin="0,10,0,17">
           <Grid Margin="4,0,0,9">
-            <TextBlock x:Name="Version" Style="{StaticResource Subtle}" Text="v0.14.3   ·   本地模式" Margin="7,0,0,0"/>
-            <Button x:Name="Theme" Style="{StaticResource Tool}" HorizontalAlignment="Right" Content="&#xE706;" ToolTip="切换到浅色模式"/>
+            <StackPanel x:Name="RailTools" Orientation="Horizontal" HorizontalAlignment="Center">
+              <Button x:Name="UpdateCheck" Style="{StaticResource Small}" Height="30" Padding="5,0" MinWidth="34" ToolTip="检查更新" AutomationProperties.Name="检查更新">
+                <StackPanel Orientation="Horizontal">
+                  <Grid Width="16" Height="17" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Ellipse x:Name="UpdateDot" Width="7" Height="7" Fill="{DynamicResource Gold}" Stroke="{DynamicResource Surface}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed"/>
+                  </Grid>
+                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.0" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="SwitchLanguage" Style="{StaticResource Small}" Padding="6,0" MinWidth="36" Height="30" FontSize="12" Content="English"/>
+              <Button x:Name="Theme" Style="{StaticResource Tool}" Content="&#xE706;" ToolTip="切换到浅色模式"/>
+            </StackPanel>
           </Grid>
           <Button x:Name="Launch" ToolTip="交给 Steam，沿用你的启动项。此入口不加载管理器的渲染桥和大尸潮增强。" MinHeight="42" Padding="0" Background="{DynamicResource Mint}" Foreground="{DynamicResource Positive}" IsEnabled="False">
             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="15"/><TextBlock x:Name="LaunchLabel" Text="Steam 启动" Margin="9,0,0,0"/></StackPanel>
@@ -412,7 +423,12 @@
         </Grid></Grid>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Grid.Column="2">
           <Button x:Name="Scan" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" Content="开始扫描" ToolTip="重新扫描游戏目录  (F5)" Margin="0,0,10,0" MinWidth="94" Height="38"/>
-          <Button x:Name="Import" Style="{StaticResource Primary}" ToolTip="选择独立 VPK、SMX 或 ZIP，也可直接拖入窗口" Height="38"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE710;" Margin="0,0,8,0"/><TextBlock Text="导入文件" VerticalAlignment="Center"/></StackPanel></Button>
+          <Button x:Name="ImportFolder" Height="38" AutomationProperties.Name="导入文件夹" ToolTip="识别插件文件夹，也可直接拖入窗口" Margin="0,0,8,0" Padding="10,0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}">
+            <StackPanel Orientation="Horizontal">
+              <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M2,9 L2,5 Q2,3 4,3 H9 L12,6 H20 Q22,6 22,8 V18 Q22,20 20,20 H4 Q2,20 2,18 Z M8.5,13 H15.5 M12,9.5 V16.5" StrokeThickness="1.8" Stroke="{Binding Foreground,RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
+              <TextBlock x:Name="FolderLabel" Text="导入文件夹" VerticalAlignment="Center" Margin="7,0,0,0"/></StackPanel>
+          </Button>
+          <Button x:Name="Import" Style="{StaticResource Primary}" ToolTip="选择 VPK、SMX、ZIP 或 7Z，也可将文件或文件夹拖入窗口" Height="38"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE710;" Margin="0,0,8,0"/><TextBlock Text="导入文件" VerticalAlignment="Center"/></StackPanel></Button>
         </StackPanel>
       </Grid>
       <DockPanel Grid.Row="2" LastChildFill="True">
@@ -808,7 +824,7 @@
             <Grid>
             <DockPanel x:Name="EnvironmentBar">
               <Button x:Name="SelectPackages" DockPanel.Dock="Right" Content="选择插件库…" Margin="8,0,0,0" VerticalAlignment="Center"/>
-              <Button x:Name="ExamineSmx" DockPanel.Dock="Right" Content="选择 SMX 文件…" ToolTip="检查电脑上的独立插件，确认后才安装" Margin="12,0,0,0" VerticalAlignment="Center"/>
+              <Button x:Name="ExamineSmx" DockPanel.Dock="Right" Content="选择文件…" ToolTip="选择 ZIP、7Z、SMX 或 VPK，预览后再安装" Margin="12,0,0,0" VerticalAlignment="Center"/>
               <Button x:Name="BaseOnly" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Foreground="{DynamicResource Info}" VerticalAlignment="Center" Content="只装平台" Margin="6,0,0,0"/>
               <Border x:Name="EnvBadge" DockPanel.Dock="Left" Width="40" Height="40" VerticalAlignment="Center" Background="{DynamicResource Blue}" CornerRadius="10" Margin="0,0,13,0">
                 <Viewbox Width="23" Height="23"><Canvas Width="24" Height="24">
@@ -828,11 +844,11 @@
                 <TextBlock x:Name="SourceHelp" Style="{StaticResource Subtle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
               </DockPanel>
               <DockPanel>
-                <Button x:Name="SourceApply" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="连接并扫描" Margin="8,0,0,0" MinWidth="102"/>
-                <Button x:Name="SourceBrowse" DockPanel.Dock="Right" Content="浏览…" Margin="8,0,0,0"/>
+                <Button x:Name="SourceApply" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="开始识别" Margin="8,0,0,0" MinWidth="102"/>
+                <Button x:Name="SourceBrowse" DockPanel.Dock="Right" Content="选文件夹…" Margin="8,0,0,0"/>
                 <Grid>
-                  <TextBox x:Name="PackagePath" MaxLength="1023" ToolTip="可直接粘贴文件夹路径，按回车连接"/>
-                  <TextBlock x:Name="PackageHint" Style="{StaticResource Subtle}" Text="选择或粘贴 JS-MODS 文件夹路径" VerticalAlignment="Center" Margin="12,0" IsHitTestVisible="False"/>
+                  <TextBox x:Name="PackagePath" MaxLength="1023" ToolTip="可粘贴文件或文件夹路径，按回车识别"/>
+                  <TextBlock x:Name="PackageHint" Style="{StaticResource Subtle}" Text="粘贴插件文件夹或文件路径" VerticalAlignment="Center" Margin="12,0" IsHitTestVisible="False"/>
                 </Grid>
               </DockPanel>
             </StackPanel>
@@ -876,7 +892,7 @@
             </Border>
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="22,19,22,18" x:Name="SetupCard">
               <Grid>
-                <TextBlock x:Name="SetupPlaceholder" Style="{StaticResource BodyText}" Text="选择本地插件，或打开一个 SMX 文件检查前置。" MaxWidth="290" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SetupPlaceholder" Style="{StaticResource BodyText}" Text="选择插件或拖入文件、文件夹，先检查前置，再预览安装。" MaxWidth="290" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <StackPanel x:Name="EmptySource" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12" MaxWidth="465">
                   <Border Background="{DynamicResource Blue}" Width="54" Height="54" CornerRadius="15" HorizontalAlignment="Center">
                     <Viewbox Width="27" Height="27" VerticalAlignment="Center" HorizontalAlignment="Center"><Canvas Width="24" Height="24">
@@ -884,10 +900,10 @@
                     </Canvas></Viewbox>
                   </Border>
                   <TextBlock x:Name="EmptySourceTitle" Text="添加你的第一个插件" TextAlignment="Center" FontWeight="SemiBold" FontSize="21" Margin="0,18,0,9"/>
-                  <TextBlock x:Name="EmptySourceHint" Text="选择本机的 JS-MODS 文件夹，或打开一个 SMX 文件。安装前会检查平台和必需前置。" TextAlignment="Center" TextWrapping="Wrap" Style="{StaticResource BodyText}" MaxWidth="390" Margin="0,0,0,20"/>
+                  <TextBlock x:Name="EmptySourceHint" Text="拖入插件文件夹、ZIP、7Z 或 SMX。整合包、JS-MODS 和包内的 left4dead2 都能识别，安装前会检查平台和必需前置。" TextAlignment="Center" TextWrapping="Wrap" Style="{StaticResource BodyText}" MaxWidth="390" Margin="0,0,0,20"/>
                   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button x:Name="SourceStart" Style="{StaticResource Primary}" Content="选择插件库…" Height="41" MinWidth="145" Margin="0,0,10,0"/>
-                    <Button x:Name="SourceSmx" Content="选择 SMX 文件…" Height="41" MinWidth="145" ToolTip="检查电脑上的独立插件，确认后才安装"/>
+                    <Button x:Name="SourceSmx" Content="选择文件…" Height="41" MinWidth="145" ToolTip="选择 ZIP、7Z、SMX 或 VPK，预览后再安装"/>
                   </StackPanel>
                   <TextBlock x:Name="SourcePlatform" Foreground="{DynamicResource Quiet}" TextAlignment="Center" FontSize="12.5" TextWrapping="Wrap" Margin="0,20,0,0"/>
                 </StackPanel>
@@ -972,7 +988,7 @@
           <TextBlock Grid.Column="2" x:Name="ConfigEmpty" Style="{StaticResource Subtle}" Text="此目录没有识别到可编辑的玩法配置。&#x0a;你仍可在游戏文件中查看配置目录。" HorizontalAlignment="Center" TextAlignment="Center" LineHeight="24"/>
         </Grid>
         <Grid x:Name="AdminsPage" Visibility="Collapsed">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="31*" MinWidth="291"/><ColumnDefinition Width="16"/><ColumnDefinition Width="69*"/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="291"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="14"/><RowDefinition MinHeight="84"/></Grid.RowDefinitions>
             <Border x:Name="IdentityCard" Style="{StaticResource Card}" Padding="17,13,15,14">
@@ -1361,7 +1377,7 @@
                   <Button x:Name="LabSwitch" Content="查看帧率" DockPanel.Dock="Right" Style="{StaticResource Small}" Foreground="{DynamicResource Info}" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="在帧率和尸潮统计之间切换，采样不受影响"/>
                   <TextBlock x:Name="RenderPoolLive" DockPanel.Dock="Right" Visibility="Collapsed" Foreground="{DynamicResource Positive}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="8,0,8,0"/>
                   <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{DynamicResource Accent}" FontSize="16" Margin="0,0,9,0"/>
-                  <TextBlock x:Name="RenderSafety" Foreground="{DynamicResource Accent}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Text="本局关闭 VAC，无法加入受保护的服务器。"/>
+                  <TextBlock x:Name="RenderSafety" Foreground="{DynamicResource Accent}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Text="本局仅限未启用 VAC 的服务器。"/>
                 </DockPanel>
               </Border>
               <Border x:Name="RenderRates" Visibility="Collapsed" Grid.Row="2" Style="{StaticResource Card}" Padding="19,12" Margin="0,14,0,0">

@@ -1,0 +1,376 @@
+L4D2 Desk 0.15.0    ·    Left 4 Dead 2 manager    ·    Windows x64
+
+【Getting started】
+Extract the portable package to a permanent, writable folder outside the game folder. Double-click L4D2Desk.exe. You need 64-bit Windows and .NET Framework 4.8 or a compatible version. The app is unsigned, so check where you downloaded it from.
+
+To change languages, save your drafts and finish any active operation or rendering session. Click 中文 in the lower left to switch to Simplified Chinese. To return to English, click English (EN in a narrow window). Confirm to restart the manager. Your choice in L4D2Desk-Data\language.txt next to the app overrides the package’s default language.
+
+The sidebar contains the tools you use most often. Expand More tools for Plugin files, Generated files, Legacy library, Imports, Game files, Settings and Admins. In a narrow window, hover over a sidebar icon to see its name.
+
+1    Check the path in the upper right. It should point to the folder containing left4dead2.exe. Click the folder icon to choose it if necessary. Browsing and previewing leave game files unchanged.
+
+2    After reinstalling the game, let Steam finish downloading and syncing. Open Install plugins and click Select library… to enter the path to your JS-MODS backup. Click Scan source or press Enter.
+
+If you already have plugins installed, open Presets → Use current setup first. Select Include settings, enter a name such as “Original setup” and click Save preset. This records the switches the manager can control and the settings it recognizes.
+
+3    In Library, search for a familiar mod. Click Enable or Disable near the lower right to preview the changes. Cancel to leave the preview. Before applying changes, close the game, any dedicated server and JSGME. Wait for Steam to finish downloading and syncing.
+
+Press F1 on any page for help. Click the version number or the refresh icon in the lower left to check for a stable release on GitHub. See Updates & data for downloads and daily checks.
+
+【Plugin dependencies】
+The manager automatically reads JS-MODS in your game folder or the package library specified by JSGME. For an external source, open Install plugins and click Select library… to enter a path. Click Scan source or press Enter. You can also use Choose folder… to browse or Choose file… to open an archive or an individual file.
+
+Drag in or select JS-MODS, its parent folder, a single package folder, the left4dead2 or addons folder inside the package, or a ZIP or 7z archive. If the manager suggests a nearby source, check the path before continuing. A typical layout is JS-MODS\PackageName\left4dead2\addons\sourcemod. Use a regular folder or file on a local fixed drive, separate from the game installation. If Windows lacks the system library needed for 7z, extract the archive yourself and select the resulting folder.
+
+The portable app includes a manifest for identifying packages. Third-party plugins are distributed separately. Only packages that match the trusted manifest qualify for a full package install. There is no force-install option. If a package fails verification, check its source, version and files before trying again.
+
+Manage library… lets you change or disconnect an external source. The manager saves the selection in L4D2Desk-Data next to the app. Connecting a library leaves the game unchanged. Keep the complete backup outside the game when testing a reinstall. You can leave JSGME’s activation records and old files there. A package in the game folder takes precedence over an external one with the same name.
+
+Reconnect the original source to manage full packages again. You can undo past changes without it. If you reinstall the game at the same path, test with a fresh copy of the portable app in a separate folder and keep the old history separate.
+
+In Install plugins, search for the feature you want. Review the dependencies on the right. Required components are included in the plan. For example, Map voting requires the native voting library, the native key/value library and Left 4 DHooks. A first install also includes the Windows versions of MetaMod and SourceMod. Choose Platform only to install just the framework.
+
+Install together    A complete matching package is available locally.
+Enable together    The manager verified a disabled plugin and can move it back into place.
+Ready    The requirement is already met. The manager will skip it.
+
+Optional components stay out of the plan. If packages are missing, files have changed or versions conflict, read the details, supply the missing local files or resolve duplicates, then press F5. The manager does not download plugins or dependencies automatically.
+
+Click Install & enable to see a summary. Expand the lists of files and new folders. Close the game, dedicated server and JSGME. Verify the source before checking the confirmation box. Platform components and extensions can contain DLLs. The manager preserves existing settings and leaves Steam launch options and administrator access unchanged. It does not start the game. Use Backups & undo to reverse the entire operation.
+
+For a trusted standalone plugin, click Choose file… and open the SMX. To identify dependencies, the manager examines library and extension declarations, known callbacks and interface references in the compiled file. It also checks local file fingerprints. A full package may also contain settings, translations, extensions and gamedata. Prefer the full package when a local match is available. If the platform is installed and you want to store several standalone SMX files for later, use Import at the top right of Library to import them as a batch.
+
+The check never runs the plugin. Undeclared dependencies loaded at runtime, version requirements, game updates and server launch options can all affect the result. Static checks cannot establish safety or confirm that a plugin loaded. After starting your server, run meta list, sm plugins list and sm exts list in the console. Consult the author’s instructions if needed. Before disabling a dependency, disable the plugins that use it.
+
+【Generated files】
+Click Generated files in Install plugins or Plugin files to inspect one plugin. You can also open More tools → Generated files and search by plugin name, file name, path or type. Press F5 to rescan the game.
+
+After the first successful install or switch of a supported plugin, the manager tries to record file sizes and modification times automatically. For existing plugins, click Snapshot before starting the game. Rescan after you exit, then filter by New since snapshot or Modified. New baseline starts a fresh comparison from the current state. Export any list you want to keep first. Your game files stay in place.
+
+Runtime    A file on disk matches a location where the SMX may write, such as a config file, a dated log or a points database. Check the path, linked plugin and reason for the match on the right. A path alone cannot identify the writer. Someone may have placed a file there manually before the snapshot.
+
+Bundled    The install history lists this path and the file still exists. The plugin may change it at runtime. Keep a copy if needed.
+
+Expected    The code suggests a path, but the scan found no file. In a pattern, ? stands for one digit and * for a variable part. File creation depends on whether the plugin loads, its settings and what triggers it.
+
+Unassigned    The file has changed since the last snapshot and its source is unclear. This can include files written by the game or other tools. Select All plugins to see them.
+
+Select an existing file and click Locate to highlight it in File Explorer, or click Copy path. Export list saves a CSV covering all categories under the current filters. It includes local paths, so keep it private.
+
+After uninstalling, click Leftovers or filter by Plugin removed to review linked files still on disk. The uninstall preview also lists linked files it will keep. Check and back up shared databases, player progress, logs and permissions before making changes. This page only reviews files.
+
+The scan covers common config and log folders under left4dead2, plus configs, data, gamedata, translations, logs and cache under addons\sourcemod. It also checks common data files directly in left4dead2 and addons\sourcemod. It skips links and executable files. The scan never runs a plugin. It collects a snapshot without monitoring processes continuously.
+
+Files in other folders, remote databases, paths assembled at runtime and writes by native extensions may be hard to trace. Snapshots can miss temporary writes and changes that leave both size and modification time intact.
+
+This snapshot is separate from the directory snapshot in Game files. The manager saves plugin-files.dat in a separate folder for each game installation under L4D2Desk-Data. The current Windows account protects the record, which contains only paths, sizes, times and plugin associations. If the manager reports that a game folder was recreated after a reinstall, take a new snapshot for that folder.
+
+【Choosing a mode】
+Use external rendering only on servers with VAC disabled. Before joining a VAC-protected server, exit the game to stop external rendering, wait for the original files to be restored, then launch normally through Steam. Closing the manager window alone keeps external rendering active for this run.
+
+Play on Steam in the lower left hands the launch to Steam. The manager adds no render bridge, VAC-disabling flags or modified launcher. Your Steam launch options still apply.
+
+The three modes on Launch & render all use a window and add -insecure for this run. Click Compare modes to review them. Choosing a mode only changes your selection. You still need to click the start button and confirm.
+
+Stock baseline    Keep the game’s own D3D9 renderer. Use this to investigate crashes in the same scene and record game address space. Bridge FPS readings are unavailable.
+
+64-bit D3D9    Send graphics commands to a separate process. A good starting point for local games with many high-resolution models and textures. No extra graphics package is needed.
+
+64-bit Vulkan    The external process uses DXVK to translate graphics commands. This can help you compare driver behavior. It requires the optional package. Test the frame rate in the same scene.
+
+The game itself stays 32-bit in all three modes. One drop-down selects the renderer. The next selects where to start. For regular play, choose Main menu and select your custom campaign in the game.
+
+Both external renderers save performance statistics in the background automatically. A busy disk can delay the live display. If the buffer fills, the manager skips some samples and tries to log how many it skipped. Frame counts and frame times continue to accumulate in memory.
+
+If the background writer fails to start, live logging stops for that run. The manager tries to save a summary on exit and marks the statistics as incomplete. During a normal exit, pending writes finish before shutdown. Wait for the manager to confirm restoration before closing it or starting another game.
+
+The manager checks the final writes from both the game and the renderer. If a log write fails, samples are lost or the statistics fail to close cleanly, restoring the game takes priority. You can review the available readings in Stability log. Incomplete runs are excluded from full-run comparisons and automatic horde matching. If this happens often, check free space and write permissions on the drives holding the game folder and the manager’s data folder.
+
+If the game exits normally but the renderer reports errors, Stability log lists the error count separately. These runs are also excluded from automatic comparisons.
+
+【HD textures on demand】
+In Launch & render, choose 64-bit D3D9 or 64-bit Vulkan and select HD textures on demand. This option is off by default and applies only to this run. You can keep your graphics settings and mods as they are. Play on Steam and Stock baseline ignore this option.
+
+On entering a level, the renderer keeps the textures needed for the initial view. Once the scene settles, it reads static DXT1, DXT3 and DXT5 textures from local and Workshop VPKs in the background. It checks each mip level against the data uploaded by the game. Only an exact match allows it to release an idle copy. Textures in use, dynamic resources, render targets, split archives and resources it cannot verify load as usual. Wait until the game exits before moving or updating mods.
+
+The renderer prepares textures likely to appear together. When you switch weapons or turn, it reads ahead for original textures needed by upcoming commands and looks for related textures in the same small mod package. If prefetching falls behind, it reads the originals synchronously at full quality. Turning suddenly or teleporting to a new area can still cause a brief pause.
+
+The background read queue holds up to 32 MiB. Prefetched originals account for up to 96 MiB of texture data. The renderer reserves a further one-sixth of the reclaimed data for spare textures, up to 24 MiB, and releases that space on scene changes. Actual RAM and video memory use also include driver overhead. Background disk activity may increase. If performance suffers, leave the option off for your next run.
+
+Hover over the texture readings during play for details.
+
+Prefetch hits    Counts textures prepared ahead of time and used, plus reads that finished in the background by the time a texture needed restoring.
+Sync loads    Counts reads directly from disk on the foreground thread.
+Max restore/frame    The longest time spent restoring textures in a single frame. A full frame also includes simulation, uploads and drawing.
+
+The amount freed is reclaimed texture data minus the space for spare textures. Check the renderer’s private bytes for actual process memory use.
+
+In Tools → Compare runs, choose two records with the same map, mods, resolution and graphics settings. Compare the share of frames over 33.33 ms and peak renderer private bytes. Texture readings accumulate from the beginning of the run through the end of capture. Older records remain readable, with dashes for missing fields. Use 0.14.0 or later for data folders containing the new prefetch records.
+
+【Horde boost】
+In Launch & render, select the renderer and starting location. Turn on Horde boost, click Start game and confirm. Horde boost is off by default and applies to one run. It stays active across map changes in the same process. Turning it on alone does not spawn infected, change the spawn cap or enable cheats. The 720 and 780 presets enable it automatically.
+
+The boost makes two temporary changes. It supports only verified Steam builds on Windows. Copies come from your local originals. The portable package contains no game files.
+
+•  The bone pool grows from 1 MiB to 4 MiB to hold more matrices for models updating at the same time. The manager reads left4dead2\bin\client.dll and places a temporary copy at left4dead2_dlc3\bin\client.dll. It will never overwrite an existing file there.
+
+•  The launcher’s default thread stack reserve grows from 1 MiB to 2 MiB to reduce stack exhaustion with many models on screen or during map changes. The initial commit stays at 4 KiB. The extra reserve uses some 32-bit address space. Threads with an explicit stack size may be unaffected. The manager temporarily replaces left4dead2.exe and keeps the original at bin\DeskRender\launcher-original.bin. It changes only the stack reserve and file checksum, then verifies the entire copy before launch.
+
+“4 MiB bone pool · 2 MiB stack · Loaded” means the manager checked the client module, launcher copy, original file and a 2 MiB region with a guard page in the running process. The figures describe configured capacity. Actual use varies, and some threads may keep their original stack sizes. If you see Boost pending, wait before increasing the load. Older records show only what was verified at the time. Stability log and Compare runs distinguish between boost configurations.
+
+After exiting, wait for restoration before launching again. If power fails, the recovery process is forcibly stopped or cleanup fails, open this version of the manager under the same Windows account. Use Launch & render → Restore originals. If files conflict, preserve the originals and check their source. Steam’s file verification may leave extra files in place.
+
+Map entities, effects, model complexity, scripts, memory and frame rate all have their own limits. To check for resource buildup, revisit the same map in the same process several times and compare readings after the scene settles. Total resources created includes resources already released. Watch for rising live resources and private memory alongside a shrinking largest free block.
+
+【Launch & render】
+Use external rendering only on servers with VAC disabled. Before joining a VAC-protected server, exit the game to stop external rendering, wait for the original files to be restored, then launch normally through Steam.
+
+Open Tools for Renderer test, Textures, Compare runs and this guide. Live readings appear as they become available after launch. For past sessions, open Stability log.
+
+External rendering is experimental. During game initialization, the bridge sends Direct3D 9 commands to a separate 64-bit process. This reduces pressure on the 32-bit client’s address space. The original engine still handles model logic, sound, maps and scripts. The game remains 32-bit and can still crash. Total memory and CPU use may rise. Frame rates vary by scene.
+
+1    Sign in to Steam, then close the game, any server and JSGME. To check the renderer, select Tools → Renderer test. It runs a temporary graphics test in the manager’s data folder, compares pixels, checks a 256 MiB test texture and deletes the test program when finished. Game files stay unchanged.
+
+2    Direct3D 9 is the default and uses the graphics interface built into Windows. Choose Main menu or the first chapter of Dead Center, then click Start game. External rendering uses -insecure -windowed -vulkan -novid for this run. Here, -vulkan selects the game’s loading path. The window title may say Vulkan. Check Graphics API in the manager during the run to see which interface is active.
+
+VAC is disabled for the run, so protected matches are unavailable. Stay in windowed mode. Exclusive fullscreen and additional graphics proxies are unsupported. Play on Steam in the lower left uses your own Steam launch options.
+
+With Dead Center · Hotel or Hotel test, the game waits at the menu for Workshop content, then starts a local game at the hotel. Both use wait 9000 before loading the map. Only Hotel test runs wait 9000 again after loading, then exits automatically. These are game wait steps. Elapsed time varies with frame rate and loading.
+
+Keep the game in the foreground. Let Hotel test finish without starting a normal game. Some mods and settings restrict wait. If the test exits early, use a regular campaign and capture a segment manually. Main menu and regular campaign starts leave you in control of when to exit.
+
+3    The performance panel updates about once per second using frames successfully presented in the last five seconds.
+
+1% Low    The frame rate calculated from the average duration of the slowest 1% of frames. A dash appears for fewer than 100 frames.
+P99    The time within which 99% of frames finish.
+Sync wait    Includes renderer execution, driver work and presentation. This time is already included in frame time.
+Syncs/frame    The average number of times a frame waits for a result.
+
+Hover for details. Loading, switching away from the game and frame caps can affect the readings.
+
+Watch 32-bit game address use, the largest contiguous free block and the renderer’s private bytes. A smaller free block makes large allocations more likely to fail. The live graph covers the samples collected while the manager is open and observing the game. Private bytes, address use and video memory measure different things. Adding them together gives a misleading estimate of savings.
+
+4    External rendering temporarily uses bin\dxvk_d3d9.dll. The original goes to bin\DeskRender\original.bin. The dedicated folder also holds verification records, the renderer and logs. While the game is running, leave that folder alone and avoid game updates and file verification. Restoration and cleanup run automatically after the game exits. The separate recovery process continues if you close the main window.
+
+5    After a power loss, close the game first. Open this page under the original Windows account and select Restore originals. Keep the backups if verification fails. The manager stops before overwriting files if it finds other rendering components, a game update or a changed original. Back up your personal settings, mods and original files separately before asking Steam to verify the game. Never delete the entire bin folder.
+
+Textures
+
+Open Textures to see VPKs enabled in the add-on list by default. Packages are sorted by total VTF size. Filter for animated textures or a long edge of at least 2048 or 4096 pixels. The right side shows the eight largest textures per package. Hover to see their paths.
+
+Counts cover the entire package under any filter. The 2K-and-up count includes 4K. Missing headers or volumes give an unknown result. This view excludes resources embedded in BSPs and loose files. It measures neither video memory nor what the game actually loaded.
+
+Click All matches or check individual packages. Changing the filter preserves your selections. Click Preview disable and review every selected package before confirming. This changes only the add-on list. Exit the game first. Use Backups & undo to reverse it. The view is read-only while the game is running or if the manager cannot identify which entry controls the package. Export list saves the filtered results.
+
+Local hordes
+
+Select Direct3D 9, Vulkan or Stock baseline in Launch & render, then open Horde controls. For a first run, try Waves with Budget set to 300 and Total planned set to 500. Deployment and launch wait for your confirmation. The game uses your current Workshop switches.
+
+Waves and Stress test always start at Dark Carnival · Highway. Local guard lets you choose a starting map. Let Steam finish downloading first. Wait at the menu for the game to load the map automatically. Avoid changing maps manually. Acknowledge the -insecure warning if it appears. Mods mount at different speeds on different PCs. Waiting alone cannot confirm that Workshop content loaded.
+
+Local guard    Choose among the locally available starting maps for 14 official campaigns. The script applies to the selected first map only. It stops on a map change. Check the spawn settings of other mods after that. It leaves existing infected in place, spawns none and only lowers z_common_limit if it exceeds the budget. Lower limits stay in effect. Other scripts can spawn infected directly, and infected placed on the map can also take the count over budget.
+
+Waves    You and your teammates clear the waves together. Each batch attempts up to 8 spawns at standard presets or 24 at 720 and 780. Reinforcements stop when successful spawns reach the target or spawning fails for an extended period. Exit the game yourself when finished. Teammates keep their firing settings throughout practice.
+
+Stress test    Teammates stop moving and firing while the load rises in three stages. The stages take about 32 seconds of game time in total at standard presets or 42 seconds at 720 and 780. The game then waits and exits. Elapsed time depends on frame rate and loading. Let this run finish before starting another game. The manager reports incomplete scripts. Heavy loads can cause stutters or crashes. Try 180 or 300 first. Presets 720 and 780 enable Horde boost automatically and deploy the script only after the bone pool and default thread stack pass verification.
+
+All three modes are for local single-player campaigns only. They use -insecure, sv_lan 1, sv_cheats 1 and fps_max 120. Waves and Stress test enable invulnerability and unlimited ammunition and stop automatic Director spawns. The script stops if it detects another human player or the wrong scenario.
+
+Exit the game completely to end the run. To stop reinforcements first, enter script Desk10Stop() in the game console. This stops the script and tries to restore the Director limit it changed. A scheduled Stress test exit will still take place.
+
+The budget counts live common infected plus an estimate of those that disappeared in the last 6 seconds. Successful spawns are counted from ZSpawn return values. This total can differ from the number alive, killed or visible. The estimate of infected ahead uses distance and facing direction only. It cannot account for obstacles. A budget cannot prevent every crash. With external rendering, switch views using Show FPS and Show horde.
+
+Stock baseline and Stability log
+
+Stock baseline keeps the game’s own 32-bit D3D9 renderer. It records game address use and contiguous free space. Bridge FPS is unavailable. A separate process follows every session launched from this page, so recording and restoration continue even if you close the main window. Play on Steam in the lower left skips this timeline.
+
+Open Stability log and select one of the latest 18 runs. The manager samples about once a second and keeps up to the last 90 seconds of detail. The chart covers only periods with actual readings. Cards show the extremes sampled over the whole run. Horde counts stop when the script ends, so only a peak summary may remain.
+
+When a Stress test finishes normally with readings, the manager looks for the closest run in time with a different rendering mode, the same preset and the same bone pool settings. Check that the mods and graphics settings match. Hover to inspect samples or export a CSV. Click Refresh during a run to see the latest progress.
+
+Select Full run to follow long sessions and repeated map changes. The manager keeps one real reading every 10 seconds and doubles the interval when the series exceeds 180 points. Switch among Game address use, Largest free block, Renderer private bytes, Live render resources and Total resources created. You can export these trends to a separate CSV. Older runs retain only the readings originally collected.
+
+To check for resource buildup, revisit the same map in the same process several times. Compare readings after the scene settles. Total resources created includes resources already released. Look for a sustained rise in live resources and private memory alongside a shrinking largest free block. A peak while loading a map is insufficient evidence of a leak.
+
+Each game folder has separate records in L4D2Desk-Data. The manager saves progress to stability.latest about every five seconds and merges it into stability.log at the end. An interruption may lose the final few seconds. These records contain times, process IDs, values and modes. They omit game images and chat.
+
+When you open or refresh Local crashes, the manager reads only the required metadata from up to 24 of the newest standard-named .mdmp files in the game root. Dumps stay in place and are never uploaded. A crash is linked to a run only if both process ID and time match. Repeated crash locations are useful leads, but the location alone cannot establish the cause.
+
+For Stack overflow (0xC00000FD), note the module, map, camera angle and horde density. Check the run for a 2 MiB stack record. If the crash occurs in a rendering module with many infected on screen, try Horde boost. Other modules, infinite recursion and threads with a fixed stack size need separate investigation.
+
+Horde modes temporarily write left4dead2\scripts\vscripts\desk10_<id>.nut and read left4dead2\ems\desk10_<id>.txt, which the game creates with the same random ID. On exit, the manager verifies the script contents and readings format before removing the files for this run. It keeps unknown files if a conflict occurs. After an interruption, use this page to check and restore the files. Settings, caches and dumps created by the game remain on disk.
+
+Compare runs
+
+A normal exit after a regular 64-bit rendering session launched from the manager automatically saves a full-run record. Average FPS uses the total time between successful frame presentations. Menu time and loading stalls count once presentation begins. Intervals across a device reset are excluded.
+
+After entering a map, click Start capture, follow the same route for at least 30 seconds and click Stop capture. You can also choose 30 seconds or 60 seconds. Timed capture gives you five seconds to return to the game, then starts the timer and saves automatically. You can cancel during the countdown.
+
+Capture boundaries use the latest counters read by the manager, so a segment may run one or two seconds longer than requested. Opening menus or pausing can affect the result. Keep the manager window open and stop the capture before closing it.
+
+After Hotel and horde runs, the manager checks Workshop entries enabled before launch. If the list is missing entries or cannot be verified, the run is marked Check Workshop. Only stability readings are retained. The manager skips automatic matching and excludes the full run from Compare runs. It leaves the list intact and lets the game continue. The list records enabled items. It cannot confirm that every material or model loaded. Older records and maps you choose yourself after a Main menu start skip this check.
+
+In Compare runs, choose records A and B. Compare the percentage of slow frames, peak address use and the smallest observed value of Largest free block. Keep the scene, resolution, graphics settings, mods and frame cap identical. Hotel start identifies only the starting point. Memory is sampled about every 1.5 seconds, so brief peaks may be missed.
+
+For each game folder, the latest 30 records are stored in render-runs.log under L4D2Desk-Data. They contain times and measurements and omit images, chat and account details. You can export a CSV.
+
+Optional Vulkan backend
+
+DXVK is optional. The release package omits it and the manager does not download it. To try Vulkan, download the original dxvk-3.2.1.tar.gz release archive from the page below. Keep it compressed.
+
+https://github.com/doitsujin/dxvk/releases/tag/v3.2.1
+
+Switch to Vulkan and click Select package to locate the archive, or place it next to L4D2Desk.exe. The manager also checks a folder named “Vulkan 可选组件” alongside the portable app folder. It reads the archive only when you explicitly run a Vulkan test or launch with Vulkan.
+
+The manager verifies the SHA-256 hash of the entire archive and extracts only x64/d3d9.dll. Before each Vulkan launch, it runs a separate image comparison and checks the Vulkan device. If either check fails, launch is canceled. Switch to Direct3D 9.
+
+The component is stored as DeskVk64.dll in the private rendering folder for this run and removed on exit. System DLLs stay unchanged. To stop using Vulkan, switch back to Direct3D 9.
+
+【Search & batch edit】
+In Library, search by name, alias, note, Workshop ID or resource path. Related files also searches paths inside packages. Click the star to mark a favorite. Use the pencil to edit the display name or add a note. The original file name stays the same.
+
+Click Batch edit and check the items you want to manage together. Selections survive filter changes. Use Selected only to review all groups. Clear a checkbox to remove an item from the selection. Each batch action affects every selected group. Several plugins in one package may share a switch. You can preview changes to the add-on list and plugins together.
+
+Workshop switches change the local addonlist.txt and keep your subscriptions and files. Workshop ↗ opens the item’s page in your browser. Play on Steam launches through Steam. When switching game folders, check which installation Steam has registered.
+
+【Maps & campaigns】
+Open Campaigns to see the files found on disk. The left side lists main map packages, recognized companion packages and external BSPs. The right side lists the chapters in the selected package. Select a row, then click Copy command or press Ctrl + C. This copies a map command to the clipboard. Run it yourself in the game console when ready. You can search by chapter name or BSP file name.
+
+Chapters follow the campaign manifest’s co-op order, followed by other modes and extra maps. If there is no usable manifest, the manager sorts by name and number. It creates commands only for actual BSPs in the maps folder with names safe to copy into a command. Maps missing from the package are excluded.
+
+The manager matches parts of a campaign using the title, numbering, author, version and resource types in the VPKs. From a numbered companion texture package, click Main pack → to return to the chapter list. The part count reflects files found on disk. Each file still has its own switch and uninstall scope. Search Library by original name or file name for any unrecognized parts.
+
+If you see only a campaign manifest or some volumes are missing, check the original download. Possible maps can come from the base game, the download folder or third-party content. Reading a BSP name alone cannot establish that the whole campaign will load.
+
+【Import VPK & SMX】
+Drag trusted files from outside the game folder into the window, or click Import. Choose 1 to 24 standalone files of one type at a time, or a single ZIP or 7z archive. Use a local fixed drive. Keep VPK mods and SMX plugins in separate batches.
+
+For a complete plugin package, click Import folder in Library or Select library… in Install plugins. You can choose JS-MODS, its parent, one package folder or the left4dead2 or addons folder inside that package. In narrow windows, look for the folder icon. You can also drag in a folder or a ZIP or 7z archive. The manager identifies the source before proposing any changes. Only a match against the trusted package manifest allows a full package install. You cannot force an unknown package to install. Keep the original directory structure when extracting a package.
+
+Archives of standalone files may include subfolders, instructions and preview images. The manager temporarily extracts the selected files next to the app, skips images and documentation, and copies only verified packages. The limits are 2 GB per VPK, 16 MB per SMX and 4 GB of extracted data in total.
+
+7z support depends on a Windows system library. If your system cannot read the archive, extract it yourself and select the folder or individual files. Extract RAR, encrypted archives and ZIP64 files manually. If the archive mixes types or contains duplicate file names, extract and check the files before importing them separately.
+
+VPK    You need an existing addonlist.txt with read and write access. The preview lists resource overlaps detected between this batch and enabled content. After confirmation, the manager copies standalone packages into the local addons folder and enables them. External split volumes and loose BSPs are unsupported. If the manager cannot determine the list encoding, give the downloaded copy a short name using English letters.
+
+SMX    Batch imports of standalone plugins from Library require SourceMod and a plugins\disabled folder. After confirmation, the files start out disabled. Choosing a single SMX file directly opens the dependency check first, including when the platform is missing.
+
+Before enabling a plugin, verify its source, version, dependencies and supporting configuration. A batch import copies only the selected files. To check and install dependencies later, select the plugin in Install plugins.
+
+Imports shows the import records the manager can verify. Choose Disable to keep a file for later, or Uninstall… to remove it from the game folder.
+
+【Uninstall & cleanup】
+In Library, select an item and click Uninstall… near the lower right. You can filter by Removable or use Batch edit to select items across categories, then click Uninstall… above the list. Multiple plugins in one legacy package count as a single group. A preview leaves the game unchanged. To back up and remove the files, check the confirmation box and confirm the operation.
+
+For mods, the manager verifies and removes the deployed VPK, the corresponding JPG preview and the addonlist.txt entry. It handles recognized external volumes according to the references in the directory VPK. It leaves stock maps, platform components, links, files with conflicting sources and unverified files in place. For a shared resource with known dependencies, remove the items that depend on it first or select them together.
+
+For Workshop items, also unsubscribe in Steam. Click Workshop ↗ or choose Unsubscribe ↗ in the preview. For several items, select each ID from the drop-down list in turn and open its Workshop page. If Steam has already deleted files, cancel the preview, let it finish syncing and rescan. Steam may download locally removed items again while you remain subscribed. The manager never signs in for you, changes subscriptions or edits Steam’s internal records.
+
+For plugins, the manager removes verified deployed files. With a recognized legacy package it also backs up and removes dedicated settings, including edited values, source files, translations and data files. A matching name alone cannot establish ownership. Review those files and check them separately in the preview.
+
+Original downloads, the legacy library, the JSGME index, shared dependencies and personal presets stay in place. Uninstalling never clears a folder based on partial name matches. The manager cannot predict every file a plugin might create at runtime.
+
+Diagnostics shows Clean up when it finds leftovers it can verify. Select list entries for missing VPKs and leftover Workshop preview images named with numeric IDs, then preview and confirm them together. Searching by file name or Workshop ID preserves selections across pages. Check the total before previewing. Wait for all downloads and syncing to finish. Each operation can process up to 256 groups and 512 files, including the add-on list.
+
+Uninstall and cleanup keep full backups next to the app. Use Backups & undo to reverse one operation at a time. If the game and backups share a drive, you may see little immediate gain in free space. You can keep your downloads and legacy packages.
+
+【Plugins & packages】
+Plugin files counts SMX files on disk. Finding a file in the normal plugins folder tells you its location. Check the game or server to confirm it loaded. Plugin files, legacy packages and Workshop items can refer to the same feature, so the counts can overlap.
+
+In Legacy library, filter by Installable legacy and click Check dependencies… to view the installation plan. The manager compares local packages against the built-in file manifest and SHA-256 hashes and identifies the SMX contents.
+
+Moving one file cannot disable the Windows platform, native extensions or patches. Review Linux-only packages, preset accounts, replacements for built-in components and files outside the manager’s supported scope manually.
+
+The manager leaves the JSGME index untouched. Avoid switching back and forth between the two tools to modify the same files. Before returning control to JSGME, undo this manager’s changes one at a time, newest first, and verify the result.
+
+【Presets】
+Click Use current setup to create a draft. Checked items are the ones you want enabled. All on and All off affect the current filter only. Select Differences to review the changes. Saving a preset writes only to the manager’s data folder. To change the game, click Preview and confirm.
+
+With Include settings selected, a new draft reads values already saved in local files. Unapplied edits on the Settings page are excluded. When loading an existing preset, review any changes to settings first.
+
+Export a .l4d2preset file to share switches and settings. Importing creates a draft. Presets contain no mods or plugins and never download them. On another PC, missing items are flagged or skipped. Newly installed items keep their current state by default.
+
+【Settings】
+Search for a variable name or description across files. Use the drop-down lists for recognized modes and switches. You can search for admin votes, fun votes, admin command effects and the Left 4 DHooks add-on loading mode.
+
+Edit several files, then preview all changes together. A red warning indicates an invalid or out-of-range value. Check supported weapon combinations directly. Defaults appear only when the file explicitly specifies them.
+
+The manager edits recognized values only and preserves other lines, comments and the original encoding. Review each file name, old value and new value before saving.
+
+If another file such as a common startup config also sets the same variable, the manager shows where. Check the effective value in the game. If an external tool has edited the file, rescan and review the changes again.
+
+【Admins & local ID】
+Open More tools → Admins, or follow the link from Settings or an admin plugin’s details. The panel on the left shows the numeric IDs of local Steam account folders and checks each one for a game folder named 550. When Steam is running, the current Windows user’s ActiveUser value helps match a local account. You can also select a candidate with Steam closed. If several accounts are possible, choose the right one yourself.
+
+Copy the UID (Steam AccountID), SteamID2, SteamID3 or SteamID64 directly. A UID is a stable numeric account identifier. The game assigns a temporary #userid for each session. The manager converts IDs locally without signing in, querying online services or reading friends lists or Steam login files. Check for personal account details before sharing your screen or clipboard.
+
+1    Click Use local ID, or paste a Steam ID, a UID or a full profile URL consisting of https://steamcommunity.com/profiles/ followed by 17 digits. Selecting an account alone grants no permissions. To edit an existing record, select it in the list on the left or click View record →.
+
+2    Choose Basic or Moderator, or select Custom and check individual permissions. You can also choose a recognized local permission group. Enter an immunity level from 0 to 999. Its effect depends on the server’s rules. Host grants full access and defaults to immunity 99. Reserve it for trusted accounts.
+
+With the relevant plugins installed, open Votes & bans or Commands directly from Admins. A vote ratio of 0.60 requires 60% approval. A vote ban duration of 0 makes the ban permanent. Your admin draft stays available when you switch to Settings. Save the admin changes before applying other settings.
+
+3    Click Preview to check the account, permissions, immunity and game path. After confirmation, only the matching entry in addons\sourcemod\configs\admins_simple.ini under this installation changes. Restart the game and run sm_admin on your own local server to check the menu. Client settings cannot give you admin access on someone else’s server. Use Backups & undo to reverse the change.
+
+You can directly manage verified Steam accounts in the simple admin list. Advanced admins.cfg entries, password-protected records, duplicate accounts and unverifiable permissions are read-only. Nickname and IP entries are hidden and preserved.
+
+You can still copy a UID if SourceMod or the local admin reader plugin is missing, permission mappings are incomplete or multiple admin loaders are present. Preset exports exclude admin permissions. Backups of the original admin file are encrypted for your current Windows account.
+
+【Game files】
+Use the shortcuts on the left for common locations. Select Subfolders to search a folder tree. Filter by file type with ext:vpk or ext:smx. Double-click a file to locate it in File Explorer. Press Space to preview supported text files, VPK directory listings or SMX file details.
+
+Click Snapshot first. Later, click Compare to see added, changed and missing files. Each new snapshot replaces the previous one. A snapshot records only path, size and modification time. It cannot restore a file. Calculate a SHA-256 hash separately to verify file contents.
+
+The duplicate scan reads VPK, SMX and BSP files in the selected folder and its subfolders and groups them by size and content hash. Large packages take time to read. You can cancel the scan. Check what uses each copy before deleting any legacy package, game file or Workshop copy.
+
+【Diagnostics】
+Start with resource overlaps in enabled content. Select an item to inspect paths inside the package. Some packages intentionally share resources with the same name. If you encounter a problem, save a preset, disable suspected items in small batches and test again in the game.
+
+Checks use local manifests, files, indexes and readable logs. Old errors may have been resolved. Some indexes have read limits. Even a scan with no overlaps can miss conflicts involving scripts, load order or versions.
+
+Library, Game files and diagnostic results can be exported to CSV. Filter the list first. Before sharing a file, check names, paths and notes for personal information.
+
+【Backups & undo】
+Before confirming a change to the game, check the target path and available disk space. The manager records the operation, saves the necessary original files and verifies the result after applying the change. Undo one operation at a time, starting with the newest.
+
+If an operation is interrupted, keep the current files and backups. Rescan, open Backups & undo and handle unfinished records first. If an external change to a file or index stops recovery, note the message and path, then investigate before overwriting anything.
+
+Undo covers only changes recorded by this manager. It cannot restore Steam subscription status, changes made by other tools or files generated by the game.
+
+【Updates & data】
+Click the version number in the lower left to see the latest stable release and its notes on GitHub. In a narrow window, click the refresh icon there. Drafts and prereleases are excluded. A dot by the version means a newer release is available. Click Check again to retry or View on GitHub to open the release page.
+
+By default, the manager checks in the background at startup, at most once every 24 hours. To turn this off, clear “Check GitHub at startup, at most once every 24 hours” in the update window. You can still check manually. L4D2Desk-Data\updates.txt stores this preference, the last check time and the last known release version.
+
+If a newer release has a verifiable package for your current interface language, click Download ZIP. Choose a new local .zip file name. The manager checks the size and SHA-256 hash against GitHub’s release information before saving the finished ZIP. Existing files stay intact. If no matching package can be verified, use View on GitHub to inspect the release.
+
+The manager never installs updates automatically. Extract the verified ZIP to a new writable folder outside the game. To keep your existing data, follow the steps below before launching the new copy.
+
+L4D2Desk-Data next to the executable holds settings, favorites, notes, presets, file records, exports and backups. Leave enough disk space and back up the entire folder before upgrading. Keep this personal folder out of any package you share.
+
+Close all copies of the manager. On the same PC, copy the entire original L4D2Desk-Data folder into an empty location next to the new executable, then start the new version. This also applies to saved data from versions 0.2.0 through 0.11.0. Avoid merging two histories or running multiple versions at the same time.
+
+To undo plugin installations and dependency changes recorded by version 0.5.0, use that release or a compatible version. Keep a copy of your old data. Older versions may be unable to read newer operations if you downgrade.
+
+Records of game changes are tied to the original game path and the current Windows account. Keep that path, account and complete data folder. Moving only the executable leaves the old history behind.
+
+【Keyboard shortcuts】
+F1    Open the user guide at the topic for the current page.
+
+Ctrl + F    Focus the current page’s search box. In this guide, search titles and body text. Enter several words to find topics that contain all of them.
+
+F5    Rescan the game.
+
+Ctrl + L    Edit the address in Game files. Paste a full path within the game folder or a path relative to the game root.
+
+Alt + ← / → or mouse side buttons    Go back or forward while keeping the previous filter and selection.
+
+Ctrl + A    In Batch edit, select all items matching the current filter.
+
+Enter    Open the selected folder or locate the selected file in File Explorer.
+
+Space    Preview a supported file.
+
+Backspace or Alt + ↑    Go up one folder.
+
+Esc    Return to the previous list, leave batch selection, close the guide or cancel a scan or read in progress. During a write, wait for the operation to finish.

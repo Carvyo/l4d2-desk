@@ -21,14 +21,14 @@ namespace L4D2Desk
         internal string Module = "";
         internal bool CrowdSignature=>Library.Ignore.Equals(Module,"client.dll")&&Code==0xC0000005&&Offset==0x35FE1C&&NullRead;
         internal bool StackOverflow=>Code==0xC00000FD;
-        internal string Hint=>CrowdSignature?"与密集尸潮的骨骼池耗尽样本位置相同。可在匹配版本勾选「大尸潮增强」复测。":
+        internal string Hint=>CrowdSignature?Ui.T("与密集尸潮的骨骼池耗尽样本位置相同。可在匹配版本勾选「大尸潮增强」复测。"):
             StackOverflow?(Module=="shaderapivk.dll"||Module=="shaderapidx9.dll"||Module=="studiorender.dll"?
-                "渲染时线程栈耗尽。请核对本局是否已启用「大尸潮增强」的 2 MiB 栈，并记录当时的地图和视角。":
-                "线程栈耗尽。需核对崩溃模块和复现条件，默认栈扩容不一定适用。"):
-            "异常位置不能单独确定根因。";
-        internal string Location=>Module.Length==0?"模块未识别":Module+" + 0x"+Offset.ToString("X",CultureInfo.InvariantCulture);
-        internal string Cause=>StackOverflow?"线程栈溢出":Code!=0xC0000005?"异常 0x"+Code.ToString("X8",CultureInfo.InvariantCulture):
-            NullRead?"读取空地址":Access==0?"读取异常":Access==1?"写入异常":Access==8?"执行异常":"访问异常";
+                Ui.T("渲染时线程栈耗尽。请核对本局是否已启用「大尸潮增强」的 2 MiB 栈，并记录当时的地图和视角。"):
+                Ui.T("线程栈耗尽。需核对崩溃模块和复现条件，默认栈扩容不一定适用。")):
+            Ui.T("异常位置不能单独确定根因。");
+        internal string Location=>Module.Length==0?Ui.T("模块未识别"):Module+" + 0x"+Offset.ToString("X",CultureInfo.InvariantCulture);
+        internal string Cause=>StackOverflow?Ui.T("线程栈溢出"):Code!=0xC0000005?Ui.T("异常 0x")+Code.ToString("X8",CultureInfo.InvariantCulture):
+            NullRead?Ui.T("读取空地址"):Access==0?Ui.T("读取异常"):Access==1?Ui.T("写入异常"):Access==8?Ui.T("执行异常"):Ui.T("访问异常");
         internal string Display=>Utc.ToLocalTime().ToString("MM/dd  HH:mm:ss",CultureInfo.InvariantCulture)+"    "+Location+"    ·    "+Cause;
         internal bool SameAs(CrashStamp x)=>x!=null && Module.Length!=0 && Module==x.Module && Code==x.Code && Offset==x.Offset && Access==x.Access && NullRead==x.NullRead;
         static readonly string[] Names={"left4dead2.exe","client.dll","engine.dll","server.dll","tier0.dll","d3d9.dll","shaderapidx9.dll","shaderapivk.dll",
