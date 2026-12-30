@@ -1,6 +1,8 @@
 # L4D2 Desk · 64-bit external rendering and mod management
 
-[中文主页](../README.md) · **[Download v0.15.0 for Windows x64 (English)](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.0/L4D2Desk-0.15.0-win-x64-en.zip)** · [中文 ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.0/L4D2Desk-0.15.0-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.0) · [User guide](../Source%20源码/Help.en.txt)
+[中文主页](../README.md) · **[Download v0.15.1 for Windows x64 (English)](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/L4D2Desk-0.15.1-win-x64-en.zip)** · [中文 ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/L4D2Desk-0.15.1-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.1) · [User guide](../Source%20源码/Help.en.txt)
+
+**[What’s new in v0.15.1](../CHANGELOG.md#english)** · Remember renderer settings per game folder, read custom JSGME libraries and enable campaign packs together. Undo now handles deep paths and interrupted restores. Switching game folders clears stale task results.
 
 High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 Desk moves some graphics resources and drawing into a **separate 64-bit process**. The Steam game and its logic stay 32-bit.
 
@@ -40,23 +42,38 @@ Both portable ZIPs include the same bilingual app, `User Guide.txt` and `使用�
 
 Disabling a Workshop item preserves its files. Uninstalling a local copy does not cancel a subscription. To keep Steam from downloading it again, unsubscribe on the Workshop page.
 
+### v0.15.1 common questions
+
+| Situation | What to do |
+| --- | --- |
+| A campaign has multiple packages | Check the main map and its resources in **Campaigns**. When all parts are present and the switches are available, click **Enable set…**. Embedded VPKs stay inside their package. **Textures** protects recognized campaign resources. |
+| A download includes `story_dir.vpk` and `story_000.vpk` | Keep the files together and select `story_dir.vpk`. Desk imports only the referenced volumes and gives the set one switch. The limit of 24 files per batch includes the index and its volumes. |
+| An admin account lacks permissions or a menu | Check **My access**. Higher immunity grants no extra permissions. **Set owner** prepares a full-access draft that requires confirmation. For missing menus or commands, use **Review restore…** to check the components. Restoring them leaves permissions unchanged. |
+| A setting cannot be saved | Values must meet both the plugin’s local limits and the built-in limits. Check **Diagnostics → Parameter limits** for conflicting ranges. |
+| A backup or undo was interrupted | Keep the files, rescan and open the newest entry in **Backups & undo**. **Review cleanup** removes only an incomplete backup created before any game changes. **Preview recovery** lets you resume a rollback after verification. |
+
 ## Import a plugin pack
 
 Open **Install plugins**. Keep your source on a local fixed drive outside the game folder. Preserve the package structure, for example `Downloads\Pack\JS-MODS\MyPlugin\left4dead2\addons\sourcemod`.
 
 - **Folder** — Click **Select library… → Choose folder…** and select `Pack`, `JS-MODS`, `MyPlugin` or the package's `left4dead2` folder. If the manager finds more than one library, select the one you want.
+- **Existing JSGME library (v0.15.1)** — Drop the `MODS` folder into Desk, or click **Choose file…** and select `JSGME.ini` or `JSGME.exe`. Desk locates and reads the library without running or replacing JSGME.
 - **Copied path** — Click **Select library…**, paste a file or folder path and click **Scan source** or press **Enter**. If the manager suggests a source next to the app, check the path before continuing.
 - **Archive or loose files** — Click **Choose file…** and select one unencrypted, single-volume ZIP or 7z archive. Direct 7z support depends on Windows. If it is unavailable, extract the archive first and select the folder or individual files. Import loose VPKs and SMX files in separate batches of up to 24 files each.
 
 ![Install plugins showing the dependencies for a sample plugin, including one to install alongside it](Images%20界面/plugins-en.png)
 
-The manager checks the installation manifest, file fingerprints and declared dependencies before you apply changes. Obtain plugins and their dependencies from trusted sources. L4D2 Desk does not download them for you. Static checks can miss dynamic dependencies and cannot prove a plugin is safe or that it loaded in the game.
+**v0.15.1** lets you click **Skipped** to see which packages were left out and why. Desk matches complete packages by path and SHA-256 to distinguish versions with identical layouts. A new package with just one eligible SMX can use the standalone dependency check. It may include `.sp` and `.inc` sources. Only the SMX is installed. Keep packages that require settings, translations or extensions intact.
+
+Desk checks declared dependencies before you apply changes. Obtain plugins and their dependencies from trusted sources. Desk does not download them for you. Static checks can miss dynamic dependencies and cannot prove a plugin is safe or loaded in the game.
 
 ## Launch options
 
 All three modes under **Launch & render** run in a window with `-insecure`. **Play on Steam** in the lower left keeps your Steam launch options. Before joining a protected server, make sure those options do not include `-insecure`. Check the [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) and applicable game terms before use.
 
 Use **Stock baseline** to measure the 32-bit game's address space with your usual mods. Then try **64-bit D3D9** or **64-bit Vulkan** with the same map and settings. Vulkan requires a supported driver and the original `dxvk-3.2.1.tar.gz` archive from [DXVK v3.2.1](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1). Keep the archive intact and click **Select package**.
+
+**v0.15.1** adds **64-bit renderer + large hordes** at the top of **Presets**. Click **Select preset** to open **Launch & render**. Desk keeps Vulkan if selected, otherwise it picks 64-bit D3D9. The boost increases capacity. Open **Horde controls** to spawn more infected. Check **Remember** to keep the renderer, **Horde boost** and **HD textures on demand** for this game folder. Maps, spawn plans and tests are excluded.
 
 ![Compare modes in the manager, with the built-in 64-bit D3D9 renderer selected](Images%20界面/guide-en.png)
 
@@ -82,13 +99,13 @@ Before upgrading, exit the game, wait for restoration to finish and close the ma
 
 ## Build
 
-Use PowerShell 7, the Windows .NET Framework WPF runtime, a .NET SDK with Roslyn, MSVC for x86 and x64, and the Windows SDK. Open a desktop session and run this from a clean checkout.
+Use PowerShell 7, the Windows .NET Framework WPF runtime, a .NET SDK with Roslyn, MSVC for x86 and x64, and the Windows SDK. Close the game, dedicated server and JSGME before running the checks. Open a desktop session and run this from a clean checkout.
 
 ```powershell
 pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 ```
 
-Add `-English` for the English-first portable folder. Both builds contain the same executable. The portable checks use synthetic fixtures and require no game installation. The `Product` line points to the output folder. [Build details](BUILD.md) and [changes](../CHANGELOG.md) are available in Chinese.
+Add `-English` for the English-first portable folder. Both builds contain the same executable. The portable checks write to test folders only and require no game installation. The `Product` line points to the output folder. [Build details](BUILD.md) and [changes](../CHANGELOG.md) are available in Chinese.
 
 Report problems in [Issues](https://github.com/Carvyo/l4d2-desk/issues/new/choose). Redact personal paths, account identifiers, credentials and admin data. Do not attach full logs or crash dumps.
 

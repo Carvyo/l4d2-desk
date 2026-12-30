@@ -13,11 +13,11 @@
 | Visual Studio 或 Build Tools | 需要 C++ 桌面开发组件、MSVC x86/x64 编译器和 Windows SDK，支持 C++17。脚本通过 `vswhere.exe` 查找工具。 |
 | Windows 桌面会话 | 轻量测试会在桌面会话中创建隐藏的 WPF 测试窗口。渲染测试还需要可用的 D3D9 设备。 |
 
-v0.15.0 复编环境为 PowerShell 7.7.0、.NET SDK 11.0.100、MSVC 14.52.37025 和 Windows SDK 10.0.26100.0。这里列出的是实测组合。其他工具链生成的二进制摘要可能不同。
+v0.15.1 的复编环境为 PowerShell 7.7.0、.NET SDK 11.0.100、MSVC 14.52.37025 和 Windows SDK 10.0.26100.0。这里列出的是实测组合。其他工具链生成的二进制摘要可能不同。
 
 ## 快速构建
 
-在仓库根目录运行。如果下载的是源码 ZIP，先解压到本地固定磁盘的较短路径，保留原有层级、空格及中文目录名。不要在游戏目录内构建。
+在仓库根目录运行。如果下载的是源码 ZIP，先解压到本地固定磁盘的较短路径，保留原有层级、空格及中文目录名。不要在游戏目录内构建。运行下面的验收前，请退出游戏、专用服务器和 JSGME。文件变更和撤销测试只在构建输出下的模拟目录进行，保留了对运行中程序的检查。
 
 ```powershell
 pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
@@ -25,9 +25,9 @@ pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 
 这个命令会构建便携程序并执行以下检查。
 
-- WPF 界面、模拟 VPK、附加内容清单、多包战役和关卡顺序。
+- WPF 界面、附加内容清单、多包战役和关卡顺序，以及内嵌资源、VPK 1/2 分卷、同名独立地图、共享资源启停和撤销。
 - 通过独立进程检查中英文默认值、语言偏好、帮助主题、搜索、界面绑定和战役分包。
-- 用合成目录与 ZIP 验证插件安装源、来源隔离、清单核验、临时文件清理和独立文件预览。
+- 用合成目录与 ZIP 验证 JSGME 库识别、SMX 的安装与撤销、同路径版本按内容区分、临时目录的后台释放和独立文件预览。
 - 通过离线 GitHub 响应样本核对正式版本比较、语言包名、下载地址、重定向和摘要要求。
 - 正式程序的 11 个内嵌资源，分别与本次编译输入核对。
 - 合成纹理文件的异步读取、边界、取消和关闭。
@@ -43,13 +43,15 @@ pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 Get-FileHash -Algorithm SHA256 -LiteralPath .\L4D2Desk.exe
 ```
 
+v0.15.1 中英文便携包的主程序 SHA-256 均为 `C4DBF180271EBBF53617FEE814973F10441D1960EEF9DFDC515969FBF60D00B7`。便携包和源码包本身的摘要见 [SHA256SUMS.txt](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/SHA256SUMS.txt)。
+
 v0.15.0 两个便携包的正式 EXE 指纹均为 `5E91348B345672A0D64F8BC5B918684B72E6192E93520BA4E0C47A1A9DCBD409`。发布页的 `SHA256SUMS.txt` 分别校验中文便携包、英文便携包和对应源码 ZIP。
 
 ## 可选回归
 
 | 参数 | 前提与范围 |
 | --- | --- |
-| `-VerifyRender` | 先退出游戏、专用服务器和 JSGME。使用模拟游戏目录，检查部署、恢复、图形入口、纹理预取、统计及正式程序启动。即使使用模拟目录，写入保护也会检查运行中的游戏。无需启动 L4D2。 |
+| `-VerifyRender` | 先退出游戏、专用服务器和 JSGME。使用模拟游戏目录，检查备份与撤销中断重试、工作进程退出、目录切换、尸潮脚本错误、部署、双设备通道超时、后缓冲父对象、重置后统计、纹理预取及正式程序启动。即使使用模拟目录，写入保护也会检查运行中的游戏。无需启动 L4D2。 |
 | `-VerifyRenderLarge` | 包含上一项，额外尝试 4,160 MiB 的系统纹理压力测试。内存不足时会明确标为跳过。 |
 | `-VerifyGenerated` | 需另行提供匹配的 JS-MODS 样本目录，可附带 `-PlatformLibrary`。 |
 | `-VerifyLocal`、`-VerifyRemovalCopy` | 专用于历史回归样本，依赖特定游戏安装和模组组合。需显式设置进程环境变量 `L4D2_DESK_TEST_ROOT`。仅提供普通游戏目录无法重现这组测试。 |

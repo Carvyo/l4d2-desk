@@ -1,4 +1,4 @@
-L4D2 Desk 0.15.0
+L4D2 Desk 0.15.1
 Copyright (C) 2026 Carvyo and contributors
 SPDX-License-Identifier: GPL-3.0-only
 
@@ -10,13 +10,14 @@ This program is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY, without even the implied warranty of MERCHANTABILITY or FITNESS
 FOR A PARTICULAR PURPOSE. See LICENSE for the full terms.
 
-Corresponding source, build instructions and releases
-https://github.com/Carvyo/l4d2-desk/tree/v0.15.0
-https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.0/L4D2Desk-0.15.0-source.zip
-https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.0
+Corresponding source for this build is distributed alongside the portable
+packages in L4D2Desk-0.15.1-source.zip. See Docs 文档/BUILD.md for instructions.
+Project and public releases
+https://github.com/Carvyo/l4d2-desk
+https://github.com/Carvyo/l4d2-desk/releases
 
 L4D2 Desk 是独立开发的非官方工具，项目代码仅采用 GNU GPL 第 3 版。
-完整条款见 LICENSE。对应版本的源码和构建脚本可从上方链接免费取得。
+完整条款见 LICENSE。对应的源码和构建脚本随便携包一同提供，见 L4D2Desk-0.15.1-source.zip。
 源码包中的 README.md 和 Docs 文档/BUILD.md 说明了构建步骤。
 
 Left 4 Dead 2 and Steam are properties of Valve Corporation.

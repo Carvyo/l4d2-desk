@@ -326,6 +326,8 @@ namespace L4D2Desk
             var scan=Scan(root);var a=AdminFile.Inspect(root);
             Check(a.Editable && a.Definitions.Count==21 && a.Groups.Count==2 && a.Hidden==1 && a.Records.Count==3 && a.Find(id)==null,"comments ignored, unauthenticated or opaque identities hidden, flags mapped from file");
             Check(a.Find(SteamIdentity.Parse("222")).Writable && a.Find(SteamIdentity.Parse("1998")).Group=="Desk Team","Steam3 and named group recognized");
+            Check(a.FullAccess("z") && a.FullAccess("@Core") && !a.FullAccess("@Desk Team") && !a.FullAccess("bc") &&
+                a.SavedAccess(SteamIdentity.Parse("222")).Contains("部分权限"),"direct and inherited owner status separated from limited admin access");
             Deny(()=>a.Plan(scan,SteamIdentity.Parse("111"),"z",99,false,token),"password-bearing Steam entry protected");
             Deny(()=>a.Plan(scan,id,"z\";quit",0,false,token),"rights cannot inject lines or commands");
             Deny(()=>a.Plan(scan,id,"zz",0,false,token),"duplicate flag rejected");
@@ -383,6 +385,23 @@ namespace L4D2Desk
             Check(votes.Preview.Contains("永久") && !votes.Preview.Contains("secret"),"permanent vote-ban warning and unrelated lines omitted from review");
             Journal.Apply(votes);
             Check(Utf.GetString(Read(vote))=="sm_vote_ban \"0.85\"\nsm_voteban_time \"0\"\nsm_custom \"secret\"\n","only selected vote settings updated");Undo(presets);
+            var declared=Utf.GetBytes("// Minimum : 0.70\n// Minimum: \"0.60\"\n// MAXIMUM: 0.9 // threshold\nsm_vote_ban \"0.80\"\n"+
+                "// Minimum: \"3\nsm_voteban_time \"5\"\n// Maximum: not_a_number\nsm_vote_map \"0.70\"\nsm_vote_kick \"0.65\"\n");
+            File.WriteAllBytes(vote,declared);
+            var constrained=Scan(presets);
+            var cfg=constrained.Configs.Single();
+            var threshold=cfg.Options.Single(x=>x.Key=="sm_vote_ban");
+            Check(threshold.Min=="0.7"&&threshold.Max=="0.9"&&threshold.Problem("0.7")==""&&threshold.Problem("0.9")=="",
+                "spaced, repeated and unquoted bounds use the strictest values");
+            Check(cfg.Conflicts.Count==2&&cfg.Options.Count==2&&cfg.Options.Any(x=>x.Key=="sm_vote_kick")&&
+                constrained.Findings.Any(f=>f.Body.Contains("sm_vote_map")&&f.Body.Contains("sm_voteban_time")),
+                "malformed bounds block only affected entries and surface their names");
+            threshold.Draft="0.68";
+            Deny(()=>ConfigFile.Plan(constrained,token),"editor cannot write below the declared threshold");
+            var restore=new ChangePlan(presets,"fixture");restore.Bind(constrained);
+            var values=ConfigFile.Capture(constrained);values["basevotes.cfg/sm_vote_ban"]="0.91";
+            Deny(()=>ConfigFile.Append(constrained,restore,values,token),"preset cannot exceed a local maximum");
+            Check(Read(vote).SequenceEqual(declared),"rejected parameter changes leave the file intact");
         }
 
         static void ReadOnlyIdentity(Desktop ui,ScanResult scan)
@@ -453,7 +472,9 @@ namespace L4D2Desk
                 Check(rail.ScrollableHeight<1 && ui.Get<Button>("NavHistory").ActualHeight>=23,"all navigation targets fit at height "+height);
             }
             ui.Window.Width=1380;ui.Window.Height=886;ui.Window.UpdateLayout();
-            role.SelectedIndex=2;
+            Click(ui,"OwnerPreset");
+            Check(role.SelectedIndex==2 && !ui.Get<Button>("OwnerPreset").IsVisible && Snapshot(root)==original,
+                "quick owner action only prepares a draft");
             Check(level.Text=="99" && ui.Get<TextBlock>("AdminRoleHint").Text.Contains("高权限"),"root must be an explicit choice, warning visible");
             action("ApplyAdmin",false);
             Check(Snapshot(root)==original && save.IsEnabled,"admin cancel preserves draft and writes nothing");

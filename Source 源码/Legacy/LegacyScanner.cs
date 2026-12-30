@@ -129,6 +129,41 @@ namespace L4D2Desk
             return ContentTypes.Contains(Path.GetExtension(file));
         }
 
+        static string ReadLegacy(string path)
+        {
+            Check(path, false);
+            using (var input = new BinaryReader(File.OpenRead(path)))
+            {
+                if (input.BaseStream.Length > 4 * 1024 * 1024) throw new IOException(Ui.T("旧索引或日志过大"));
+                byte[] bytes = input.ReadBytes((int)input.BaseStream.Length);
+                if (bytes.Length >= 2 && bytes[0] == 255 && bytes[1] == 254) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+                if (bytes.Length >= 2 && bytes[0] == 254 && bytes[1] == 255) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+                try { return new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF'); }
+                catch (DecoderFallbackException) { return Encoding.GetEncoding(936).GetString(bytes); }
+            }
+        }
+        static Dictionary<string,string> ParseSection(string text,string section)
+        {
+            var values = new Dictionary<string, string>(Ignore);
+            if (text == null) return values;
+            bool inside = false;
+            using (var reader = new StringReader(text))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    line = line.Trim();
+                    if (line.StartsWith("[", CI) && line.EndsWith("]", CI)) inside = Ignore.Equals(line, section);
+                    else if (inside && !line.StartsWith(";", CI) && !line.StartsWith("#", CI))
+                    {
+                        int i = Ignore.Equals(section,"[MODS]") ? line.LastIndexOf('=') : line.IndexOf('=');
+                        if (i > 0) values[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                    }
+                }
+            }
+            return values;
+        }
+
         private sealed class Session
         {
             private readonly string root;
@@ -156,16 +191,7 @@ namespace L4D2Desk
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    Check(path, false);
-                    using (var input = new BinaryReader(File.OpenRead(path)))
-                    {
-                        if (input.BaseStream.Length > 4 * 1024 * 1024) throw new IOException(Ui.T("旧索引或日志过大"));
-                        byte[] bytes = input.ReadBytes((int)input.BaseStream.Length);
-                        if (bytes.Length >= 2 && bytes[0] == 255 && bytes[1] == 254) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-                        if (bytes.Length >= 2 && bytes[0] == 254 && bytes[1] == 255) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
-                        try { return new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF'); }
-                        catch (DecoderFallbackException) { return Encoding.GetEncoding(936).GetString(bytes); }
-                    }
+                    return ReadLegacy(path);
                 }
                 catch (Exception ex) when (Missing(ex)) { return null; }
                 catch (Exception ex) when (Recoverable(ex)) { Warn(path, ex); return null; }
@@ -173,25 +199,7 @@ namespace L4D2Desk
 
             private Dictionary<string, string> Section(string folder, string section)
             {
-                var values = new Dictionary<string, string>(Ignore);
-                string text = Text(Path.Combine(folder, "JSGME.ini"));
-                if (text == null) return values;
-                bool inside = false;
-                using (var reader = new StringReader(text))
-                {
-                    string line;
-                    while ((line = reader.ReadLine()) != null)
-                    {
-                        line = line.Trim();
-                        if (line.StartsWith("[", CI) && line.EndsWith("]", CI)) inside = Ignore.Equals(line, section);
-                        else if (inside && !line.StartsWith(";", CI) && !line.StartsWith("#", CI))
-                        {
-                            int i = line.LastIndexOf('=');
-                            if (i > 0) values[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
-                        }
-                    }
-                }
-                return values;
+                return ParseSection(Text(Path.Combine(folder, "JSGME.ini")),section);
             }
 
             private string LibraryFolder()
@@ -214,6 +222,7 @@ namespace L4D2Desk
                 string folder = LibraryFolder();
                 if (folder == null) return;
                 result.LegacyFolder = folder;
+                if(string.IsNullOrWhiteSpace(result.LibraryRequest))NoteManager(result,root);
                 var index = Section(folder, "[MODS]");
                 var packages = new DirectoryInfo(folder).GetDirectories().Where(d => !d.Name.StartsWith("!", CI)).OrderBy(d => d.Name, Ignore).ToArray();
                 int number = 0;
@@ -235,6 +244,14 @@ namespace L4D2Desk
                 }
             }
 
+            // Staged archive folders can be shortened to keep every path within
+            // Windows limits. Only the name recorded for this scan can own a package.
+            private string ExternalName(DirectoryInfo dir)=>result.Staging?.LogicalName(dir.Name)??dir.Name;
+            private static bool ValidPackageName(string name)=>
+                Component(name)&&!name.StartsWith("!",CI)&&!ExcludedDirs.Contains(name);
+            private string SourceLabel(DirectoryInfo dir,string name)=>
+                result.Staging==null?dir.FullName:result.LibraryRequest+"  /  "+name;
+
             // An alternate installation source never supplies live JSGME index/log data.
             // Only examine immediate package folders containing a game addon layout, and
             // leave any locally managed package, including its recorded state, in charge.
@@ -245,38 +262,50 @@ namespace L4D2Desk
                 if(result.LegacyFolder!="")
                     local.UnionWith(Section(result.LegacyFolder,"[MODS]").Keys);
                 var found=new List<DirectoryInfo>();
+                bool library=result.Staging==null&&result.OnlyPackage==""&&DeclaredLibrary(new DirectoryInfo(selected),root);
                 var candidates=result.OnlyPackage==""?new DirectoryInfo(selected).EnumerateDirectories():
                     new[]{new DirectoryInfo(Path.Combine(selected,result.OnlyPackage))};
                 foreach(var dir in candidates)
                 {
                     token.ThrowIfCancellationRequested();
-                    if(dir.Name.StartsWith("!",CI) || !Component(dir.Name) || ExcludedDirs.Contains(dir.Name) ||
+                    string name=ExternalName(dir);
+                    if(!ValidPackageName(dir.Name)||!ValidPackageName(name)||
+                        (result.Staging!=null&&result.Staging.PhysicalName(name)!=dir.Name)||
                         (dir.Attributes & FileAttributes.ReparsePoint)!=0)continue;
                     try
                     {
-                        Check(Path.Combine(dir.FullName,SafeFiles.AddonsDir.TrimEnd('\\')),true);
-                        if(local.Contains(dir.Name) || result.LegacyFolder!="" &&
-                            (SafeFiles.Exists(Path.Combine(result.LegacyFolder,dir.Name)) ||
-                             Text(Path.Combine(result.LegacyFolder,"!INSTLOGS",dir.Name+" install.log"))!=null))
+                        if(!PackageAt(dir.FullName)&&(!library||
+                            !FolderAt(Path.Combine(dir.FullName,@"left4dead2\cfg"))&&
+                            !FolderAt(Path.Combine(dir.FullName,@"left4dead2\scripts"))))continue;
+                        if(local.Contains(name) || result.LegacyFolder!="" &&
+                            (SafeFiles.Exists(Path.Combine(result.LegacyFolder,name)) ||
+                             Text(Path.Combine(result.LegacyFolder,"!INSTLOGS",name+" install.log"))!=null))
                         { result.ShadowedPackages++;continue; }
                         found.Add(dir);
                         if(found.Count>1024)throw new InvalidDataException(Ui.T("一次最多选择含 1024 个插件包的目录。"));
                     }
                     catch(Exception ex) when(Missing(ex)){}
-                    catch(Exception ex) when(Recoverable(ex)){Warn(dir.FullName,ex);}
+                    catch(Exception ex) when(Recoverable(ex)){Warn(SourceLabel(dir,name),ex);}
                 }
                 if(found.Count==0 && result.ShadowedPackages==0)
                     throw new IOException(Ui.T("未找到插件包。请选择整合包、JS-MODS、插件目录或其中的 left4dead2。"));
                 result.PackageLibrary=selected;
-                foreach(var dir in found.OrderBy(x=>x.Name,Ignore))
+                int processed=0;
+                foreach(var dir in found.OrderByDescending(x=>Ignore.Equals(ExternalName(x),result.SelectedPackage)).ThenBy(ExternalName,Ignore))
                 {
                     token.ThrowIfCancellationRequested();
-                    progress?.Invoke(Ui.T("核对外部插件库  ")+(result.OutsidePackages+1)+" / "+found.Count+"  ·  "+dir.Name);
+                    string name=ExternalName(dir);
+                    progress?.Invoke(Ui.T("核对外部插件库  ")+(++processed)+" / "+found.Count+"  ·  "+name);
                     try { Package(dir,null,null,true); }
-                    catch(Exception ex) when(Recoverable(ex)){Warn(dir.FullName,ex);}
+                    catch(Exception ex) when(Recoverable(ex)){Warn(SourceLabel(dir,name),ex);}
+                    // An explicitly chosen unsupported package must not silently
+                    // turn into another selectable item from the same library.
+                    if(Ignore.Equals(name,result.SelectedPackage)&&result.OutsidePackages==0)break;
                 }
-                if(result.OutsidePackages==0 && result.ShadowedPackages==0)
-                    throw new IOException(Ui.T("此处没有识别出可用的 Windows 安装包，请检查插件库层级。"));
+                if(result.OutsidePackages==0 && (result.ShadowedPackages==0||result.UnsupportedPackages>0))
+                    throw new IOException(result.UnsupportedPackages>0?
+                        string.Join("  /  ",result.SkippedPackages.Take(3).Select(s=>s.Replace("\n","  ·  "))):
+                        Ui.T("此处没有识别出可用的 Windows 安装包，请检查插件库层级。"));
             }
 
             // Only enumerate package trees and the actual plugins directory. Entries skipped
@@ -369,7 +398,7 @@ namespace L4D2Desk
                 var lines = new List<string>();
                 var files = Tree(dir.FullName, true, lines);
                 int unknown = lines.Count, absent = 0, different = 0, regular = 0, disabled = 0;
-                string name = dir.Name;
+                string name = outside?ExternalName(dir):dir.Name;
                 var paths = new HashSet<string>(files, Ignore);
                 bool win = paths.Contains(Sm + @"bin\sourcemod_mm.dll") || paths.Contains(@"left4dead2\addons\metamod\bin\server.dll");
                 bool unix = paths.Contains(Sm + @"bin\sourcemod_mm.so") || paths.Contains(@"left4dead2\addons\metamod\bin\server.so");
@@ -411,13 +440,23 @@ namespace L4D2Desk
                     }
                     lines.Add(rel + "  ·  " + state);
                 }
+                bool independent=false;
                 if(outside)
                 {
-                    if(files.Any(f=>f.EndsWith(".vpk",CI)))return;
+                    if(files.Any(f=>f.EndsWith(".vpk",CI)))
+                    {
+                        result.SkippedPackages.Add(ScanResult.ExplainSkipped(name,files));
+                        return;
+                    }
                     if(!PluginCatalog.ById.ContainsKey(name))
                     {
                         var payload=new HashSet<string>(files.Where(f=>!PluginCatalog.Ignored(f)),Ignore);
-                        if(!PluginCatalog.All.Any(p=>p.Files.Count==payload.Count && payload.SetEquals(p.Files.Keys)))return;
+                        independent=lines.Count==files.Count && PluginCatalog.IndependentModule(name,files)!=null;
+                        if(!independent&&!PluginCatalog.All.Any(p=>p.Files.Count==payload.Count && payload.SetEquals(p.Files.Keys)))
+                        {
+                            result.SkippedPackages.Add(ScanResult.ExplainSkipped(name,files));
+                            return;
+                        }
                     }
                 }
                 bool recorded = serial != null || log != null;
@@ -436,13 +475,15 @@ namespace L4D2Desk
                     "  ·  " + (log == null ? Ui.T("未见可读安装日志") : Ui.T("安装日志与包内路径相符 ") + logHits + " / " + logged.Count + Ui.T(" 条")) +
                     Ui.T("\n同路径、长度及 SHA-256 一致 ") + same.Count + " / " + lines.Count + Ui.T(" 项") +
                     Ui.T("  ·  缺少 ") + absent + Ui.T("  ·  不同 ") + different + Ui.T("  ·  未核验 ") + unknown + Ui.T("。");
-                if(outside)evidence=Ui.T("外部插件库  ·  ")+dir.FullName+Ui.T("\n同路径、长度及 SHA-256 一致 ")+same.Count+" / "+lines.Count+Ui.T(" 项")+
+                if(outside)evidence=Ui.T("外部插件库  ·  ")+SourceLabel(dir,name)+Ui.T("\n同路径、长度及 SHA-256 一致 ")+same.Count+" / "+lines.Count+Ui.T(" 项")+
                     Ui.T("  ·  缺少 ")+absent+Ui.T("  ·  不同 ")+different+Ui.T("  ·  未核验 ")+unknown+Ui.T("。");
                 if (regular + disabled > 0) evidence += Ui.T("\n匹配 SMX：常规目录 ") + regular + Ui.T("，停用目录 ") + disabled + Ui.T("。");
                 evidence += history ? Ui.T("\nLinux 平台发行记录仅作历史线索，不计入当前 Windows 平台或插件归属。") : Ui.T("\n文件一致不代表已在游戏中加载。");
                 result.Items.Add(new Entry
                 {
-                    Title = name, Category = category, Source = "JSGME", Status = status, Id = name, OutsideLibrary=outside,
+                    // A standalone source does not own the game copy. Keep that copy
+                    // visible to the import journal, including after it is disabled.
+                    Title = name, Category = category, Source = independent?"外部文件":"JSGME", Status = status, Id = name, OutsideLibrary=outside,
                     Description = (outside?Ui.T("来自外部插件库  ·  "):Ui.T("来自 JSGME 旧库：")) + name, Evidence = evidence, Path = vpk ?? dir.FullName,
                     Files = string.Join("\n", lines), Tags = name + " " + string.Join(" ", files.Select(f => Path.GetFileName(f)).Distinct(Ignore)),
                     Deployed = full, LegacyPayload = files.ToArray(), LegacyRecorded=recorded, LegacyIncomplete=lines.Count!=files.Count,
@@ -450,7 +491,7 @@ namespace L4D2Desk
                                              (log != null && (logHits != logged.Count || logHits != files.Count)))
                 });
                 var owner = result.Items[result.Items.Count - 1];
-                if (!history)
+                if (!history&&!independent)
                 {
                     foreach (var rel in same.Where(IsPlugin))
                     {

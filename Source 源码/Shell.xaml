@@ -269,7 +269,7 @@
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Ellipse x:Name="UpdateDot" Width="7" Height="7" Fill="{DynamicResource Gold}" Stroke="{DynamicResource Surface}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed"/>
                   </Grid>
-                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.0" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.1" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </StackPanel>
               </Button>
               <Button x:Name="SwitchLanguage" Style="{StaticResource Small}" Padding="6,0" MinWidth="36" Height="30" FontSize="12" Content="English"/>
@@ -555,7 +555,10 @@
                     <StackPanel Margin="20,0,15,15">
                       <Border x:Name="CampaignParts" Background="{DynamicResource Raised}" Padding="12,8" CornerRadius="7" Margin="0,1,0,10" Visibility="Collapsed">
                         <DockPanel>
-                          <Button x:Name="ToMainMap" DockPanel.Dock="Right" Style="{StaticResource Small}" Foreground="{DynamicResource Info}" Margin="6,0,0,0" Content="查看主包  →" ToolTip="切换到含 BSP 的主包，不更改启用状态"/>
+                          <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0" VerticalAlignment="Center">
+                            <Button x:Name="EnableCampaign" Style="{StaticResource Small}" Foreground="{DynamicResource Positive}" Content="一起启用…" ToolTip="预览整套战役中需要启用的文件，确认后才修改清单。"/>
+                            <Button x:Name="ToMainMap" Style="{StaticResource Small}" Foreground="{DynamicResource Info}" Content="查看主包  →" ToolTip="切换到含 BSP 的主包，不更改启用状态"/>
+                          </StackPanel>
                           <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="PartSummary" FontSize="13" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <TextBlock x:Name="PartInfo" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,3,0,0"/>
@@ -746,8 +749,18 @@
           </DockPanel>
         </Grid>
         <Grid x:Name="PresetsPage" Visibility="Collapsed">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
           <Grid.ColumnDefinitions><ColumnDefinition Width="29*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="71*"/></Grid.ColumnDefinitions>
-          <Border Style="{StaticResource Card}" Padding="10,14">
+          <Border Grid.ColumnSpan="3" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,11">
+            <DockPanel>
+              <Button x:Name="OpenCrowdPreset" DockPanel.Dock="Right" Content="选择组合" Style="{StaticResource Primary}" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="在「启动与渲染」中选好 64 位渲染和大尸潮增强，不会自动启动游戏。"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="64 位渲染 + 大尸潮增强" FontWeight="SemiBold" FontSize="15"/>
+                <TextBlock Style="{StaticResource Subtle}" Margin="0,3,0,0" TextWrapping="Wrap" Text="只增强承载能力。要增加感染者，请打开「启动与渲染」里的「尸潮控制」。"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <Border Grid.Row="1" Style="{StaticResource Card}" Padding="10,14">
             <DockPanel>
               <StackPanel DockPanel.Dock="Top" Margin="6,2,6,10">
                 <TextBlock Text="已保存的预设" Style="{StaticResource H2}" Margin="0,0,0,6"/>
@@ -772,7 +785,7 @@
               </ListBox>
             </DockPanel>
           </Border>
-          <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18,16">
+          <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}" Padding="18,16">
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <DockPanel>
@@ -863,11 +876,12 @@
                   <Grid Margin="0" ><TextBox x:Name="SetupQuery" Padding="36,4,30,4" ToolTip="搜索本地库中的插件、前置和 SMX 文件名" MaxLength="256"/><TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{DynamicResource Quiet}" FontSize="14" HorizontalAlignment="Left" Margin="13,0,0,0" IsHitTestVisible="False"/><TextBlock x:Name="SetupQueryHint" Text="搜索插件或前置" Style="{StaticResource Subtle}" Margin="37,0,8,0" FontSize="13" IsHitTestVisible="False"/><Button x:Name="SetupQueryClear" Visibility="Collapsed" Content="&#xE711;" Style="{StaticResource Tool}" Width="28" MinHeight="26" Height="28" HorizontalAlignment="Right" Margin="0,0,5,0" FontSize="11" ToolTip="清除输入"/></Grid>
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="11,0,10,7">
-                  <TextBlock x:Name="SetupCount" DockPanel.Dock="Right" Style="{StaticResource Subtle}"/>
-                  <TextBlock x:Name="LocalSource" Text="本地插件" Style="{StaticResource Subtle}" FontWeight="SemiBold"/>
+                  <TextBlock x:Name="SetupCount" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Subtle}"/>
+                  <Button x:Name="SkippedPackages" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource Small}" ToolTip="查看未载入的插件包和原因" Margin="6,0,8,0" Padding="5,0" MinHeight="22" FontSize="12" Foreground="{DynamicResource Accent}"/>
+                  <TextBlock x:Name="LocalSource" Text="本地插件" VerticalAlignment="Center" Style="{StaticResource Subtle}" FontWeight="SemiBold"/>
                 </DockPanel>
                 <Grid>
-                  <ListBox x:Name="SetupRows" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                  <ListBox x:Name="SetupRows" VirtualizingPanel.ScrollUnit="Item" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                     <ListBox.ItemTemplate><DataTemplate>
                       <Grid MinHeight="41" ToolTip="{Binding Tip}">
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -1005,24 +1019,24 @@
                 <Border x:Name="MyIds" Background="{DynamicResource Base}" Padding="8,4,4,4" CornerRadius="7">
                   <StackPanel x:Name="MyIdRows">
                   <DockPanel Height="32" ToolTip="Steam AccountID，账号数字编号">
-                    <TextBlock Text="UID" Style="{StaticResource Subtle}" Width="83" VerticalAlignment="Center"/>
+                    <TextBlock Text="UID" Style="{StaticResource Subtle}" Width="72" VerticalAlignment="Center"/>
                     <Button x:Name="CopyUID" DockPanel.Dock="Right" Style="{StaticResource Tool}" MinHeight="26" Height="26" Width="27" Content="&#xE8C8;" FontSize="13" ToolTip="复制 UID"/>
-                    <TextBlock x:Name="MineUID" FontSize="13" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="MineUID" FontSize="13" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></Viewbox>
                   </DockPanel>
                   <DockPanel Height="32" ToolTip="常用于 SourceMod 管理员简表">
-                    <TextBlock Text="SteamID2" Style="{StaticResource Subtle}" Width="83" VerticalAlignment="Center"/>
+                    <TextBlock Text="SteamID2" Style="{StaticResource Subtle}" Width="72" VerticalAlignment="Center"/>
                     <Button x:Name="CopySteam2" DockPanel.Dock="Right" Style="{StaticResource Tool}" MinHeight="26" Height="26" Width="27" Content="&#xE8C8;" FontSize="13" ToolTip="复制 SteamID2"/>
-                    <TextBlock x:Name="MineSteam2" FontSize="13" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="MineSteam2" FontSize="13" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></Viewbox>
                   </DockPanel>
                   <DockPanel Height="32" ToolTip="Steam 的 U:1 编号格式">
-                    <TextBlock Text="SteamID3" Style="{StaticResource Subtle}" Width="83" VerticalAlignment="Center"/>
+                    <TextBlock Text="SteamID3" Style="{StaticResource Subtle}" Width="72" VerticalAlignment="Center"/>
                     <Button x:Name="CopySteam3" DockPanel.Dock="Right" Style="{StaticResource Tool}" MinHeight="26" Height="26" Width="27" Content="&#xE8C8;" FontSize="13" ToolTip="复制 SteamID3"/>
-                    <TextBlock x:Name="MineSteam3" FontSize="13" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="MineSteam3" FontSize="13" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></Viewbox>
                   </DockPanel>
                   <DockPanel Height="32" ToolTip="Steam 数字个人主页编号">
-                    <TextBlock Text="SteamID64" Style="{StaticResource Subtle}" Width="83" VerticalAlignment="Center"/>
+                    <TextBlock Text="SteamID64" Style="{StaticResource Subtle}" Width="72" VerticalAlignment="Center"/>
                     <Button x:Name="CopySteam64" DockPanel.Dock="Right" Style="{StaticResource Tool}" MinHeight="26" Height="26" Width="27" Content="&#xE8C8;" FontSize="13" ToolTip="复制 SteamID64"/>
-                    <TextBlock x:Name="MineSteam64" FontSize="13" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="MineSteam64" FontSize="13" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></Viewbox>
                   </DockPanel>
                   </StackPanel>
                 </Border>
@@ -1069,6 +1083,19 @@
                     <Button x:Name="OpenExistingAdmin" DockPanel.Dock="Right" Content="查看已有记录  →" Style="{StaticResource Small}" Visibility="Collapsed"/>
                     <TextBlock x:Name="AdminParsed" Style="{StaticResource Subtle}" TextWrapping="Wrap" LineHeight="19" VerticalAlignment="Center"/>
                   </DockPanel>
+                  <Border x:Name="AccessPanel" Background="{DynamicResource Blue}" CornerRadius="7" Padding="12,9" Margin="0,0,0,14">
+                    <StackPanel>
+                      <DockPanel LastChildFill="True">
+                        <Button x:Name="OwnerPreset" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="设为房主" Foreground="{DynamicResource Info}" Margin="8,0,0,0" ToolTip="只填入权限草稿，预览并确认后才会保存"/>
+                        <TextBlock x:Name="SavedAccess" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="13"/>
+                      </DockPanel>
+                      <TextBlock x:Name="AccessHint" Style="{StaticResource Subtle}" TextWrapping="Wrap" LineHeight="19" Margin="0,4,0,0"/>
+                      <DockPanel x:Name="MenuProblem" Margin="0,6,0,0">
+                        <Button x:Name="RestoreAdminTools" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="预览恢复…" Foreground="{DynamicResource Accent}" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="AdminTools" Style="{StaticResource Subtle}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      </DockPanel>
+                    </StackPanel>
+                  </Border>
                   <Grid x:Name="RolePick">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="126"/></Grid.ColumnDefinitions>
                     <StackPanel>
@@ -1296,6 +1323,7 @@
                 <StackPanel>
                   <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                      <CheckBox x:Name="RememberRender" Content="记住选择" IsEnabled="False" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="按游戏目录记住渲染方式、大尸潮增强和纹理预取。不会记住刷怪计划、测试或自动启动游戏。"/>
                       <Button x:Name="RenderGuide" Style="{StaticResource Small}" Padding="10,0" Foreground="{DynamicResource Info}" FontSize="13" Content="启动方式对比" ToolTip="比较 Steam、原版对照、64 位 D3D9 和 Vulkan。选择方式不会启动游戏。"/>
                       <TextBlock x:Name="RenderActiveSize" Foreground="{DynamicResource Sub}" FontSize="14" VerticalAlignment="Center" Visibility="Collapsed" Margin="0,0,17,0"/>
                       <ComboBox x:Name="RenderPeriod" Visibility="Collapsed" Width="118" Margin="0,0,10,0" ToolTip="定时模式先留 5 秒切回游戏，再开始采样。" AutomationProperties.Name="采样时长"/>
@@ -1305,7 +1333,7 @@
                       <Path Data="M2,4 H24 V19 H2 Z M9,23 H17 M13,19 V23 M10,8 L16,11.5 L10,15 Z" Stroke="{DynamicResource Accent}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,2,3" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                      <TextBlock x:Name="RenderHeading" Text="本地游戏" FontSize="21" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="RenderHeading" Text="本地游戏" TextTrimming="CharacterEllipsis" FontSize="21" FontWeight="SemiBold"/>
                       <TextBlock x:Name="RenderIntro" Style="{StaticResource BodyText}" Margin="0,5,0,0" TextWrapping="Wrap" Text="高清模组较多时，建议先试 64 位 D3D9。"/>
                     </StackPanel>
                   </DockPanel>
@@ -1356,7 +1384,7 @@
                       </CheckBox>
                       <CheckBox x:Name="RenderTexture" Grid.Column="2" HorizontalAlignment="Stretch" Template="{StaticResource LaunchOption}"
                                 AutomationProperties.Name="高清纹理按需加载" ToolTipService.ShowOnDisabled="True"
-                                ToolTip="仅本局启用。后台读取并逐层核对本地 VPK，提前准备可能用到的贴图。未命中时按原画质同步补读，仍可能短暂停顿。">
+                                ToolTip="后台预取本地 VPK 中的贴图，未命中时按原画质补读。退出游戏后还原，勾选「记住选择」可保留下次启动的偏好。">
                         <StackPanel>
                           <StackPanel Orientation="Horizontal">
                             <TextBlock Text="高清纹理按需加载" FontSize="15" FontWeight="SemiBold"/>

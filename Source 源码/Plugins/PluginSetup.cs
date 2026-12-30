@@ -190,16 +190,44 @@ namespace L4D2Desk
             }
             var candidates=scan.Items.Where(x=>x.Source=="JSGME" && x.LegacyPayload.Length>0).ToList();
             var named=candidates.ToDictionary(x=>x.Id,Library.Ignore);
+            var aliases=new Dictionary<PluginSpec,List<Entry>>();
+            foreach(var candidate in candidates.Where(e=>!ById.ContainsKey(e.Id)))
+            {
+                token.ThrowIfCancellationRequested();
+                var matches=All.Where(spec=>SameFiles(candidate,spec)).ToList();
+                if(matches.Count>1)
+                {
+                    try
+                    {
+                        // Identical paths are common between neighbouring releases.
+                        // Filter by every digest before assigning this source to any version.
+                        foreach(var path in matches[0].Files.Keys)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            var file=Path.Combine(candidate.Path,path);
+                            PluginRules.Single(file);
+                            Assert(new FileInfo(file).Length<=128L*1024*1024,Ui.T("插件包中的文件过大。"));
+                            string digest=Hash(file);
+                            matches.RemoveAll(x=>x.Files[path]!=digest);
+                            if(matches.Count==0)break;
+                        }
+                    }
+                    catch(Exception ex) when(ex is InvalidDataException||ex is IOException||ex is UnauthorizedAccessException)
+                    {matches.Clear();}
+                }
+                if(matches.Count!=1)continue;
+                List<Entry> owners;
+                if(!aliases.TryGetValue(matches[0],out owners))aliases.Add(matches[0],owners=new List<Entry>());
+                owners.Add(candidate);
+            }
             foreach(var spec in All)
             {
                 token.ThrowIfCancellationRequested();
                 Entry owner;
                 if(!named.TryGetValue(spec.Id,out owner))
                 {
-                    // Folder names are cosmetic. A renamed candidate still needs every pinned
-                    // path and digest; two plausible copies are not silently resolved.
-                    var matching=candidates.Where(x=>!ById.ContainsKey(x.Id) && SameFiles(x,spec)).Take(2).ToArray();
-                    if(matching.Length==1 && !Index.ContainsKey(matching[0]))owner=matching[0];
+                    List<Entry> matching;
+                    if(aliases.TryGetValue(spec,out matching)&&matching.Count==1)owner=matching[0];
                 }
                 var item=new SetupItem{Spec=spec,Owner=owner,Name=spec.Title};
                 Packages.Add(spec.Number,item);
@@ -239,6 +267,44 @@ namespace L4D2Desk
                 }
                 Index.Add(e,node);
                 if(e.ImportId!="")Items.Add(node);
+            }
+            var loose=scan.Items.Where(e=>e.OutsideLibrary&&e.Source=="外部文件"&&!e.LegacyIncomplete).ToArray();
+            foreach(var owner in loose)
+            {
+                token.ThrowIfCancellationRequested();
+                var key=IndependentModule(owner.Id,owner.LegacyPayload);
+                if(key==null)continue;
+                var source=Path.Combine(owner.Path,key);
+                var node=new SetupItem{Owner=owner,Name=owner.Id,SourceFile=source,State=InstallState.Available};
+                try
+                {
+                    Regular(source);PluginRules.Single(source);
+                    byte[] bytes=Read(source,16777216);
+                    string digest=Hash(bytes),file=Path.GetFileName(key);
+                    var code=SmxNeeds.Inspect(bytes);
+                    var local=modules.Values.FirstOrDefault(m=>m.Row.ImportId!=""&&m.Hash==digest&&Library.Ignore.Equals(m.Row.PathName,file));
+                    if(local!=null&&Index.TryGetValue(local.Row,out var installed))
+                    {
+                        // Reuse the installed row instead of presenting the same SMX as
+                        // a conflicting second download. Its journal remains authoritative.
+                        installed.Name=owner.Id;
+                        local.Row.Tags+=" "+owner.Id;
+                        if(Library.Ignore.Equals(scan.SelectedPackage,owner.Id))scan.SelectedPackage=local.Row.Id;
+                        scan.Items.Remove(owner);
+                        continue;
+                    }
+                    Assert(!modules.Values.Any(m=>Library.Ignore.Equals(m.Row.PathName,file)||m.Hash==digest),
+                        Ui.T("已存在同名或同内容的插件，请从列表中选择。"));
+                    Assert(!candidates.Concat(loose).Any(e=>e!=owner&&e.LegacyPayload.Any(path=>Library.Ignore.Equals(path,key))) &&
+                        !All.Any(spec=>spec.Modules.Any(path=>spec.Files[path]==digest)),
+                        Ui.T("本地已登记同名组件，内容不同。请核对原包版本。"));
+                    node.Code.Add(PluginDir+file,code);node.Guards[source]=digest;
+                    node.Guards[Path.Combine(scan.Root,PluginDir+file)]="-";
+                    node.Guards[Path.Combine(scan.Root,Off+file)]="-";
+                    owner.Description=Ui.T("JSGME 独立插件。只安装已检查的 SMX，不复制源码或管理器。请确认来源可信。");
+                }
+                catch(Exception ex) when(!(ex is OperationCanceledException)){node.Reject(ex.Message);}
+                Index.Add(owner,node);Items.Add(node);
             }
             foreach(var item in Packages.Values.Concat(Index.Values.Where(x=>x.External)).Distinct())
                 if(!item.Platform && item.State!=InstallState.Missing)References(item);
@@ -287,7 +353,7 @@ namespace L4D2Desk
             if(owner!=null)
             {
                 Assert(SameFiles(owner,spec),Ui.T("安装源与清单不一致，可能缺文件、增加了组件或目录含链接。"));
-                Assert(scan.SourceRoot(owner)!="" && Library.Ignore.Equals(owner.Path,Path.Combine(scan.SourceRoot(owner),owner.Id)),Ui.T("无法核对本地包路径。"));
+                Assert(scan.MatchesSource(owner),Ui.T("无法核对本地包路径。"));
                 Dir(owner.Path);
             }
             int active=0;
@@ -567,6 +633,8 @@ namespace L4D2Desk
             var info=SmxNeeds.Inspect(image);
             // Prefer the complete audited local package over installing a duplicate,
             // even if the picked file was renamed or is just one module of a bundle.
+            var connected=Items.FirstOrDefault(i=>i.SourceFile!=""&&Library.Ignore.Equals(i.SourceFile,source));
+            if(connected!=null)return connected;
             var same=Items.Where(i=>i.Spec!=null && i.Spec.Modules.Any(k=>i.Spec.Files[k]==digest)).ToArray();
             if(same.Length==1)return same[0];
             Assert(same.Length==0,Ui.T("本地有多个匹配版本，请从列表中手动选一个。"));
@@ -655,9 +723,12 @@ namespace L4D2Desk
                 if(node.SourceFile!="")
                 {
                     string hash=node.Guards[node.SourceFile];
-                    p.LoadPlugin(node.SourceFile,hash);
+                    string origin=node.Owner?.OutsideLibrary==true && scan.Staging!=null
+                        ?scan.LibraryRequest+"    /    "+scan.Staging.ModuleMember(node.Owner.Id)
+                        :node.SourceFile;
+                    p.LoadPlugin(node.SourceFile,hash,origin);
                     p.Packages.Add(Ui.T("安装    ")+node.Title+Ui.T("    ·    独立 SMX"));
-                    p.Note(Ui.T("来源   ")+node.SourceFile+"\nSHA-256   "+hash+Ui.T("\n仅安装此文件及已识别的必需前置。额外配置、动态依赖和游戏版本仍需核对作者说明。"));
+                    p.Note(Ui.T("来源   ")+origin+"\nSHA-256   "+hash+Ui.T("\n仅安装此文件及已识别的必需前置。额外配置、动态依赖和游戏版本仍需核对作者说明。"));
                 }
                 if(node.Add.Count>0)
                 {

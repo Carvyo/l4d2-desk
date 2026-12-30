@@ -1,6 +1,9 @@
 #include "Protocol.h"
 #include "FrameMetrics.h"
 #include "RenderState.h"
+#define DESK_CHANNEL_PROBE
+#include "Channel.h"
+namespace desk { HMODULE module=nullptr; }
 #include <d3dcompiler.h>
 #include <psapi.h>
 #include <wrl/client.h>
@@ -319,6 +322,63 @@ struct Bench {
         auto distinct=std::set<DWORD>(pixels.begin(),pixels.end()).size();
         printf("render %ux%u colors=%zu\n",desc.Width,desc.Height,distinct);VERIFY(distinct>900);return pixels;
     }
+    void parents(){
+        for(int order=0;order<3;++order){
+            ComPtr<IDirect3DSurface9> one,two,three;
+            ComPtr<IDirect3DSwapChain9> chain,actual;
+            if(order==0)TRY(dev->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&one));
+            if(order==1)TRY(dev->GetRenderTarget(0,&one));
+            if(order==2){
+                TRY(dev->GetSwapChain(0,&chain));
+                TRY(chain->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&one));
+            }
+            TRY(one->GetContainer(IID_IDirect3DSwapChain9,reinterpret_cast<void**>(actual.GetAddressOf())));
+            if(!chain)TRY(dev->GetSwapChain(0,&chain));
+            VERIFY(chain.Get()==actual.Get());
+            ComPtr<IUnknown> rootOfSurface,rootOfChain;
+            TRY(one->GetContainer(IID_IUnknown,reinterpret_cast<void**>(rootOfSurface.GetAddressOf())));
+            TRY(chain.As(&rootOfChain));
+            VERIFY(rootOfSurface.Get()==rootOfChain.Get());
+            rootOfSurface.Reset();rootOfChain.Reset();
+            TRY(dev->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&two));
+            TRY(chain->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&three));
+            VERIFY(one.Get()==two.Get()&&two.Get()==three.Get());
+            auto saved=chain.Get();actual.Reset();chain.Reset();
+            TRY(two->GetContainer(IID_IDirect3DSwapChain9,reinterpret_cast<void**>(actual.GetAddressOf())));
+            VERIFY(saved==actual.Get());
+        }
+        if(bridge)VERIFY(sync().live==0);
+        ComPtr<IDirect3DSurface9> plain;
+        TRY(dev->CreateRenderTarget(64,64,D3DFMT_X8R8G8B8,D3DMULTISAMPLE_NONE,0,FALSE,&plain,nullptr));
+        ComPtr<IDirect3DDevice9> device;
+        TRY(plain->GetContainer(IID_IDirect3DDevice9,reinterpret_cast<void**>(device.GetAddressOf())));
+        VERIFY(device.Get()==dev.Get());
+        puts("PASS back buffer parent via device, render target and swap chain");
+    }
+    void resetCheck(){
+        auto in=p;
+        in.BackBufferWidth=352;in.BackBufferHeight=256;
+        TRY(dev->Reset(&in));
+        ComPtr<IDirect3DSwapChain9> swap;
+        TRY(dev->GetSwapChain(0,&swap));
+        D3DPRESENT_PARAMETERS mode{};
+        TRY(swap->GetPresentParameters(&mode));
+        VERIFY(mode.hDeviceWindow==window&&mode.BackBufferWidth==352&&mode.BackBufferHeight==256&&
+            mode.BackBufferCount&&mode.BackBufferFormat!=D3DFMT_UNKNOWN);
+        ComPtr<IDirect3DSurface9> back;
+        TRY(swap->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,&back));
+        D3DSURFACE_DESC desc{};
+        TRY(back->GetDesc(&desc));
+        VERIFY(mode.BackBufferWidth==desc.Width&&mode.BackBufferHeight==desc.Height&&mode.BackBufferFormat==desc.Format);
+        back.Reset();swap.Reset();
+        parents();
+        for(int i=0;i<3;++i){
+            TRY(dev->Clear(0,nullptr,D3DCLEAR_TARGET,0xff003040,1.f,0));
+            TRY(dev->Present(nullptr,nullptr,nullptr,nullptr));
+        }
+        printf("PASS Reset returned=%ux%u active=%ux%u count=%u\n",
+            in.BackBufferWidth,in.BackBufferHeight,mode.BackBufferWidth,mode.BackBufferHeight,mode.BackBufferCount);
+    }
     void stress(){
         std::vector<ComPtr<IDirect3DTexture9>> batch(16);
         auto before=memory();
@@ -387,16 +447,53 @@ int wmain(int argc,wchar_t** argv){
         }
         HWND w=CreateWindowW(L"STATIC",L"L4D2 Desk test",WS_POPUP,0,0,320,240,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
         VERIFY(w);
+        if(argc>1&&!wcscmp(argv[1],L"--channel-test")){
+            // Keep two real devices and a back-buffer reference alive during
+            // cancellation. A parent-process-only shutdown would leak the first
+            // device, a process-wide shutdown would also kill the second one.
+            auto device=std::make_unique<Channel>();
+            VERIFY(device->start());
+            Options requested{};
+            requested.window=hwndId(w);requested.windowed=TRUE;
+            requested.swap=D3DSWAPEFFECT_DISCARD;requested.interval=D3DPRESENT_INTERVAL_IMMEDIATE;
+            TRY(device->ask(Op::Init,{0,D3DDEVTYPE_HAL,D3DCREATE_HARDWARE_VERTEXPROCESSING,hwndId(w)},&requested,sizeof(requested)));
+            const auto active=device->reply().value<DeviceModes>().active;
+            VERIFY(active.w&&active.h&&active.count&&active.format!=D3DFMT_UNKNOWN&&active.window==hwndId(w));
+            TRY(device->ask(Op::Back,{0,0,D3DBACKBUFFER_TYPE_MONO}));
+            const auto back=device->reply().obj;
+            VERIFY(back.id&&back.implicitChain&&back.surface.Width==active.w&&back.surface.Height==active.h&&U(back.surface.Format)==active.format);
+            Bench peer{};
+            peer.start(factory(D3D_SDK_VERSION),w,info);
+            Counters before{};DWORD peerPid=0;
+            TRY(info(peer.dev.Get(),&before,sizeof(before),&peerPid));
+            VERIFY(peerPid&&device->pid()!=peerPid);
+            Handle child(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,device->pid()));
+            VERIFY(child.h&&WaitForSingleObject(child,0)==WAIT_TIMEOUT);
+            VERIFY(device->timeoutProbe()); // No request is pending. The answer cannot arrive.
+            DWORD code=0;
+            VERIFY(GetExitCodeProcess(child,&code)&&code==0);
+            VERIFY(device->ask(Op::Test)==D3DERR_DEVICELOST);
+            device.reset();
+            VERIFY(WaitForSingleObject(child,0)==WAIT_OBJECT_0);
+            TRY(peer.dev->Clear(0,nullptr,D3DCLEAR_TARGET,0xff003040,1.f,0));
+            TRY(peer.dev->Present(nullptr,nullptr,nullptr,nullptr));
+            const auto after=peer.sync();
+            VERIFY(after.presents==before.presents+1&&!after.failed&&!after.live);
+            VERIFY(peer.dev.Reset()==0);peer.root.Reset();
+            puts("PASS timed out channel closed only its host while the client stayed alive");
+            puts("PASS independent peer rendered after cancellation with a live back buffer");
+            DestroyWindow(w);FreeLibrary(lib);return 0;
+        }
         localChecks();
         Bench native{},bridge{};
         native.start(Direct3DCreate9(D3D_SDK_VERSION),w,nullptr);native.maps();native.repeated();auto a=native.draw();
-        TRY(native.dev->Reset(&native.p));native.stress();native.close();
+        native.resetCheck();native.stress();native.close();
         bridge.start(factory(D3D_SDK_VERSION),w,info);
         if(argc>1&&!wcscmp(argv[1],L"--stream-test"))testDemand(bridge.dev.Get());
         if(argc>1&&!wcscmp(argv[1],L"--burst-test"))testBurst(bridge.dev.Get());
         if(argc>1&&!wcscmp(argv[1],L"--group-test"))testBurst(bridge.dev.Get(),true);
         bridge.maps();bridge.repeated();auto b=bridge.draw();
-        TRY(bridge.dev->Reset(&bridge.p));bridge.stress();if(argc>1&&!wcscmp(argv[1],L"--large"))bridge.large();bridge.close();
+        bridge.resetCheck();bridge.stress();if(argc>1&&!wcscmp(argv[1],L"--large"))bridge.large();bridge.close();
         bool vk=false;
         for(int i=1;i<argc;++i)vk|=_wcsicmp(argv[i],L"-desk-vulkan")==0;
         size_t diff=0;VERIFY(a.size()==b.size());

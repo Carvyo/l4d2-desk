@@ -162,6 +162,7 @@ namespace L4D2Desk
                 {
                     Fixtures(Path.GetFullPath(args[0]));
                     CampaignChecks.Run(ui,Path.GetFullPath(args[0]),Check);
+                    VolumeChecks.Run(Path.GetFullPath(args[0]),Check);
                 }
                 if (args.Length == 2 && args[1] == "--local") Local(ui);
                 ui.Window.Close();

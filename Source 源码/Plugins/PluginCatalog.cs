@@ -33,9 +33,31 @@ namespace L4D2Desk
         internal static bool IsModule(string key)=>key.EndsWith(".smx",StringComparison.OrdinalIgnoreCase);
         internal static bool Native(string key)=>key.EndsWith(".dll",StringComparison.OrdinalIgnoreCase) || key.EndsWith(".vdf",StringComparison.OrdinalIgnoreCase);
         internal static bool Config(string key)=>key.EndsWith(".cfg",StringComparison.OrdinalIgnoreCase) || key.EndsWith(".ini",StringComparison.OrdinalIgnoreCase);
-        internal static bool Ignored(string key)=>Regex.IsMatch(key,@"\.(so|bak|zip|rar|exe|sq3)\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        // Documentation next to left4dead2 is outside the package payload,
+        // just as in an archive. Files inside the game tree must still match.
+        static bool Documentation(string key)=>Path.GetFileName(key)==key&&
+            (key.EndsWith(".txt",StringComparison.OrdinalIgnoreCase)||key.EndsWith(".md",StringComparison.OrdinalIgnoreCase));
+        internal static bool Ignored(string key)=>Documentation(key)||Regex.IsMatch(key,@"\.(so|bak|zip|rar|exe|sq3)\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         internal static bool IsSource(string key)=>key.StartsWith(Sm+@"scripting\",StringComparison.OrdinalIgnoreCase);
         internal static string Alternate(string key)=>key.StartsWith(Off,StringComparison.OrdinalIgnoreCase)?PluginDir+Path.GetFileName(key):Off+Path.GetFileName(key);
+        // Unknown JSGME bundles may only use the existing standalone SMX
+        // workflow. Never split a known package, native extension or a plugin
+        // with runtime sidecars. Source files are not installed.
+        internal static string IndependentModule(string name,IEnumerable<string> files)
+        {
+            if(ById.ContainsKey(name))return null;
+            string module=null;
+            foreach(string key in files)
+            {
+                if(Documentation(key))continue;
+                if(IsSource(key)&&(key.EndsWith(".sp",StringComparison.OrdinalIgnoreCase)||
+                    key.EndsWith(".inc",StringComparison.OrdinalIgnoreCase)))continue;
+                if(module!=null||!Library.Ignore.Equals(key,PluginDir+Path.GetFileName(key))||
+                    !SmxImports.PathAllowed(key)||ByPath.ContainsKey(key))return null;
+                module=key;
+            }
+            return module;
+        }
         internal static bool Approved(string key,string hash)
         {
             List<PluginSpec> specs;

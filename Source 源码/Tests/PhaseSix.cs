@@ -28,11 +28,13 @@ namespace L4D2Desk
             PhaseTwo.TestPlatform=Path.GetFullPath(args.Last());
             Assert(Library.Plain(PhaseTwo.TestLibrary) && Library.Plain(PhaseTwo.TestPlatform),"reviewed sample library");
             CheckSmxHints();
+            IdentityTests();AdminTests();AdminToolsChecks();
             VerifyOutputRecord();
             var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
             var ui=new Desktop();
             Invisible(ui.Window);
+            AdminToolsUI(ui);
             ExerciseOutputs(ui);
             if(args[1]=="--generated")
             {
@@ -40,6 +42,86 @@ namespace L4D2Desk
                 ExternalLibraryUI(ui,Path.Combine(run,"New"));
             }
             ui.Window.Close();app.Shutdown();
+        }
+        static void AdminToolsChecks()
+        {
+            string root=Path.Combine(run,"AdminTools");
+            Game(root);
+            AdminFixture(root,"\"STEAM_1:0:6172839\" \"99:b\"\r\n");
+            var id=SteamIdentity.Parse("12345678");
+            var original=Hash(Path.Combine(root,AdminList));
+            foreach(var key in PluginSetup.Core)Make(root,key,Read(PhaseTwo.Reference(2,key),16777216));
+            const string menu="adminmenu.smx",commands="basecommands.smx";
+            File.Delete(Path.Combine(root,PluginDir+menu));
+            Make(root,Off+menu,Read(PhaseTwo.Reference(2,PluginDir+menu)));
+            Make(root,Off+commands,Read(PhaseTwo.Reference(2,PluginDir+commands)));
+            var simple=AdminFile.Inspect(root);
+            Check(simple.Editable && simple.SavedAccess(id).Contains("部分权限")&&simple.MissingTools.Count==2,
+                "99 immunity does not grant owner access and the disabled menu is diagnosed");
+            string menuFile=Path.Combine(root,Off+menu);
+            var baseline=Snapshot(root);
+            var scan=Scan(root);
+            var repair=simple.RestoreTools(scan,token);
+            Check(repair.Changes.Count==2&&repair.Changes.All(c=>c.Kind=="move")&&Snapshot(root)==baseline,
+                "preview moves only verified menu and commands");
+            string sql=Make(root,PluginDir+"admin-sql-prefetch.smx",new byte[]{1});
+            Deny(()=>simple.RestoreTools(scan,token),"a newly enabled authentication provider blocks stale menu recovery");
+            Deny(()=>Journal.Apply(repair),"an authentication change after preview blocks menu recovery");
+            File.Delete(sql);
+            Check(Snapshot(root)==baseline,"cancelled menu repair touches neither the disabled tools nor permissions");
+            Journal.Apply(repair);
+            Check(AdminFile.Inspect(root).MissingTools.Count==0 && Hash(Path.Combine(root,AdminList))==original,
+                "menu restoration never grants administrator access");
+            Undo(root);
+            Check(Snapshot(root)==baseline,"menu restore is reversible");
+            File.Delete(menuFile);
+            File.Delete(Path.Combine(root,Off+commands));
+            baseline=Snapshot(root);
+            var missing=AdminFile.Inspect(root);
+            Deny(()=>missing.RestoreTools(Scan(root),token),"missing files require a verified source");
+            var supplied=Library.Scan(root,s=>{},token,PhaseTwo.TestPlatform);
+            var restore=missing.RestoreTools(supplied,token);
+            Check(restore.Changes.Count==2&&restore.Changes.All(c=>c.Kind=="bundle")&&Snapshot(root)==baseline,
+                "missing menu and commands come only from the reviewed platform");
+            Journal.Apply(restore);
+            Check(AdminFile.Inspect(root).MissingTools.Count==0 && Hash(Path.Combine(root,AdminList))==original,
+                "restoring missing menu files does not edit permissions");
+            Undo(root);
+            Check(Snapshot(root)==baseline,"restoring missing admin components is reversible");
+            File.WriteAllBytes(menuFile,new byte[]{1,2});
+            Deny(()=>AdminFile.Inspect(root).RestoreTools(Scan(root),token),"stop on a different menu build");
+            Make(root,PluginDir+"l4d2_admins_simple.smx",new byte[]{0,1,2,3});
+            Check(AdminFile.Inspect(root).SeparateRoot,"separate !root plugin identified without reading its private configuration");
+            File.Move(Path.Combine(root,PluginDir+"admin-flatfile.smx"),Path.Combine(root,Off+"admin-flatfile.smx"));
+            var disabled=AdminFile.Inspect(root);
+            Check(!disabled.Editable&&disabled.Problem.Contains("已停用"),"disabled provider needs manual review");
+        }
+        static void AdminToolsUI(Desktop ui)
+        {
+            string root=Path.Combine(run,"AdminToolsUI"),profile=Path.Combine(run,"DemoSteam");
+            Game(root);
+            Directory.CreateDirectory(Path.Combine(profile,@"userdata\12345678\550"));
+            ui.TestSteam=()=>LocalSteam.Inspect(profile,0);
+            AdminFixture(root,"\"STEAM_1:0:6172839\" \"120:b\"\r\n\"[U:1:222]\" \"z\" \"opaque\"\r\n");
+            foreach(var key in PluginSetup.Core)Make(root,key,Read(PhaseTwo.Reference(2,key),16777216));
+            File.Delete(Path.Combine(root,PluginDir+"adminmenu.smx"));
+            Make(root,Off+"adminmenu.smx",Read(PhaseTwo.Reference(2,PluginDir+"adminmenu.smx")));
+            string before=Snapshot(root);
+            ui.Display(Scan(root),0);ui.OpenPage("Admins");
+            var own=ui.Get<Button>("UseIdentity");
+            Check(own.IsEnabled&&own.ToolTip.Equals(Ui.T("查看本机权限"))&&ui.Get<TextBlock>("SavedAccess").Text.Contains("120:b"),
+                "existing local access is shown without preparing a grant");
+            Click(ui,"UseIdentity");
+            Check(ui.Get<Button>("RestoreAdminTools").IsEnabled&&ui.Get<Button>("OwnerPreset").IsEnabled,
+                "command recovery and owner access have separate actions");
+            Click(ui,"OwnerPreset");
+            Check(ui.Get<TextBox>("AdminLevel").Text=="120"&&ui.Get<TextBlock>("AccessHint").Text.Contains("不会补装")&&
+                ui.Get<TextBlock>("SavedAccess").Text.Contains("120:b")&&Snapshot(root)==before,
+                "owner draft preserves higher immunity and distinguishes missing commands");
+            Click(ui,"ResetAdmin");
+            ui.Get<ListBox>("AdminRoster").SelectedItem=ui.Get<ListBox>("AdminRoster").Items.Cast<AdminRecord>().Single(x=>x.Account.Id==222);
+            Check(!ui.Get<Button>("OwnerPreset").IsVisible&&ui.Get<TextBlock>("AccessHint").Text==Ui.T("这条记录的权限由配置文件管理。"),
+                "locked records do not imply basic privileges or allow role changes");
         }
         static void CheckSmxHints()
         {

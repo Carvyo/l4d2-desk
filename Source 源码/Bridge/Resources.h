@@ -79,6 +79,21 @@ struct Session:Channel {
             if(parent==ids.end()){evict(*cached);return bad;}
             container=parent->second;
         }
+        // GetRenderTarget(0), GetBackBuffer and the chain must agree even
+        // when the very first reference came through the device. A surface
+        // holds the chain, never the other way round.
+        struct ChainRef {
+            IDirect3DSwapChain9* ptr=nullptr;
+            ~ChainRef(){if(ptr)ptr->Release();}
+        } parent;
+        if(!container && m.kind==Kind::Surface && (op==Op::Back||m.implicitChain)){
+            auto status=fetch(&parent.ptr,Op::Swap,{0});
+            if(FAILED(status)||!parent.ptr){
+                post(Op::Release,{m.id});
+                return FAILED(status)?status:bad;
+            }
+            container=parent.ptr;
+        }
         try{
             IUnknown* ptr=wrap(m,container);
             if(!ptr){if(!cached)post(Op::Release,{m.id});return bad;}

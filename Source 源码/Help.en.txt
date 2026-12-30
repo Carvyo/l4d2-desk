@@ -1,4 +1,4 @@
-L4D2 Desk 0.15.0    ·    Left 4 Dead 2 manager    ·    Windows x64
+L4D2 Desk 0.15.1    ·    Left 4 Dead 2 manager    ·    Windows x64
 
 【Getting started】
 Extract the portable package to a permanent, writable folder outside the game folder. Double-click L4D2Desk.exe. You need 64-bit Windows and .NET Framework 4.8 or a compatible version. The app is unsigned, so check where you downloaded it from.
@@ -15,14 +15,24 @@ If you already have plugins installed, open Presets → Use current setup first.
 
 3    In Library, search for a familiar mod. Click Enable or Disable near the lower right to preview the changes. Cancel to leave the preview. Before applying changes, close the game, any dedicated server and JSGME. Wait for Steam to finish downloading and syncing.
 
+For “64-bit renderer + large hordes”, open Presets and click Select preset. To increase the number of infected, open Launch & render → Horde controls. Use external rendering only on servers with VAC disabled.
+
 Press F1 on any page for help. Click the version number or the refresh icon in the lower left to check for a stable release on GitHub. See Updates & data for downloads and daily checks.
 
 【Plugin dependencies】
-The manager automatically reads JS-MODS in your game folder or the package library specified by JSGME. For an external source, open Install plugins and click Select library… to enter a path. Click Scan source or press Enter. You can also use Choose folder… to browse or Choose file… to open an archive or an individual file.
+Desk reads JS-MODS or the library configured by JSGME in the game folder. For an external source, use a local fixed drive outside the game folder. Drag your collection into the window, or open Install plugins → Select library… and paste its path. Click Scan source or press Enter. You can also use Choose folder… or Choose file….
 
-Drag in or select JS-MODS, its parent folder, a single package folder, the left4dead2 or addons folder inside the package, or a ZIP or 7z archive. If the manager suggests a nearby source, check the path before continuing. A typical layout is JS-MODS\PackageName\left4dead2\addons\sourcemod. Use a regular folder or file on a local fixed drive, separate from the game installation. If Windows lacks the system library needed for 7z, extract the archive yourself and select the resulting folder.
+If you use JSGME, select JSGME.ini or JSGME.exe directly. Desk locates the library without launching or replacing JSGME. For a custom library, Desk reads Name under [MODS FOLDER] in JSGME.ini. It accepts a single subfolder beside that file. If the folder was renamed or there are multiple libraries, choose the desired folder directly.
 
-The portable app includes a manifest for identifying packages. Third-party plugins are distributed separately. Only packages that match the trusted manifest qualify for a full package install. There is no force-install option. If a package fails verification, check its source, version and files before trying again.
+A typical folder structure is JS-MODS\PackageName\left4dead2\addons\sourcemod. Select the collection, JS-MODS, MODS, one package or the left4dead2 or addons folder inside it. Selecting one package inside the library lets Desk check the rest of the library for dependencies. A separate folder supplies only its own files. Check any suggested source before connecting.
+
+Complete packages    Folders, ZIP and 7z archives are supported. Desk compares relative paths and SHA-256 hashes to its Windows catalog. If two versions have identical paths, the file contents must identify one exact match. Third-party plugins are distributed separately.
+
+Standalone plugins    A new package that contains just one eligible SMX can go through the standalone dependency check. The scripting folder may also contain .sp and .inc source files. Only the SMX is installed. Keep packages that require settings, extensions, translations or other supporting files together.
+
+When the Skipped button appears, click it to see the package names and reasons. Possible reasons include Linux components, preconfigured admin accounts, databases or an unverified version. Check the author’s instructions for the required version and files.
+
+Eligible archive files are staged in a folder starting with src- under L4D2Desk-Data. After a disconnect, rescan or normal exit, Desk checks these files in the background and removes only unchanged files it created. If you move an archive, select it again.
 
 Manage library… lets you change or disconnect an external source. The manager saves the selection in L4D2Desk-Data next to the app. Connecting a library leaves the game unchanged. Keep the complete backup outside the game when testing a reinstall. You can leave JSGME’s activation records and old files there. A package in the game folder takes precedence over an external one with the same name.
 
@@ -80,6 +90,8 @@ Stock baseline    Keep the game’s own D3D9 renderer. Use this to investigate c
 
 The game itself stays 32-bit in all three modes. One drop-down selects the renderer. The next selects where to start. For regular play, choose Main menu and select your custom campaign in the game.
 
+To reuse these settings, check Remember on Launch & render. Desk saves the renderer, Horde boost and HD textures on demand separately for each game folder. Clear Remember to forget them. Maps, spawn plans and tests are excluded. Each launch still requires confirmation.
+
 Both external renderers save performance statistics in the background automatically. A busy disk can delay the live display. If the buffer fills, the manager skips some samples and tries to log how many it skipped. Frame counts and frame times continue to accumulate in memory.
 
 If the background writer fails to start, live logging stops for that run. The manager tries to save a summary on exit and marks the statistics as incomplete. During a normal exit, pending writes finish before shutdown. Wait for the manager to confirm restoration before closing it or starting another game.
@@ -89,7 +101,7 @@ The manager checks the final writes from both the game and the renderer. If a lo
 If the game exits normally but the renderer reports errors, Stability log lists the error count separately. These runs are also excluded from automatic comparisons.
 
 【HD textures on demand】
-In Launch & render, choose 64-bit D3D9 or 64-bit Vulkan and select HD textures on demand. This option is off by default and applies only to this run. You can keep your graphics settings and mods as they are. Play on Steam and Stock baseline ignore this option.
+In Launch & render, choose 64-bit D3D9 or 64-bit Vulkan and select HD textures on demand. This is off by default. Check Remember to keep your choice for next time. You can keep your graphics settings and mods as they are. Play on Steam and Stock baseline ignore this option.
 
 On entering a level, the renderer keeps the textures needed for the initial view. Once the scene settles, it reads static DXT1, DXT3 and DXT5 textures from local and Workshop VPKs in the background. It checks each mip level against the data uploaded by the game. Only an exact match allows it to release an idle copy. Textures in use, dynamic resources, render targets, split archives and resources it cannot verify load as usual. Wait until the game exits before moving or updating mods.
 
@@ -108,7 +120,9 @@ The amount freed is reclaimed texture data minus the space for spare textures. C
 In Tools → Compare runs, choose two records with the same map, mods, resolution and graphics settings. Compare the share of frames over 33.33 ms and peak renderer private bytes. Texture readings accumulate from the beginning of the run through the end of capture. Older records remain readable, with dashes for missing fields. Use 0.14.0 or later for data folders containing the new prefetch records.
 
 【Horde boost】
-In Launch & render, select the renderer and starting location. Turn on Horde boost, click Start game and confirm. Horde boost is off by default and applies to one run. It stays active across map changes in the same process. Turning it on alone does not spawn infected, change the spawn cap or enable cheats. The 720 and 780 presets enable it automatically.
+At the top of Presets, find “64-bit renderer + large hordes” and click Select preset. This opens Launch & render with Horde boost selected and Main menu as the starting location. If you selected Vulkan, Desk keeps it. Otherwise it picks 64-bit D3D9. Check Remember to keep these choices.
+
+You can also select Horde boost directly on Launch & render. Check your starting location, click Start game and confirm. The boost is off by default. When enabled, its temporary changes last across map changes until the game exits. It increases capacity without spawning infected, changing the spawn cap or enabling cheats. Open Horde controls to spawn more infected. The 720 and 780 settings enable the boost for that run.
 
 The boost makes two temporary changes. It supports only verified Steam builds on Windows. Copies come from your local originals. The portable package contains no game files.
 
@@ -160,7 +174,9 @@ Open Textures to see VPKs enabled in the add-on list by default. Packages are so
 
 Counts cover the entire package under any filter. The 2K-and-up count includes 4K. Missing headers or volumes give an unknown result. This view excludes resources embedded in BSPs and loose files. It measures neither video memory nor what the game actually loaded.
 
-Click All matches or check individual packages. Changing the filter preserves your selections. Click Preview disable and review every selected package before confirming. This changes only the add-on list. Exit the game first. Use Backups & undo to reverse it. The view is read-only while the game is running or if the manager cannot identify which entry controls the package. Export list saves the filtered results.
+Textures protects maps, recognized companion packages, split packages and packages containing embedded VPKs. Review the set under Campaigns.
+
+For other eligible packages, click All matches or check individual items. Changing the filter preserves your selections. Exit the game, click Preview disable and review every selected package before confirming. This changes only the add-on list. Use Backups & undo to reverse it. Export list saves the filtered results.
 
 Local hordes
 
@@ -173,6 +189,8 @@ Local guard    Choose among the locally available starting maps for 14 official 
 Waves    You and your teammates clear the waves together. Each batch attempts up to 8 spawns at standard presets or 24 at 720 and 780. Reinforcements stop when successful spawns reach the target or spawning fails for an extended period. Exit the game yourself when finished. Teammates keep their firing settings throughout practice.
 
 Stress test    Teammates stop moving and firing while the load rises in three stages. The stages take about 32 seconds of game time in total at standard presets or 42 seconds at 720 and 780. The game then waits and exits. Elapsed time depends on frame rate and loading. Let this run finish before starting another game. The manager reports incomplete scripts. Heavy loads can cause stutters or crashes. Try 180 or 300 first. Presets 720 and 780 enable Horde boost automatically and deploy the script only after the bone pool and default thread stack pass verification.
+
+If you see “Horde script setup failed”, exit the game and wait for the original files to be restored. Open Stability log to see whether script installation or locking failed. Check write access to the folder and whether another program is using the file. Desk excludes these runs from performance comparisons.
 
 All three modes are for local single-player campaigns only. They use -insecure, sv_lan 1, sv_cheats 1 and fps_max 120. Waves and Stress test enable invulnerability and unlimited ammunition and stop automatic Director spawns. The script stops if it detects another human player or the wrong scenario.
 
@@ -238,20 +256,24 @@ Open Campaigns to see the files found on disk. The left side lists main map pack
 
 Chapters follow the campaign manifest’s co-op order, followed by other modes and extra maps. If there is no usable manifest, the manager sorts by name and number. It creates commands only for actual BSPs in the maps folder with names safe to copy into a command. Maps missing from the package are excluded.
 
-The manager matches parts of a campaign using the title, numbering, author, version and resource types in the VPKs. From a numbered companion texture package, click Main pack → to return to the chapter list. The part count reflects files found on disk. Each file still has its own switch and uninstall scope. Search Library by original name or file name for any unrecognized parts.
+Companion packages    Desk matches files by internal title, author, version, numbering and actual contents. Click Main pack → to return to the chapter list. If all parts are present and the disabled ones can be enabled, click Enable set… to review and enable them together. Search Library by original name or file name for unrecognized parts.
+
+Embedded VPKs    These stay inside their original package. They have no separate switch, uninstall action or chapter list. Some resource overlaps belong to the same campaign. Check the author’s list of required files first. Disable the main map before its resources, or select them together. To uninstall a resource package, include the maps that depend on it.
 
 If you see only a campaign manifest or some volumes are missing, check the original download. Possible maps can come from the base game, the download folder or third-party content. Reading a BSP name alone cannot establish that the whole campaign will load.
 
 【Import VPK & SMX】
 Drag trusted files from outside the game folder into the window, or click Import. Choose 1 to 24 standalone files of one type at a time, or a single ZIP or 7z archive. Use a local fixed drive. Keep VPK mods and SMX plugins in separate batches.
 
-For a complete plugin package, click Import folder in Library or Select library… in Install plugins. You can choose JS-MODS, its parent, one package folder or the left4dead2 or addons folder inside that package. In narrow windows, look for the folder icon. You can also drag in a folder or a ZIP or 7z archive. The manager identifies the source before proposing any changes. Only a match against the trusted package manifest allows a full package install. You cannot force an unknown package to install. Keep the original directory structure when extracting a package.
+For a complete plugin package, use Import folder in Library or Select library… in Install plugins. In narrow windows, look for the folder icon. You can also drag in a folder or archive, or choose JSGME.ini or JSGME.exe. Keep the package folder structure intact. Desk identifies the source before proposing changes. See Plugin dependencies for matching rules and standalone plugins.
 
 Archives of standalone files may include subfolders, instructions and preview images. The manager temporarily extracts the selected files next to the app, skips images and documentation, and copies only verified packages. The limits are 2 GB per VPK, 16 MB per SMX and 4 GB of extracted data in total.
 
 7z support depends on a Windows system library. If your system cannot read the archive, extract it yourself and select the folder or individual files. Extract RAR, encrypted archives and ZIP64 files manually. If the archive mixes types or contains duplicate file names, extract and check the files before importing them separately.
 
-VPK    You need an existing addonlist.txt with read and write access. The preview lists resource overlaps detected between this batch and enabled content. After confirmation, the manager copies standalone packages into the local addons folder and enables them. External split volumes and loose BSPs are unsupported. If the manager cannot determine the list encoding, give the downloaded copy a short name using English letters.
+VPK    You need an existing addonlist.txt with read and write access. The preview lists resource overlaps detected between this batch and enabled content. After confirmation, Desk copies the packages into the local addons folder and enables them. Loose BSP files are unsupported. If Desk cannot determine the list encoding, give the downloaded copy a short name using English letters.
+
+Split VPKs    Keep story_dir.vpk and its volumes, such as story_000.vpk, in one folder. Select story_dir.vpk. Desk includes only the volumes referenced by this index and gives the set one switch. The 24-file limit includes the index and its volumes. Keep them together inside an archive too. Check the original download if a volume is missing, truncated or conflicts with another file. A numbered map with its own independent index can be selected separately.
 
 SMX    Batch imports of standalone plugins from Library require SourceMod and a plugins\disabled folder. After confirmation, the files start out disabled. Choosing a single SMX file directly opens the dependency check first, including when the platform is missing.
 
@@ -284,7 +306,9 @@ Moving one file cannot disable the Windows platform, native extensions or patche
 The manager leaves the JSGME index untouched. Avoid switching back and forth between the two tools to modify the same files. Before returning control to JSGME, undo this manager’s changes one at a time, newest first, and verify the result.
 
 【Presets】
-Click Use current setup to create a draft. Checked items are the ones you want enabled. All on and All off affect the current filter only. Select Differences to review the changes. Saving a preset writes only to the manager’s data folder. To change the game, click Preview and confirm.
+For “64-bit renderer + large hordes”, click Select preset at the top of this page. This sets up the launch options without starting the game. On Launch & render, check Remember to reuse them. Exported .l4d2preset files exclude these launch preferences.
+
+Mods and plugins    Click Use current setup to create a draft. Checked items are the ones you want enabled. All on and All off affect the current filter only. Select Differences to review the changes. Saving a preset writes only to the manager’s data folder. To change the game, click Preview and confirm.
 
 With Include settings selected, a new draft reads values already saved in local files. Unapplied edits on the Settings page are excluded. When loading an existing preset, review any changes to settings first.
 
@@ -295,6 +319,8 @@ Search for a variable name or description across files. Use the drop-down lists 
 
 Edit several files, then preview all changes together. A red warning indicates an invalid or out-of-range value. Check supported weapon combinations directly. Defaults appear only when the file explicitly specifies them.
 
+Numbers must satisfy both the local plugin configuration and the built-in limits. For example, if the built-in range is 0 to 100 and the plugin allows 10 to 30, enter a value from 10 to 30. Desk skips settings with invalid or conflicting limits. Open Diagnostics → Parameter limits, check the plugin configuration, then press F5.
+
 The manager edits recognized values only and preserves other lines, comments and the original encoding. Review each file name, old value and new value before saving.
 
 If another file such as a common startup config also sets the same variable, the manager shows where. Check the effective value in the game. If an external tool has edited the file, rescan and review the changes again.
@@ -304,13 +330,17 @@ Open More tools → Admins, or follow the link from Settings or an admin plugin�
 
 Copy the UID (Steam AccountID), SteamID2, SteamID3 or SteamID64 directly. A UID is a stable numeric account identifier. The game assigns a temporary #userid for each session. The manager converts IDs locally without signing in, querying online services or reading friends lists or Steam login files. Check for personal account details before sharing your screen or clipboard.
 
-1    Click Use local ID, or paste a Steam ID, a UID or a full profile URL consisting of https://steamcommunity.com/profiles/ followed by 17 digits. Selecting an account alone grants no permissions. To edit an existing record, select it in the list on the left or click View record →.
+1    Select the account and click Use local ID. For an existing record, click My access to check saved permissions or select the entry on the left. You can also paste a Steam ID, a UID or a profile URL consisting of https://steamcommunity.com/profiles/ followed by 17 digits. Selecting an account alone grants no permissions.
 
-2    Choose Basic or Moderator, or select Custom and check individual permissions. You can also choose a recognized local permission group. Enter an immunity level from 0 to 999. Its effect depends on the server’s rules. Host grants full access and defaults to immunity 99. Reserve it for trusted accounts.
+2    Choose Basic or Moderator, select individual permissions under Custom, or use a recognized local group. Immunity ranges from 0 to 999. Raising it does not add permissions. For full SourceMod access, click Set owner or choose Owner. This prepares a draft with immunity 99 by default and preserves any higher value already entered. Reserve full access for trusted accounts.
 
-With the relevant plugins installed, open Votes & bans or Commands directly from Admins. A vote ratio of 0.60 requires 60% approval. A vote ban duration of 0 makes the ban permanent. Your admin draft stays available when you switch to Settings. Save the admin changes before applying other settings.
+The Admins page shows Votes & bans when Desk finds editable settings in basevotes.cfg. It shows Commands for editable settings in funcommands.cfg. A vote ratio of 0.60 requires 60% approval. A vote ban duration of 0 makes the ban permanent. Your admin draft stays available when you switch to Settings. Save the admin changes before applying other settings.
 
-3    Click Preview to check the account, permissions, immunity and game path. After confirmation, only the matching entry in addons\sourcemod\configs\admins_simple.ini under this installation changes. Restart the game and run sm_admin on your own local server to check the menu. Client settings cannot give you admin access on someone else’s server. Use Backups & undo to reverse the change.
+3    Click Preview and check the account, permissions, immunity and game folder. After confirmation, Desk updates only the matching record in addons\sourcemod\configs\admins_simple.ini for this installation. Restart the game. On your own local server, run sm_who in the console to check access and sm_admin to open the menu. Local changes cannot grant access on someone else’s server. Use Backups & undo to reverse the change.
+
+If you have permissions but lack a menu or commands, check adminmenu.smx and basecommands.smx on the Admins page. When available, click Review restore… to check which disabled files Desk can move back. For missing files, connect a library with the matching Windows platform under Install plugins, then review the restore on Admins. Restoring verified menu and command components leaves account permissions and authentication unchanged.
+
+If admin-flatfile.smx is disabled, check how your server loads its admin list. If you use the separate !root plugin, check l4d2_admins_simple.cfg against the author’s instructions.
 
 You can directly manage verified Steam accounts in the simple admin list. Advanced admins.cfg entries, password-protected records, duplicate accounts and unverifiable permissions are read-only. Nickname and IP entries are hidden and preserved.
 
@@ -333,7 +363,11 @@ Library, Game files and diagnostic results can be exported to CSV. Filter the li
 【Backups & undo】
 Before confirming a change to the game, check the target path and available disk space. The manager records the operation, saves the necessary original files and verifies the result after applying the change. Undo one operation at a time, starting with the newest.
 
-If an operation is interrupted, keep the current files and backups. Rescan, open Backups & undo and handle unfinished records first. If an external change to a file or index stops recovery, note the message and path, then investigate before overwriting anything.
+After an interruption, keep the current files and backups. Close the game, dedicated server and JSGME. Rescan, open Backups & undo and handle the newest unfinished entry first.
+
+Review cleanup    Backup preparation stopped before any changes to the game. Confirm to remove only that entry’s incomplete backup.
+
+Preview recovery    A write or undo was interrupted. Check the recovery scope and confirm to let Desk verify the files and resume recovery. If files do not match, unfamiliar files are present or the index has changed, keep the originals and note the message and path. Avoid deleting temporary files or overwriting anything by hand.
 
 Undo covers only changes recorded by this manager. It cannot restore Steam subscription status, changes made by other tools or files generated by the game.
 

@@ -25,7 +25,7 @@ inline bool allowed(){
            !option(L"-fullscreen") && !option(L"-full");
 }
 class Channel {
-    Handle command,answer,shared,arena,child;
+    Handle command,answer,shared,arena,child,cancel;
     Mapping view;
     Shared* wire=nullptr;
     U used=0;
@@ -54,20 +54,36 @@ class Channel {
         }
         ~Attributes(){if(list)DeleteProcThreadAttributeList(list);}
     };
+    // Never wait for a failed command channel to deliver Op::Quit. This
+    // event belongs to one device only. Use the original creation handle,
+    // never a PID lookup or a name, if the device thread itself is stuck.
+    bool disconnect(){
+        broken=true;
+        if(child.h){
+            SetEvent(cancel);
+            if(WaitForSingleObject(child,1500)==WAIT_TIMEOUT){
+                log.say("device shutdown timed out host=%lu",pid());
+                if(TerminateProcess(child,12))WaitForSingleObject(child,1000);
+                else log.say("shutdown failed error=%lu",GetLastError());
+            }
+        }
+        return false;
+    }
     bool wait(DWORD ms){
         HANDLE both[]={answer,child};
         DWORD r=WaitForMultipleObjects(2,both,FALSE,ms);
         if(r==WAIT_OBJECT_0 && wire->serial==wire->complete)return true;
         DWORD code=0;GetExitCodeProcess(child,&code);
         log.say("connection stopped wait=%lu exit=%lu serial=%u complete=%u",r,code,wire->serial,wire->complete);
-        broken=true;return false;
+        return disconnect();
     }
     bool flush(Op reason=Op::Count){
         if(broken||!wire)return false;
         if(!used)return true;
         wire->batchSize=used;used=0;++wire->serial;
         auto start=ticks();
-        if(!SetEvent(command) || !wait(12000)){broken=true;return false;}
+        if(!SetEvent(command))return disconnect();
+        if(!wait(12000))return false;
         auto end=ticks();
         timing.sync(reason,end-start);
         const bool error=wire->metrics.failed!=failures || FAILED(wire->result.hr);
@@ -113,8 +129,9 @@ public:
         arena.reset(CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE|SEC_RESERVE,0,arenaBytes,nullptr));
         command.reset(CreateEventW(&sa,FALSE,FALSE,nullptr));
         answer.reset(CreateEventW(&sa,FALSE,FALSE,nullptr));
+        cancel.reset(CreateEventW(&sa,TRUE,FALSE,nullptr));
         Handle parent(OpenProcess(SYNCHRONIZE,TRUE,GetCurrentProcessId()));
-        HANDLE handles[]={shared,arena,command,answer,parent};
+        HANDLE handles[]={shared,arena,command,answer,parent,cancel};
         for(auto h:handles)if(!h)return false;
         if(!view.map(shared,sizeof(Shared)))return false;
         wire=(Shared*)view.p;
@@ -140,7 +157,8 @@ public:
         }
         child.reset(pi.hProcess);CloseHandle(pi.hThread);
         for(auto h:handles)SetHandleInformation(h,HANDLE_FLAG_INHERIT,0);
-        if(!wait(12000)||wire->host!=pi.dwProcessId)return false;
+        if(!wait(12000))return false;
+        if(wire->host!=pi.dwProcessId)return disconnect();
         log.say("connected host=%lu channel=%zu bytes",pi.dwProcessId,sizeof(Shared));
         log.background(timing.file.h!=nullptr);
         return true;
@@ -217,16 +235,23 @@ public:
     U number(Op op,Args args={},U fallback=0){
         auto lk=hold();return SUCCEEDED(ask(op,args))?reply().v[0]:fallback;
     }
+#ifdef DESK_CHANNEL_PROBE
+    bool timeoutProbe(){return !wait(25)&&WaitForSingleObject(child,0)==WAIT_OBJECT_0;}
+#endif
     ~Channel(){
         log.finish();
         // Flush the last partial trace block directly after the writer released the file.
         timing.drain(&log);
         if(timing.trace)log.say("combined queries=%llu",combined);
         timing.summary(log);
-        if(child.h&&!broken){
-            const auto status=ask(Op::Quit);
-            if(status==S_OK&&!broken&&timing.frames&&timing.width&&timing.height)log.confirm(pid());
-            WaitForSingleObject(child,1500);
+        if(child.h){
+            const bool quit=!broken&&ask(Op::Quit)==S_OK;
+            if(!quit||WaitForSingleObject(child,3000)!=WAIT_OBJECT_0){
+                if(WaitForSingleObject(child,0)!=WAIT_OBJECT_0)disconnect();
+            }else{
+                DWORD code=0;
+                if(GetExitCodeProcess(child,&code)&&code==0&&timing.frames&&timing.width&&timing.height)log.confirm(pid());
+            }
         }
     }
 };

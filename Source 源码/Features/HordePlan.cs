@@ -139,8 +139,55 @@ namespace L4D2Desk
         }
     }
 
-    // Ownership of the temporary script and matching numeric signal is covered by
-    // the same per-user protected recovery ticket as the borrowed renderer.
+    // A delayed script must only be published once the optional components are
+    // confirmed. A temporary sharing lock during pinning must not reinstall it.
+    internal sealed class DeferredHorde : IDisposable
+    {
+        internal enum Step { Waiting, Publishing, Pinning, Active, Failed }
+        internal Step State {get;private set;}
+        internal int Failure {get;private set;}
+        internal string Diagnostic {get;private set;}="";
+        readonly Action publish;
+        readonly Func<IDisposable> pin;
+        IDisposable lease;
+        int attempts;
+        internal DeferredHorde(Action publish,Func<IDisposable> pin){this.publish=publish;this.pin=pin;}
+        internal void Advance(bool ready)
+        {
+            if(!ready||State==Step.Active||State==Step.Failed)return;
+            try
+            {
+                if(State==Step.Waiting)State=Step.Publishing;
+                if(State==Step.Publishing)
+                {
+                    publish();
+                    State=Step.Pinning;
+                    attempts=0;
+                }
+                lease=pin();
+                Assert(lease!=null,Ui.T("无法锁定尸潮脚本。"));
+                State=Step.Active;
+                Diagnostic="";
+            }
+            catch(Exception ex)
+            {
+                var e=ex.GetBaseException();
+                int code=e.HResult&0xffff;
+                Diagnostic=(State==Step.Pinning?Ui.T("无法锁定尸潮脚本。"):Ui.T("无法安装尸潮脚本。"))+" "+e.Message;
+                // Retry sharing/lock violations only. A different file, bad hash,
+                // denied access or an unknown failure must never be overwritten.
+                if(e is IOException&&(code==32||code==33)&&++attempts<3)return;
+                Fail();
+            }
+        }
+        void Fail(){Failure=State==Step.Pinning?2:1;State=Step.Failed;}
+        internal void Finish()
+        {
+            if(State==Step.Pinning||State==Step.Publishing)Fail();
+        }
+        public void Dispose(){lease?.Dispose();lease=null;}
+    }
+    // The per-user recovery ticket also covers the temporary script and signal.
     internal sealed class HordeFiles
     {
         internal readonly HordePlan Plan;
@@ -173,7 +220,7 @@ namespace L4D2Desk
             var lab=new HordeFiles(root,plan,id,Hash(plan.Script(id)),made);
             if(!lab.MadeFolder)Dir(lab.Folder);
             if(!lab.MadeEms)Dir(lab.ems);
-            Expect(lab.Script,"-");Expect(lab.Signal,"-");
+            Expect(lab.Script,"-");Expect(lab.Part,"-");Expect(lab.Signal,"-");
             return lab;
         }
         internal static HordeFiles Decode(string root,string ticket)
@@ -182,20 +229,38 @@ namespace L4D2Desk
             Assert(a.Length==5&&a[0]=="LAB1"&&Regex.IsMatch(a[4],@"\A[013457]\z"),Ui.T("无法核对本地脚本记录。"));
             return new HordeFiles(root,HordePlan.Decode(a[1]),a[2],a[3],a[4][0]-'0');
         }
+        int created;
+        bool staged;
+        string Part=>Script+".part";
+        void EnsureDirectory(string path,int flag)
+        {
+            if((folders&flag)!=0&&(created&flag)==0)
+            {
+                RenderBridge.Make(path);
+                created|=flag;
+            }
+            Dir(path);
+        }
+        internal void PrepareFolders()
+        {
+            EnsureDirectory(Path.GetDirectoryName(Folder),2);
+            EnsureDirectory(Folder,1);
+            EnsureDirectory(ems,4);
+        }
         internal void Install()
         {
-            var parent=Path.GetDirectoryName(Folder);
-            if(MadeScripts)RenderBridge.Make(parent);
-            Dir(parent);
-            if(MadeFolder)RenderBridge.Make(Folder);
-            Dir(Folder);
-            if(MadeEms)RenderBridge.Make(ems);
-            Dir(ems);Expect(Signal,"-");
+            PrepareFolders();
+            Expect(Signal,"-");Expect(Script,"-");
             var bytes=Plan.Script(Id);
             Assert(Hash(bytes)==HashValue,Ui.T("脚本版本发生变化。"));
-            using(var fs=new FileStream(Script,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-            {fs.Write(bytes,0,bytes.Length);fs.Flush(true);}
-            Expect(Script,HashValue);
+            if(!staged)
+            {
+                using(var fs=new FileStream(Part,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                {fs.Write(bytes,0,bytes.Length);fs.Flush(true);}
+                staged=true;
+            }
+            Expect(Part,HashValue);
+            File.Move(Part,Script);
         }
         internal HordePulse Pulse()
         {
@@ -219,6 +284,19 @@ namespace L4D2Desk
             {
                 Dir(Folder);
                 if(Exists(Script)){Regular(Script);Expect(Script,HashValue);File.Delete(Script);}
+                if(Exists(Part))
+                {
+                    PluginRules.Single(Part);
+                    string actual=Hash(Part);
+                    if(actual!=HashValue)
+                    {
+                        byte[] original=Plan.Script(Id),fragment=Read(Part,original.Length);
+                        Assert(Hash(original)==HashValue&&fragment.Length<original.Length&&
+                            fragment.SequenceEqual(original.Take(fragment.Length)),Ui.T("临时脚本与本局不符，已保留。")+Part);
+                        actual=Hash(fragment);
+                    }
+                    Expect(Part,actual);File.Delete(Part);
+                }
                 if(MadeFolder&&!Directory.EnumerateFileSystemEntries(Folder).Any()){Dir(Folder);Directory.Delete(Folder);}
             }
             if(MadeScripts&&Exists(parent)&&!Directory.EnumerateFileSystemEntries(parent).Any()){Dir(parent);Directory.Delete(parent);}

@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using static L4D2Desk.SafeFiles;
 
@@ -88,13 +87,36 @@ namespace L4D2Desk
                 Assert(entry.ImportId!="",Ui.T("只有由本程序同批导入的文件才可打包切换。"));
                 var receipt=Journal.History(r.Root).Single(x=>x.Id==entry.ImportId && !x.Pending);
                 toSet=r.Items.Where(x=>x.ImportId==entry.ImportId).ToList();
-                Assert(toSet.Count==receipt.Steps.Count(c=>c.Kind=="add"),Ui.T("本批有文件丢失或内容已变化，请先核对。"));
+                Assert(toSet.Sum(x=>1+(x.PackInfo?.Volumes.Count??0))==receipt.Steps.Count(c=>c.Kind=="add"),Ui.T("本批有文件丢失或内容已变化，请先核对。"));
             }
             Assert(entry.Enabled.HasValue && toSet.All(x=>x.Switchable && x.Enabled.HasValue && x.AddonKey!="" &&
                 r.Switches.ContainsKey(x.SwitchKey) && r.Switches[x.SwitchKey]==x),Ui.T("开关状态或文件无法核对，请重新扫描。"));
             return BatchChanges.Build(r,toSet.ToDictionary(x=>x.SwitchKey,x=>!entry.Enabled.Value,CI),p.Title,CancellationToken.None);
         }
-        static bool Independent(string file) => !Regex.IsMatch(file,@"_(dir|[0-9]{3})\.vpk$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        static bool DirectoryPack(string path)=>path.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase);
+        static void PlanVolumes(ChangePlan p,Vpk meta,string src,HashSet<string> parts,
+            Dictionary<string,bool> states,CancellationToken token)
+        {
+            Assert(!DirectoryPack(src)||meta.SeparateVolumes,Ui.T("目录包没有列出外部分卷，请核对它是否为独立 VPK。"));
+            if(!meta.SeparateVolumes)return;
+            Assert(DirectoryPack(src)&&meta.Volumes.Count<24,Ui.T("请选择实际的 _dir.vpk 目录包，含分卷最多 24 个文件。"));
+            foreach(var part in meta.Volumes.OrderBy(x=>x.Key))
+            {
+                token.ThrowIfCancellationRequested();
+                string name=Vpk.VolumeLeaf(Path.GetFileName(src),part.Key);
+                string file=Path.Combine(Path.GetDirectoryName(src),name);
+                Leaf(name);
+                Assert(!states.ContainsKey(name)&&parts.Add(file)&&p.Changes.Count<23,Ui.T("分卷与清单冲突、重复或超过 24 个文件。")+name);
+                Assert(Exists(file),Ui.T("分卷缺失或不完整。")+name);
+                Regular(file);
+                using(File.OpenRead(file))
+                {
+                    meta.CheckVolume(file,part.Key,token);
+                    p.Add(file,AddonsDir+name);
+                }
+                p.Note(Ui.T("来源   ")+file+"\n"+Ui.T("随目录包导入，不创建独立开关。")+"  "+Path.GetFileName(src)+"\nSHA-256   "+p.Guards[file]);
+            }
+        }
         internal static ChangePlan Import(ScanResult r, string[] sources, CancellationToken token)
         {
             if(sources!=null && sources.Length>0 && sources.Any(x=>x!=null && x.EndsWith(".smx",StringComparison.OrdinalIgnoreCase)))
@@ -103,25 +125,36 @@ namespace L4D2Desk
                 return SmxImports.Import(r,sources,token);
             }
             Assert(sources!=null && sources.Length>0 && sources.Length<=24,Ui.T("请选择 1 到 24 个独立 VPK 文件。单次选择按一个批次记录。"));
-            var p=new ChangePlan(r.Root,Ui.T("手动导入 ")+sources.Length+Ui.T(" 个 VPK  /  ")+Path.GetFileName(sources[0]));
+            var p=new ChangePlan(r.Root,(sources.Any(DirectoryPack)?Ui.T("导入分卷 VPK · "):
+                Ui.T("手动导入 ")+sources.Length+Ui.T(" 个 VPK  /  "))+Path.GetFileName(sources[0]));
             p.Bind(r);
             var original=ChecklistBytes(r);var states=AddonListEditor.Read(original);
             var changes=new Dictionary<string,bool>(CI);var hashes=new HashSet<string>(CI);
             var mapNames=new HashSet<string>(r.Items.SelectMany(x=>x.MapNames),CI);
             var additions=new ScanResult();
-            foreach(string src in sources)
+            var parts=new HashSet<string>(CI);
+            Assert(sources.Distinct(CI).Count()==sources.Length,Ui.T("选择了重复的文件。"));
+            foreach(string src in sources.OrderByDescending(DirectoryPack))
             {
                 token.ThrowIfCancellationRequested();
+                if(parts.Contains(src))continue;
                 Regular(src); string name=Path.GetFileName(src);
+                Leaf(name);
+                Vpk.CheckIndependent(src,token,p);
+                Vpk.CheckIndependent(Path.Combine(r.Root,AddonsDir+name),token,p);
                 Assert(!src.StartsWith(r.Root+"\\",StringComparison.OrdinalIgnoreCase),Ui.T("请选择游戏目录以外的原始下载文件，不能从旧库或工坊目录重复导入。"));
-                Assert(name.EndsWith(".vpk",StringComparison.OrdinalIgnoreCase) && Independent(name),Ui.T("支持独立 VPK、SMX 和普通 ZIP。散装地图及 _dir / _000 外部分卷暂不支持。"));
+                Assert(name.EndsWith(".vpk",StringComparison.OrdinalIgnoreCase),Ui.T("请选择独立 VPK 或带分卷的目录包。"));
                 Assert(!states.ContainsKey(name)&&!changes.ContainsKey(name),Ui.T("清单中已有同名条目或选择了同名文件：")+name);
                 using(var locked=File.OpenRead(src))
                 {
                     var index=new AssetIndex(additions);
                     var v=Vpk.Read(src,token,index.Add);
-                    additions.Items.Add(new Entry{Title=name,Enabled=true,Assets=index});
-                    Assert(v.Assets>0 && v.ContentBytes>0 && !v.UntrustedEntry && !v.SeparateVolumes,Ui.T("包目录为空、有外部分卷、异常路径或不支持的程序文件：")+name);
+                    additions.Items.Add(new Entry{Title=string.IsNullOrWhiteSpace(v.Title)?name:v.Title,Author=v.Author,
+                        AddonKey=name,PackInfo=v,Map=v.IsMap,Enabled=true,Assets=index});
+                    Assert(v.Assets>0 && v.ContentBytes>0 && !v.UntrustedEntry,Ui.T("包目录为空、含异常路径或不支持的程序文件。")+name);
+                    PlanVolumes(p,v,src,parts,states,token);
+                    Assert(p.Changes.Count<24,Ui.T("请选择实际的 _dir.vpk 目录包，含分卷最多 24 个文件。"));
+                    if(v.EmbeddedVpks!=0)p.Note(v.EmbeddedHint);
                     Assert(v.Maps<=64,Ui.T("地图数量超出可核对范围，已停止导入。"));
                     foreach(string chapter in v.Chapters)
                     {
@@ -140,6 +173,11 @@ namespace L4D2Desk
                     p.Note(Ui.T("来源   ")+src+"\n"+(v.Title.Length==0?name:v.Title)+"  ·  "+v.Hint+"\nSHA-256   "+hash);
                 }
                 changes.Add(name,true);
+            }
+            if(parts.Count>0)
+            {
+                p.Notes.Insert(0,Ui.English?"Import "+changes.Count+" packages and "+parts.Count+" linked volumes":
+                    "手动导入 "+changes.Count+" 个包和 "+parts.Count+" 个配套分卷");
             }
             Diagnostics.WarnAboutImport(r,additions,p,token);
             p.List(original,AddonListEditor.Set(original,changes,true));

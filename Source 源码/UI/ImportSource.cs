@@ -16,15 +16,15 @@ namespace L4D2Desk
     internal sealed partial class Desktop
     {
         static string ImportFolderHint=>Ui.English?
-            "Choose or drop JS-MODS, its parent, a plugin folder, left4dead2 or addons.":
-            "选择或拖入 JS-MODS、它的上一级目录、单个插件文件夹、left4dead2 或 addons。";
+            "Choose or drop JS-MODS, MODS, a JSGME folder, a plugin folder, left4dead2 or addons.":
+            "选择或拖入 JS-MODS、MODS、JSGME 整合包、插件文件夹、left4dead2 或 addons。";
 
         void ChooseSource()
         {
             if(!Ready)return;
             // A connected archive has a temporary extraction directory. Show its original location instead.
             string start=data.LibraryProblem==""?data.LibraryRequest:"";
-            if(PluginArchive.Supported(start))start=Path.GetDirectoryName(start);
+            if(PluginArchive.Supported(start)||LegacyScanner.ManagerFile(start))start=Path.GetDirectoryName(start);
             if(!string.IsNullOrEmpty(start))
             {
                 try{start=LegacyScanner.OutsidePath(start,data.Root);}
@@ -38,10 +38,10 @@ namespace L4D2Desk
         {
             if(!Ready)return;
             var dialog=new OpenFileDialog {
-                Title=Ui.English?"Choose one archive or a batch of VPK or SMX files":"选择一个压缩包，或一批同类型的 VPK、SMX 文件",
+                Title=Ui.English?"Choose JSGME.ini, JSGME.exe, an archive or a batch of VPK or SMX files":"选择 JSGME.ini、JSGME.exe、压缩包，或一批同类型的 VPK、SMX 文件",
                 Filter=Ui.English?
-                    "Supported files|*.zip;*.7z;*.smx;*.vpk|Archives (*.zip, *.7z)|*.zip;*.7z|SourceMod plugins (*.smx)|*.smx|Maps and mods (*.vpk)|*.vpk":
-                    "全部支持的文件|*.zip;*.7z;*.smx;*.vpk|压缩包 (*.zip, *.7z)|*.zip;*.7z|独立插件 (*.smx)|*.smx|地图与模组 (*.vpk)|*.vpk",
+                    "Supported files|*.zip;*.7z;*.smx;*.vpk;JSGME.ini;JSGME.exe|JSGME library|JSGME.ini;JSGME.exe|Archives (*.zip, *.7z)|*.zip;*.7z|SourceMod plugins (*.smx)|*.smx|Maps and mods (*.vpk)|*.vpk":
+                    "全部支持的文件|*.zip;*.7z;*.smx;*.vpk;JSGME.ini;JSGME.exe|JSGME 插件库|JSGME.ini;JSGME.exe|压缩包 (*.zip, *.7z)|*.zip;*.7z|独立插件 (*.smx)|*.smx|地图与模组 (*.vpk)|*.vpk",
                 Multiselect=true,CheckFileExists=true,RestoreDirectory=true,DereferenceLinks=false
             };
             if(dialog.ShowDialog(Window)==true)ImportFiles(dialog.FileNames);
@@ -49,11 +49,14 @@ namespace L4D2Desk
 
         static string SmxPackage(string path,ScanResult scan)
         {
-            // A registered SMX inside a complete package is not a loose file. Require a
-            // pinned path and digest before asking the regular scanner to check the whole package.
+            // Picking an SMX inside a JSGME library must not bypass its package
+            // checks, even when the module is new and absent from the catalog.
             int start=path.LastIndexOf("\\"+SafeFiles.PluginDir,StringComparison.OrdinalIgnoreCase);
             if(start<=2)return null;
             string key=path.Substring(start+1),folder=path.Substring(0,start);
+            var parent=new DirectoryInfo(folder).Parent;
+            if(parent!=null&&LegacyScanner.DeclaredLibrary(parent,scan.Root))
+                return LegacyScanner.OutsidePath(folder,scan.Root);
             if(!PluginCatalog.ByPath.ContainsKey(key))return null;
             if(SmxImports.PathAllowed(key) && scan.Setup?.Items.Any(x=>Library.Ignore.Equals(x.Owner?.Path,folder))==true)
                 return null; // OpenSmx already knows how to select the existing complete package.
@@ -63,7 +66,7 @@ namespace L4D2Desk
         }
 
         // Return the installation source, or null to keep the existing loose-file preview.
-        static string IdentifySource(string[] paths,ScanResult scan,CancellationToken token)
+        internal static string IdentifySource(string[] paths,ScanResult scan,CancellationToken token)
         {
             SafeFiles.Assert(paths.Length<=24,Ui.English?"Choose up to 24 files at once.":"一次最多选择 24 个文件。");
             foreach(var path in paths)
@@ -75,13 +78,22 @@ namespace L4D2Desk
                     Ui.English?"Choose a file or folder on a local fixed drive.":"请选择本机固定磁盘上的文件或文件夹。");
                 SafeFiles.Assert(Library.Plain(path),Ui.T("拒绝访问链接：")+path);
                 bool folder=(File.GetAttributes(path)&FileAttributes.Directory)!=0;
-                if(folder || PluginArchive.Supported(path))
+                if(folder || LegacyScanner.ManagerFile(path) || PluginArchive.Supported(path))
                 {
                     SafeFiles.Assert(paths.Length==1,Ui.English?"Choose one folder or archive at a time.":"文件夹或压缩包请一次选择一个，不能与其他文件混选。");
-                    return folder || PluginArchive.IsLibrary(path,scan.Root,token)?path:null;
+                    return folder || LegacyScanner.ManagerFile(path) || PluginArchive.IsLibrary(path,scan.Root,token)?path:null;
                 }
                 bool smx=path.EndsWith(".smx",StringComparison.OrdinalIgnoreCase);
-                if(smx && paths.Length==1)return SmxPackage(Path.GetFullPath(path),scan);
+                if(smx)
+                {
+                    var package=SmxPackage(Path.GetFullPath(path),scan);
+                    if(package!=null)
+                    {
+                        SafeFiles.Assert(paths.Length==1,Ui.English?"Select a plugin package separately.":"整套插件请单独选择，避免拆散配套文件。");
+                        return package;
+                    }
+                    if(paths.Length==1)return null;
+                }
                 SafeFiles.Assert(smx || path.EndsWith(".vpk",StringComparison.OrdinalIgnoreCase),
                     Ui.English?"Choose an existing plugin folder or a ZIP, 7Z, SMX or VPK file.":"请选择已有的插件文件夹，或 ZIP、7Z、SMX、VPK 文件。");
             }

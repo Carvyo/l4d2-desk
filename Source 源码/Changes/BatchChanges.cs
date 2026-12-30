@@ -18,17 +18,33 @@ namespace L4D2Desk
             bool on;
             return e!=null && (desired.TryGetValue(e.SwitchKey,out on) ? on : e.Enabled!=false);
         }
-        static void Need(ScanResult scan, Entry e, ChangePlan p, Dictionary<string,bool> states)
+        static void Need(ScanResult scan, Entry e, ChangePlan p, Dictionary<string,bool> states,CancellationToken token)
         {
+            Assert(e.Status!="索引待核对",Ui.T("包索引异常，无法安全切换。"));
             bool on;
             Assert(e.Enabled.HasValue && states.TryGetValue(e.AddonKey,out on) && on==e.Enabled.Value,Ui.T("模组状态无法确认，请重新扫描。"));
             Assert(Library.Ignore.Equals(e.Path, Path.Combine(scan.Root,AddonsDir+e.AddonKey.Replace('/','\\'))) && Stamp(e.Path)==e.Stamp,
                 Ui.T("文件在扫描后发生变化，请重新扫描。"));
-            p.Require(e.Path);
+            p.Require(e.Path,token);
+            if(e.PackInfo?.SeparateVolumes==true)
+            {
+                Assert(e.PackInfo.VolumeStamps.Count==e.PackInfo.Volumes.Count,Ui.T("分卷缺失或不完整。"));
+                foreach(var volume in e.PackInfo.VolumeStamps)
+                {
+                    Assert(!states.ContainsKey(Path.GetFileName(volume.Key)),Ui.T("无法确认分卷归属。")+Path.GetFileName(volume.Key));
+                    Assert(Stamp(volume.Key)==volume.Value,Ui.T("分卷已发生变化，请重新扫描。"));
+                    p.Require(volume.Key,token);
+                }
+            }
+            else Vpk.CheckIndependent(e.Path,token,p);
             if(e.ImportId!="")
             {
                 var receipt=Journal.History(scan.Root).Single(x=>x.Id==e.ImportId && !x.Pending);
                 Assert(receipt.Steps.Any(c=>c.Kind=="add" && Library.Ignore.Equals(c.To,AddonsDir+e.AddonKey) && c.After==p.Guards[e.Path]),Ui.T("导入文件已被修改。"));
+                if(e.PackInfo?.SeparateVolumes==true)
+                    foreach(string part in e.PackInfo.VolumeStamps.Keys)
+                        Assert(receipt.Steps.Any(c=>c.Kind=="add"&&Library.Ignore.Equals(c.To,AddonsDir+Path.GetFileName(part))&&c.After==p.Guards[part]),
+                            Ui.T("导入文件已被修改。"));
             }
         }
         internal static ChangePlan Withdraw(ScanResult scan, IEnumerable<Entry> selected, CancellationToken token)
@@ -36,6 +52,7 @@ namespace L4D2Desk
             var rows=selected.Distinct().ToArray();
             Assert(rows.Length>0 && rows.Length<=24,Ui.T("一次请选择 1 至 24 个由本程序导入的文件。"));
             scan.Setup?.ValidateUse(rows);
+            CampaignSet.CheckRemoval(rows);
             var p=new ChangePlan(scan.Root,Ui.T("移出手动导入的内容   ·   ")+rows.Length+Ui.T(" 项"));p.Bind(scan);
             var active=Journal.History(scan.Root);
             var mods=rows.Where(x=>!x.Module).ToArray();
@@ -57,13 +74,27 @@ namespace L4D2Desk
                     continue;
                 }
                 Assert(scan.Items.Contains(e) && e.ImportId!="" && e.Source=="手动导入" && e.Switchable && !e.AddonKey.Contains("/"),Ui.T("只能移出本程序导入且指纹和清单均可核验的本地 VPK。"));
-                Need(scan,e,p,states);
+                Need(scan,e,p,states,token);
                 string dest=AddonsDir+e.AddonKey,hash=p.Guards[e.Path];
                 Assert(Journal.Authorizes(active,e.ImportId,dest,hash),Ui.T("导入记录已失效，请重新扫描。"));
                 p.Withdraw(dest,hash,e.ImportId);
+                if(e.PackInfo?.SeparateVolumes==true)
+                    foreach(string part in e.PackInfo.VolumeStamps.Keys)
+                    {
+                        string key=AddonsDir+Path.GetFileName(part);
+                        Assert(Journal.Authorizes(active,e.ImportId,key,p.Guards[part]),Ui.T("导入记录已失效，请重新扫描。"));
+                        p.Withdraw(key,p.Guards[part],e.ImportId);
+                    }
             }
             p.Note(Ui.T("备份所需空间约 ")+DeskIndex.Size(p.Changes.Sum(x=>x.Size))+Ui.T("，不含历史备份。"));
             return p;
+        }
+        internal static ChangePlan EnableCampaign(ScanResult scan,CampaignSet set,CancellationToken token)
+        {
+            Assert(set!=null&&set.CanActivate&&set.Files.All(e=>scan.Items.Contains(e)&&e.CampaignSet==set),
+                Ui.T("请先补齐地图分包，并核对每个文件的开关权限。"));
+            return Build(scan,set.Files.Where(e=>e.Enabled==false).ToDictionary(e=>e.SwitchKey,e=>true,Library.Ignore),
+                Ui.T("预览启用整套战役 · ")+set.Name,token);
         }
         internal static ChangePlan Build(ScanResult scan, IDictionary<string,bool> switches, string title, CancellationToken token, IDictionary<string,string> parameters=null)
         {
@@ -88,6 +119,17 @@ namespace L4D2Desk
                 byte[] before=ContentActions.ChecklistBytes(scan);
                 var states=AddonListEditor.Read(before);
                 var changes=new Dictionary<string,bool>(Library.Ignore);
+                CampaignSet.CheckChanges(vpk,desired);
+                foreach(var group in vpk.Where(x=>x.CampaignSet!=null).Select(x=>x.CampaignSet).Distinct())
+                {
+                    p.Note(group.Name+"   ·   "+group.Summary);
+                    // Verify unchanged companions too when this operation relies on them.
+                    foreach(var other in group.Files.Where(x=>!vpk.Contains(x)&&x.Enabled.HasValue))
+                    {
+                        token.ThrowIfCancellationRequested();
+                        Need(scan,other,p,states,token);
+                    }
+                }
                 if(vpk.Any(x=>x.WorkshopId==Skin || x.WorkshopId==Support))
                 {
                     var baseMod=scan.Items.SingleOrDefault(x=>x.WorkshopId==Support);
@@ -96,7 +138,7 @@ namespace L4D2Desk
                     {
                         Assert(baseMod!=null && Result(baseMod,desired) && baseMod.Enabled.HasValue && baseMod.Switchable,
                             Ui.T("Bill 外观需要共享资源。请把两者一起启用，或先停用外观。"));
-                        if(!vpk.Contains(baseMod))Need(scan,baseMod,p,states);
+                        if(!vpk.Contains(baseMod))Need(scan,baseMod,p,states,token);
                     }
                     if(baseMod!=null && !Result(baseMod,desired))
                         Assert(!states.Any(k=>k.Value && Library.Ignore.Equals(k.Key,"workshop/"+Skin+".vpk") && child==null),
@@ -106,7 +148,7 @@ namespace L4D2Desk
                 {
                     token.ThrowIfCancellationRequested();
                     Assert((e.ActionName!="" || DependencyOnly(e)) && e.SwitchKey=="v:"+e.AddonKey && e.Enabled==e.SwitchState,Ui.T("条目不允许切换。"));
-                    Need(scan,e,p,states);
+                    Need(scan,e,p,states,token);
                     bool on=desired[e.SwitchKey];
                     changes.Add(e.AddonKey,on);
                     p.Note((on?Ui.T("启用    "):Ui.T("停用    "))+e.DisplayName+"   ·   "+e.AddonKey);

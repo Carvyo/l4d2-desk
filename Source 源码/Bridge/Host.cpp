@@ -31,7 +31,6 @@ class Renderer {
     bool stopping=false;
     std::array<U,U(Op::Count)> failed{}, counts{};
     Wide ordinary=0,forced=0,occlusion=0,available=0;
-    D3DPRESENT_PARAMETERS params{};
     bool owned(HWND w)const{
         DWORD pid=0;return w&&GetWindowThreadProcessId(w,&pid)&&pid==wire.client;
     }
@@ -40,7 +39,6 @@ class Renderer {
         HWND window=asWindow(p.window?p.window:a[3]);
         if(!window&&reset)window=target;
         if(!owned(window))return bad;
-        target=window;
         D3DPRESENT_PARAMETERS pp=p.unpack();
         RECT rc{};GetClientRect(window,&rc);
         if(!pp.BackBufferWidth)pp.BackBufferWidth=std::max(1L,rc.right);
@@ -58,6 +56,7 @@ class Renderer {
         auto flags=(a[2] & ~(D3DCREATE_ADAPTERGROUP_DEVICE|D3DCREATE_PUREDEVICE))|D3DCREATE_NOWINDOWCHANGES;
         log.say("%s %ux%u fmt=%u depth=%u ms=%u quality=%u swap=%u interval=%u flags=%x behavior=%x",
            reset?"reset":"create",pp.BackBufferWidth,pp.BackBufferHeight,p.format,p.depthFormat,p.ms,p.quality,p.swap,p.interval,p.flags,flags);
+        const auto requested=pp;
         HRESULT hr;
         if(reset&&demand)demand->clearReserve();
         if(reset)hr=d->Reset(&pp);
@@ -74,7 +73,32 @@ class Renderer {
             }
         }
         if(SUCCEEDED(hr)){
-            pp.hDeviceWindow=target;params=pp;out.value<Options>()=Options::pack(pp);
+            target=window;
+            // Don't store the Reset IN/OUT block as the active swap chain.
+            // Release the temporary COM reference before returning to the client.
+            D3DPRESENT_PARAMETERS mode{};
+            IDirect3DSwapChain9* swap=nullptr;
+            auto query=d->GetSwapChain(0,&swap);
+            if(SUCCEEDED(query)&&swap)query=swap->GetPresentParameters(&mode);
+            if(swap)swap->Release();
+            if(FAILED(query)||!mode.BackBufferWidth||!mode.BackBufferHeight||!mode.BackBufferCount){
+                log.say("active mode fallback hr=%08lx",query);
+                mode=requested;
+                if(!mode.BackBufferCount)mode.BackBufferCount=1;
+            }
+            if(mode.BackBufferFormat==D3DFMT_UNKNOWN){
+                IDirect3DSurface9* back=nullptr;
+                if(SUCCEEDED(d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))&&back){
+                    D3DSURFACE_DESC desc{};
+                    if(SUCCEEDED(back->GetDesc(&desc))){
+                        mode.BackBufferWidth=desc.Width;mode.BackBufferHeight=desc.Height;mode.BackBufferFormat=desc.Format;
+                    }
+                }
+                if(back)back->Release();
+            }
+            pp.hDeviceWindow=mode.hDeviceWindow=target;
+            out.value<DeviceModes>()={Options::pack(pp),Options::pack(mode)};
+            log.say("active mode %ux%u count=%u fmt=%u",mode.BackBufferWidth,mode.BackBufferHeight,mode.BackBufferCount,U(mode.BackBufferFormat));
         }
         log.say("device hr=%08lx",hr);return hr;
     }
@@ -434,21 +458,21 @@ public:
         log.finish();
         if(demand)demand->finish();
         report();demand.reset();transfer.clear();objects.clear();if(d)d->Release();if(root)root->Release();if(helper)DestroyWindow(helper);
-        log.confirm(GetCurrentProcessId());
+        if(stopping)log.confirm(GetCurrentProcessId());
         log.say("closed");
     }
 };
 int serve(int argc,wchar_t** argv){
-    if(argc<7||argc>9||wcscmp(argv[1],L"--desk-child"))return 2;
+    if(argc<8||argc>10||wcscmp(argv[1],L"--desk-child"))return 2;
     bool useVk=false,useHd=false;
-    for(int i=7;i<argc;++i){
+    for(int i=8;i<argc;++i){
         if(!useVk&&wcscmp(argv[i],L"--desk-vulkan")==0)useVk=true;
         else if(!useHd&&wcscmp(argv[i],L"--desk-hd")==0)useHd=true;
         else return 2;
     }
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
-    Handle h[5];
-    for(int i=0;i<5;i++){
+    Handle h[6];
+    for(int i=0;i<6;i++){
         U value=wcstoul(argv[i+2],nullptr,10);if(!value)return 3;
         h[i].reset(ULongToHandle(value));
     }
@@ -465,14 +489,16 @@ int serve(int argc,wchar_t** argv){
     if(useHd)render.enableDemand();
     log.background();
     if(!SetEvent(h[3]))return 6;
-    HANDLE events[]={h[2],h[4]};
+    // Per-device cancellation outranks a stale batch, even if the client
+    // process remains alive and starts another renderer.
+    HANDLE events[]={h[5],h[4],h[2]};
     while(render.running()){
-        DWORD r=MsgWaitForMultipleObjectsEx(2,events,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
-        if(r==WAIT_OBJECT_0+1)break;
-        if(r==WAIT_OBJECT_0){
+        DWORD r=MsgWaitForMultipleObjectsEx(3,events,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+        if(r==WAIT_OBJECT_0||r==WAIT_OBJECT_0+1)break;
+        if(r==WAIT_OBJECT_0+2){
             if(!render.batch()||!SetEvent(h[3]))return 7;
-            render.idle();
-        }else if(r!=WAIT_OBJECT_0+2)return 8;
+            if(WaitForSingleObject(h[5],0)!=WAIT_OBJECT_0)render.idle();
+        }else if(r!=WAIT_OBJECT_0+3)return 8;
         MSG m;while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){TranslateMessage(&m);DispatchMessageW(&m);}
     }
     return 0;

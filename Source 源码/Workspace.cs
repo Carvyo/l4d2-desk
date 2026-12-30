@@ -142,14 +142,18 @@ namespace L4D2Desk
             {
                 scan.Activity = Journal.History(scan.Root);
                 if (scan.Activity.Any(t=>t.Pending)) scan.LockReason = Ui.T("上次操作未完成，请先打开备份与撤销。");
-                scan.Notes = Notebook.ReadFrom(scan.Root);
             }
             catch (Exception ex)
             {
-                scan.Notes = new Notebook();
-                scan.Notes.ReadOnly = true;
-                scan.Warnings.Add(Ui.T("个人设置或备份不可用，保留原文件。") + ex.Message);
-                try { Journal.HeadId(scan.Root); } catch (Exception problem) { scan.LockReason = problem.Message; }
+                // A readable newest receipt does not prove the remaining history can be restored.
+                scan.LockReason=Ui.T("备份记录暂不可用，请保留原文件并检查。")+Ui.Gap+ex.Message;
+                scan.Warnings.Add(scan.LockReason);
+            }
+            try { scan.Notes=Notebook.ReadFrom(scan.Root); }
+            catch (Exception ex)
+            {
+                scan.Notes=new Notebook{ReadOnly=true};
+                scan.Warnings.Add(Ui.T("个人设置或备份不可用，保留原文件。")+Ui.Gap+ex.Message);
             }
             PluginSetup.Analyze(scan,token);
             foreach (var e in scan.Items.Concat(scan.PluginFiles).Distinct())
@@ -161,7 +165,10 @@ namespace L4D2Desk
                     if (File.Exists(e.Path) && Library.Plain(e.Path))
                     {
                         var fi = new FileInfo(e.Path);
-                        e.Bytes = fi.Length; e.Modified = fi.LastWriteTime;
+                        // Addons.Scan already counted every verified external volume.
+                        if(e.PackInfo?.SeparateVolumes!=true || e.PackInfo.VolumeStamps.Count!=e.PackInfo.Volumes.Count)
+                            e.Bytes=fi.Length;
+                        e.Modified=fi.LastWriteTime;
                     }
                     else if (e.AddonKey == "" && !e.Module && Directory.Exists(e.Path) && Library.Plain(e.Path))
                         e.Modified = Directory.GetLastWriteTime(e.Path);

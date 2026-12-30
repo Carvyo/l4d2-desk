@@ -58,7 +58,7 @@ namespace L4D2Desk
                 string time="";
                 try {time=File.GetLastWriteTime(Path.Combine(r.Folder,r.State)).ToString("yyyy-MM-dd  HH:mm");}
                 catch(Exception){}
-                records.Add(new Record {Action=r,Summary=(r.Pending?Ui.T("待恢复"):records.Count==0?Ui.T("最近"):Ui.T("更早"))+"  ·  "+time+"  ·  "+r.Steps.Count+Ui.T(" 项")});
+                records.Add(new Record {Action=r,Summary=(r.Preparing?Ui.T("待清理"):r.Pending?Ui.T("待恢复"):records.Count==0?Ui.T("最近"):Ui.T("更早"))+"  ·  "+time+"  ·  "+r.Steps.Count+Ui.T(" 项")});
             }
             var list=List("RestoreList");list.ItemsSource=records;list.SelectedIndex=records.Count==0?-1:0;
             RestoreDetail();
@@ -100,15 +100,17 @@ namespace L4D2Desk
             if(data==null)return;
             var r=RestorePoint;
             bool top=r!=null && r==data.Activity.FirstOrDefault();
-            Text("RestoreTitle").Text=r==null?Ui.T("尚无可撤销操作"):r.Title;
-            Text("RestoreNote").Text=r==null?Ui.T("首次确认变更前会自动备份。请保留程序旁边的 L4D2Desk-Data 文件夹，并使用同一 Windows 账户。"):
+            bool unavailable=r==null&&data.LockReason!="";
+            Text("RestoreTitle").Text=unavailable?Ui.T("备份记录暂不可用"):r==null?Ui.T("尚无可撤销操作"):r.Title;
+            Text("RestoreNote").Text=unavailable?Ui.T("备份记录暂不可用，请保留原文件并检查。"):r==null?Ui.T("首次确认变更前会自动备份。请保留程序旁边的 L4D2Desk-Data 文件夹，并使用同一 Windows 账户。"):
+                r.Preparing?Ui.T("准备备份时中断，尚未修改游戏。只清理此记录下的备份副本。"):
                 r.Pending?Ui.T("这次操作未完成。请先检查恢复范围，再尝试恢复。"):
                 top?Ui.T("撤销前会检查当前文件与备份。检测到外部改动时会停止，保留现有文件。"):Ui.T("请先依次撤销更新的还原点，再处理这条记录。");
-            Field("RestoreDetail").Text=r==null?data.LockReason:Ui.T("恢复内容\n\n")+Reversal(r);
+            Field("RestoreDetail").Text=r==null?data.LockReason:r.Preparing?Ui.T("待清理")+"   ·   "+r.Folder:Ui.T("恢复内容\n\n")+Reversal(r);
             try { Field("RestorePath").Text=r?.Folder??Journal.Store(data.Root);Button("BrowseBackup").IsEnabled=Directory.Exists(Field("RestorePath").Text); }
             catch(Exception ex) {Field("RestorePath").Text=ex.Message;Button("BrowseBackup").IsEnabled=false;}
             Button("Undo").IsEnabled=Ready && top;
-            Button("Undo").Content=r!=null && r.Pending?Ui.T("预览恢复"):Ui.T("撤销最近操作");
+            Button("Undo").Content=r?.Preparing==true?Ui.T("预览清理"):r!=null && r.Pending?Ui.T("预览恢复"):Ui.T("撤销最近操作");
         }
     }
 }

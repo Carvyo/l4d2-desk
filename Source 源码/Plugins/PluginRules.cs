@@ -203,7 +203,7 @@ namespace L4D2Desk
             bool valid = single ? Ignore.Equals(owner.Id,r.OnlyPackage) && Ignore.Equals(owner.Path,LegacyScanner.OutsidePath(owner.Path,r.Root)) :
                 owner.OutsideLibrary ? Ignore.Equals(originFolder, LegacyScanner.OutsidePath(originFolder,r.Root)) :
                 !Ignore.Equals(lib, "left4dead2") && Ignore.Equals(originFolder, Path.Combine(r.Root, lib));
-            Assert(valid && Ignore.Equals(owner.Path, Path.Combine(originFolder, owner.Id)) && Path.GetFullPath(owner.Path) == owner.Path,
+            Assert(valid && r.MatchesSource(owner) && Path.GetFullPath(owner.Path) == owner.Path,
                 Ui.T("旧包目录与扫描时的库位置不符。"));
             var bundle = new Bundle { Owner = owner, Folder = owner.Path };
             Walk(owner.Path, "", bundle);

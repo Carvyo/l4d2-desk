@@ -50,14 +50,17 @@ namespace L4D2Desk
             if(plan!=null)row(Ui.T("尸潮规则"),(plan.Mode==1?Ui.T("调低过高的导演上限，不刷怪、不清场。换图后守护结束。"):
                 (plan.Mode==3?Ui.T("分三档加压，队友暂停开火。"):plan.Detail+Ui.T("。"))+Ui.Gap+Ui.T("无敌、无限弹药，停止导演刷怪。"))+
                 Ui.Gap+Ui.T("本局开启作弊指令，临时运行 VScript，帧率上限 120。"));
-            if(crowd)row(Ui.T("大尸潮增强   ·   仅本局"),Ui.T("骨骼池扩至 4 MiB，默认线程栈扩至 2 MiB。")+Ui.Gap+
+            bool rememberBoost=ChoicesSaved&&ExpandPool;
+            bool rememberTexture=ChoicesSaved&&!stock&&UseTexture;
+            if(crowd)row(rememberBoost?Ui.T("大尸潮增强   ·   已记住"):Ui.T("大尸潮增强   ·   仅本局"),Ui.T("骨骼池扩至 4 MiB，默认线程栈扩至 2 MiB。")+Ui.Gap+
                 (plan?.Dense==true?Ui.T("确认两项生效后才运行脚本。"):plan==null?Ui.T("不改变刷怪量。"):"")+Ui.Gap+Ui.T("高负载仍可能卡顿或崩溃。"));
-            if(!stock&&UseTexture)row(Ui.T("高清纹理按需加载   ·   仅本局"),Ui.T("首屏加载后再回收闲置贴图。后台预取下一批原图，错过时同步补读，仍可能短暂停顿。不匹配的贴图照常加载。"));
+            if(!stock&&UseTexture)row(rememberTexture?Ui.T("高清纹理按需加载   ·   已记住"):Ui.T("高清纹理按需加载   ·   仅本局"),Ui.T("首屏加载后再回收闲置贴图。后台预取下一批原图，错过时同步补读，仍可能短暂停顿。不匹配的贴图照常加载。"));
             if(crowd||!stock)
             {
                 var files=stock?"left4dead2.exe":crowd?Ui.T(@"left4dead2.exe 和 bin\dxvk_d3d9.dll"):@"bin\dxvk_d3d9.dll";
                 row(Ui.T("退出后自动还原"),Ui.T("临时替换 ")+files+Ui.T(@"，原件保存在 bin\DeskRender。")+
-                    (crowd?Ui.Gap+Ui.T("客户端另用临时副本。"):"")+Ui.Gap+Ui.T("异常中断后可在启动页手动还原。"));
+                    (crowd?Ui.Gap+Ui.T("客户端另用临时副本。"):"")+Ui.Gap+Ui.T("异常中断后可在启动页手动还原。")+
+                    (rememberBoost||rememberTexture?Ui.Gap+Ui.T("已记住的选项下次仍会勾选，临时游戏文件照常还原。"):""));
             }
             return dialog;
         }

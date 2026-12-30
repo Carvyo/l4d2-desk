@@ -52,11 +52,20 @@ namespace L4D2Desk
             foreach (bool workshop in new[] { false, true })
             {
                 string folder = workshop ? Path.Combine(addonDir,"workshop") : addonDir;
-                foreach (string path in Collect(r, folder, ".vpk"))
+                var volumes=new HashSet<string>(Library.Ignore);
+                var claimed=new HashSet<string>(Library.Ignore);
+                foreach (string path in Collect(r, folder, ".vpk").OrderByDescending(f=>f.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase)))
                 {
                     token.ThrowIfCancellationRequested();
                     string name = Path.GetFileName(path), stem = Path.GetFileNameWithoutExtension(path);
-                    if (Regex.IsMatch(stem,@"_[0-9]{3}$") && File.Exists(Path.Combine(folder,stem.Substring(0,stem.Length-4)+"_dir.vpk"))) continue;
+                    if(volumes.Contains(name))continue;
+                    if (Regex.IsMatch(stem,@"_[0-9]{3}$") && File.Exists(Path.Combine(folder,stem.Substring(0,stem.Length-4)+"_dir.vpk")))
+                    {
+                        // Keep an unreferenced numbered map visible. Leave raw archive fragments alone.
+                        try{if(!Vpk.HasHeader(path))continue;}
+                        catch(Exception ex) when(ex is IOException||ex is InvalidDataException||ex is ArgumentException||
+                            ex is UnauthorizedAccessException||ex is NotSupportedException){/* report via the normal scan below */}
+                    }
                     string key = (workshop ? "workshop/" : "") + name;
                     local.Add(key);
                     if (workshop) r.Workshop++; else r.LocalVpk++;
@@ -107,6 +116,28 @@ namespace L4D2Desk
                         e.Evidence += "\n" + meta.Assets.ToString("N0") + Ui.T(" 个资源条目") + (meta.Version.Length > 0 ? Ui.T("  ·  标注版本 ") + meta.Version : "") + Ui.T("。");
                         if (meta.IsMap || meta.Description.Length > 0) e.Evidence += "\n" + meta.Hint;
                         if (meta.Chapters.Count != 0) e.Files += Ui.T("\n\n包内地图（最多列出 64 项）\n") + string.Join("\n", meta.Chapters.Select(c => c+".bsp"));
+                        if(meta.SeparateVolumes)
+                        {
+                            if(name.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase)&&name.Length>8)
+                                foreach(ushort number in meta.Volumes.Keys.Where(k=>k<=999))claimed.Add(Vpk.VolumeLeaf(name,number));
+                            meta.CheckVolumes(path,token);
+                            foreach(string volume in meta.VolumeStamps.Keys)
+                            {
+                                string part=Path.GetFileName(volume);
+                                if(states.ContainsKey((workshop?"workshop/":"")+part))
+                                    throw new InvalidDataException(Ui.T("独立开关与目录包的分卷记录冲突，请先核对。"));
+                                volumes.Add(part);
+                            }
+                            e.Files+="\n\n"+Ui.T("索引实际引用的分卷")+"\n"+string.Join("\n",meta.VolumeStamps.Keys.Select(Path.GetFileName));
+                            e.Bytes+=meta.VolumeStamps.Keys.Sum(x=>new FileInfo(x).Length);
+                        }
+                        if(meta.EmbeddedVpks>0)
+                        {
+                            e.Evidence+="\n"+meta.EmbeddedHint;
+                            e.Files+="\n\n"+meta.EmbeddedHint+"\n"+string.Join("\n",meta.EmbeddedNames);
+                        }
+                        if(claimed.Contains(name))
+                            throw new InvalidDataException(Ui.T("分卷与独立 VPK 同名，请核对原始下载。")+name);
                         if (meta.ExternalInfo) e.Evidence += Ui.T("\n说明位于外部分卷或过大，未读取。");
                         if (!linked && meta.Title.Length == 0 && e.WorkshopId.Length > 0) e.Title = Ui.T("工坊项目 ") + stem;
                         if (workshop && e.WorkshopId == "241090600" && !linked)

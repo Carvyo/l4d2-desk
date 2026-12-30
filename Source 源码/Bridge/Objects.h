@@ -75,7 +75,19 @@ public:
         case Kind::Tex:hr=r.as<IDirect3DTexture9>()->GetLevelDesc(0,&m.surface);break;
         case Kind::Cube:hr=r.as<IDirect3DCubeTexture9>()->GetLevelDesc(0,&m.surface);break;
         case Kind::VolumeTex:hr=r.as<IDirect3DVolumeTexture9>()->GetLevelDesc(0,&m.volume);break;
-        case Kind::Surface:hr=r.as<IDirect3DSurface9>()->GetDesc(&m.surface);break;
+        case Kind::Surface:{
+            auto surface=r.as<IDirect3DSurface9>();
+            hr=surface->GetDesc(&m.surface);
+            if(SUCCEEDED(hr)&&(m.surface.Usage&D3DUSAGE_RENDERTARGET)){
+                // The bridge exposes a single implicit chain. Never mistake a
+                // standalone render target or texture level for its back buffer.
+                IDirect3DSwapChain9* parent=nullptr;
+                if(SUCCEEDED(surface->GetContainer(IID_IDirect3DSwapChain9,reinterpret_cast<void**>(&parent)))&&parent)
+                    m.implicitChain=1;
+                if(parent)parent->Release();
+            }
+            break;
+        }
         case Kind::Volume:hr=r.as<IDirect3DVolume9>()->GetDesc(&m.volume);break;
         case Kind::Vertex:hr=r.as<IDirect3DVertexBuffer9>()->GetDesc(&m.vertex);break;
         case Kind::Index:hr=r.as<IDirect3DIndexBuffer9>()->GetDesc(&m.index);break;

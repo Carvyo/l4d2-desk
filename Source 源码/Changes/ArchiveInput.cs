@@ -98,6 +98,12 @@ namespace L4D2Desk
             stream.Position=0;
             return rows;
         }
+        // ZIP and VPK entries both use the standard reflected CRC-32.
+        internal static uint AdvanceChecksum(uint running,byte[] buffer,int count)
+        {
+            for(int i=0;i<count;i++)running=Table[(running^buffer[i])&255]^(running>>8);
+            return running;
+        }
         static void Unpack(ZipArchiveEntry entry, Member row,Stream output,CancellationToken token)
         {
             var buffer=new byte[131072];
@@ -112,7 +118,7 @@ namespace L4D2Desk
                     if(count==0)break;
                     length+=count;
                     Assert(length<=row.Length,Ui.T("ZIP 实际展开量超出记录，已停止。"));
-                    for(int i=0;i<count;i++)running=Table[(running^buffer[i])&255]^(running>>8);
+                    running=AdvanceChecksum(running,buffer,count);
                     output.Write(buffer,0,count);
                 }
             }
@@ -219,6 +225,18 @@ namespace L4D2Desk
         {
             token.ThrowIfCancellationRequested();
             var origins=batch.ToDictionary(x=>Path.Combine(Folder,x.Leaf),x=>path+"    /    "+x.Name,Library.Ignore);
+            // Staging flattens names. A directory VPK may only use chunks from its own original directory.
+            foreach(var entry in batch.Where(x=>x.Leaf.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase)))
+            {
+                var meta=Vpk.Read(Path.Combine(Folder,entry.Leaf),token);
+                foreach(var id in meta.Volumes.Keys)
+                {
+                    var name=Vpk.VolumeLeaf(entry.Leaf,id);
+                    Assert(batch.Any(x=>Library.Ignore.Equals(x.Leaf,name)&&
+                        Library.Ignore.Equals(Path.GetDirectoryName(entry.Name.Replace('/','\\')),Path.GetDirectoryName(x.Name.Replace('/','\\')))),
+                        Ui.T("压缩包中的目录包和引用分卷必须在同一目录。")+name);
+                }
+            }
             var plan=ContentActions.Import(scan,batch.Select(x=>Path.Combine(Folder,x.Leaf)).ToArray(),token);
             plan.Require(path,token);
             foreach(var change in plan.Changes.Where(c=>c.Addition))

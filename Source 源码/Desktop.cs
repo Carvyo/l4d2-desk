@@ -20,7 +20,7 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("L4D2 Desk")]
 [assembly: AssemblyDescription("64-bit external rendering and mod management for Left 4 Dead 2")]
 [assembly: AssemblyProduct("L4D2 Desk")]
-[assembly: AssemblyVersion("0.15.0.0")]
+[assembly: AssemblyVersion("0.15.1.0")]
 namespace L4D2Desk
 {
     internal sealed partial class Desktop
@@ -40,7 +40,8 @@ namespace L4D2Desk
         readonly DispatcherTimer debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         ScanResult data;
         CancellationTokenSource work;
-        bool closed,supportsPluginImport,readingArchive,exitAfterScan;
+        bool closed,supportsPluginImport;
+        Task scanning=Task.CompletedTask;
         Entry Selected => items.SelectedItem as Entry;
         static readonly string[] Modes = { Ui.T("全部内容"), Ui.T("旧库 · 文件匹配"), Ui.T("旧库 · 全部包"), Ui.T("Steam 创意工坊"), Ui.T("插件与平台"), Ui.T("配置文件"), Ui.T("地图与战役"), Ui.T("本地附加内容"), Ui.T("待核对"), Ui.T("常规插件文件"), Ui.T("停用插件文件"), Ui.T("手动导入记录"), Ui.T("可切换的内容"), Ui.T("可安装的旧包"), Ui.T("我的收藏"), Ui.T("全部插件文件"), Ui.T("有资源重叠") };
 
@@ -53,9 +54,15 @@ namespace L4D2Desk
                 var argv=Environment.GetCommandLineArgs();
                 if(argv.Length>1 && argv[1]=="--desk-render")return RenderBridge.Worker(argv);
                 Ui.SetCulture();
-                var app = new Application();
+                var app = new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
                 var controller = new Desktop(true);
                 controller.Window.Loaded += delegate { if (DeskIndex.Game(controller.root.Text)) controller.Start(); };
+                // The window disappears immediately. Keep the dispatcher alive
+                // until the last verified staging cleanup has finished off-thread.
+                controller.Window.Closed+=async delegate {
+                    try { await controller.FinishCleanup(); }
+                    finally { app.Shutdown(); }
+                };
                 int result = app.Run(controller.Window);
                 if (controller.reopen)
                     Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location) {
@@ -105,7 +112,7 @@ namespace L4D2Desk
             items.SelectionChanged += delegate { if(!changing)Details(); };
             fileQuery.TextChanged += delegate { Files(); };
             root.KeyDown += (s,e) => { if (e.Key == Key.Return && work == null) { e.Handled = true; Start(); } };
-            root.TextChanged += delegate {FindRoot(); if(data!=null)Tell(SameRoot?Ui.T("已恢复当前游戏目录。"):Ui.T("路径已改变。重新扫描前，保留原目录的只读结果。"));};
+            root.TextChanged += delegate {if(!SameRoot)++renderGeneration; FindRoot(); if(data!=null)Tell(SameRoot?Ui.T("已恢复当前游戏目录。"):Ui.T("路径已改变。重新扫描前，保留原目录的只读结果。"));};
             Button("InfoTab").Click += delegate { Tab(false); };
             Button("FilesTab").Click += delegate { Tab(true); };
             Button("Browse").Click += delegate { Choose(); };
@@ -118,20 +125,11 @@ namespace L4D2Desk
                 else if(!writing){work.Cancel(); Button("Scan").IsEnabled = false; Tell(Ui.T("正在取消…"));}
             };
             Window.PreviewKeyDown+=Shortcuts;
-            Window.Closed+=delegate {closed=true;debounce.Stop();work?.Cancel();CancelTools();data?.Dispose();};
+            Window.Closed+=delegate {closed=true;debounce.Stop();work?.Cancel();CancelTools();ReleaseSource(data);};
             ConnectTools();
             ConnectManagement();
             ConnectLanguage();
             ConnectUpdates();
-            Window.Closing+=(s,e)=>{
-                // Keep the dispatcher alive until cancellation has released
-                // the entire staging tree, including an in-flight first scan.
-                if(e.Cancel || !readingArchive || work==null)return;
-                e.Cancel=true;
-                exitAfterScan=true;
-                work.Cancel();
-                Tell(Ui.English?"Closing after archive cleanup…":"正在清理压缩包临时文件，完成后关闭…");
-            };
             OpenPage("Library");
             if(preferences!=null && preferences.Light)ChangeTheme();
         }
@@ -173,7 +171,12 @@ namespace L4D2Desk
         }
         private async void Start(bool applied=false,string selectedLibrary=null)
         {
-            if (managing || work != null || (!applied && !MayReplace())) return;
+            if (closed || managing || work != null || (!applied && !MayReplace())) return;
+            scanning=ScanAsync(applied,selectedLibrary);
+            await scanning;
+        }
+        async Task ScanAsync(bool applied,string selectedLibrary)
+        {
             CancelTools();
             if(!applied){completion="";Notice("");}
             string directory = root.Text;
@@ -196,7 +199,6 @@ namespace L4D2Desk
             try
             {
                 string source=selectedLibrary??data?.LibraryRequest??preferences?.PackageLibrary??"";
-                readingArchive=PluginArchive.Supported(source.Trim().Trim('"'));
                 scanned = await Task.Run(() => Library.Scan(directory, progress, job.Token,source), job.Token);
                 job.Token.ThrowIfCancellationRequested();
                 if (!closed)
@@ -229,32 +231,53 @@ namespace L4D2Desk
                     if((manual || selectedLibrary!=null) && DeskIndex.Game(scanned.Root))SavePreferences();
                 }
             }
-            catch (OperationCanceledException) { Text("Status").Text = Ui.T("扫描已取消。") + (data != null ? Ui.T("仍显示上一份结果：") + data.Root : ""); }
+            catch (OperationCanceledException) { if(!closed)Text("Status").Text = Ui.T("扫描已取消。") + (data != null ? Ui.T("仍显示上一份结果：") + data.Root : ""); }
             catch (Exception ex)
             {
+                if(closed)return;
                 string error = ex.GetBaseException().Message;
                 Text("Status").Text = data != null ? Ui.T("扫描失败，仍显示：") + data.Root : Ui.T("扫描失败，请核对路径。");
                 if(applied && completion!="")Notice(completion+Ui.T("   请重新扫描。"),true);
-                if (!closed) MessageBox.Show(Window, error, Ui.T("扫描未完成"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(Window, error, Ui.T("扫描未完成"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
-                if(!ReferenceEquals(scanned,data))scanned?.Dispose();
-                readingArchive=false;work = null; job.Dispose();
-                RefreshActions();
-                Button("Scan").Content = data == null ? Ui.T("开始扫描") : Ui.T("重新扫描");
-                FindRoot();
-                Button("Scan").IsEnabled = Button("Browse").IsEnabled = root.IsEnabled = true;
-                if (data == null) Text("Empty").Text = Ui.T("请确认游戏路径后开始扫描");
-                if(exitAfterScan && !closed){exitAfterScan=false;Window.Close();}
+                if(!ReferenceEquals(scanned,data))ReleaseSource(scanned);
+                work=null;job.Dispose();
+                if(!closed)
+                {
+                    RefreshActions();
+                    Button("Scan").Content = data == null ? Ui.T("开始扫描") : Ui.T("重新扫描");
+                    FindRoot();
+                    Button("Scan").IsEnabled = Button("Browse").IsEnabled = root.IsEnabled = true;
+                    if (data == null) Text("Empty").Text = Ui.T("请确认游戏路径后开始扫描");
+                }
             }
+        }
+        internal Task CleanupFinished {get;private set;}=Task.CompletedTask;
+        internal async Task FinishCleanup()
+        {
+            // Closing cancels the worker, but a completed scan may still be on
+            // its way back to the dispatcher. Wait for its finally block first.
+            try { await scanning; }
+            finally { await CleanupFinished; }
+        }
+        // Called on the dispatcher. Detach the retired tree once, then serialize
+        // disk I/O on the thread pool, even when rescans finish in quick succession.
+        void ReleaseSource(ScanResult retired)
+        {
+            var archive=retired?.Staging;
+            if(archive==null)return;
+            retired.Staging=null;
+            CleanupFinished=CleanupFinished.ContinueWith(_=>archive.Dispose(),
+                CancellationToken.None,TaskContinuationOptions.None,TaskScheduler.Default);
         }
         internal void Display(ScanResult result, double seconds)
         {
             bool changed = data == null || !Library.Ignore.Equals(data.Root, result.Root);
             CancelTools();
             changing=true;
-            if(!ReferenceEquals(result,data))data?.Dispose();
+            if(!ReferenceEquals(result,data))ReleaseSource(data);
             data=result;obsolete=false;root.Text=result.Root;
             supportsPluginImport=SmxImports.HasShelf(data.Root);
             FindRoot();

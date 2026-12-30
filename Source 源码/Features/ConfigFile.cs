@@ -38,6 +38,21 @@ namespace L4D2Desk
         static decimal Parse(string s)=>decimal.Parse(s,NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture);
         public static bool Numeric(string value)=>value!=null && Regex.IsMatch(value,@"\A-?\d{1,10}(?:\.\d{1,8})?\z",RegexOptions.ECMAScript);
         public static string Number(string value)=>Numeric(value)?Parse(value).ToString("0.########",CultureInfo.InvariantCulture):"";
+        internal static string Intersect(string first,string second,bool lower)
+        {
+            if(first=="")return second;
+            if(second=="")return first;
+            return (lower?Parse(first)>=Parse(second):Parse(first)<=Parse(second))?first:second;
+        }
+        internal bool EmptyRange
+        {
+            get
+            {
+                decimal low=Min==""?int.MinValue:Math.Max(int.MinValue,Parse(Min));
+                decimal high=Max==""?int.MaxValue:Math.Min(int.MaxValue,Parse(Max));
+                return Integer?decimal.Ceiling(low)>decimal.Floor(high):low>high;
+            }
+        }
         public string Problem(string value)
         {
             if(!Numeric(value))return Ui.T("请使用普通数字，小数部分最多 8 位");
@@ -114,6 +129,7 @@ namespace L4D2Desk
         public readonly List<Option> Options=new List<Option>();
         public int Changed=>Options.Count(x=>x.Changed);
         internal string Stamp;
+        internal readonly List<string> Conflicts=new List<string>();
         internal string[] Repeated=Array.Empty<string>();
         string body;
         Encoding codec;
@@ -121,7 +137,9 @@ namespace L4D2Desk
         public override string ToString()=>Title;
         internal static bool Allowed(string key)=>key!=null && key.StartsWith(Base,StringComparison.OrdinalIgnoreCase) && Schema.ContainsKey(key.Substring(Base.Length));
         static readonly Regex Field=new Regex(@"^[ \t]*([A-Za-z0-9_]+)[ \t]+""(-?[0-9]{1,10}(?:\.[0-9]{1,8})?)""[ \t]*(?://.*)?$");
-        static readonly Regex Meta=new Regex(@"^(Default|Minimum|Maximum):[ \t]*""([^""]*)""[ \t]*$",RegexOptions.IgnoreCase);
+        // Recognize the declaration before validating its value. A broken or
+        // unquoted bound must not silently disappear into the description.
+        static readonly Regex Meta=new Regex(@"^(Default|Minimum|Maximum)[ \t]*:(.*)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         byte[] Encode(string value)=>header.Concat(codec.GetBytes(value)).ToArray();
         internal static ConfigFile Parse(string file,byte[] raw)
         {
@@ -141,7 +159,7 @@ namespace L4D2Desk
             }
             Assert(cfg.body.IndexOf('\0')<0 && raw.SequenceEqual(cfg.Encode(cfg.body)),Ui.T("无法无损识别配置编码，保留原文件。"));
             var notes=new List<string>();
-            string def="",min="",max="";
+            string def="",min="",max="";bool badBounds=false;
             var seen=new HashSet<string>(Library.Ignore);
             var repeated=new HashSet<string>(Library.Ignore);
             foreach(Match line in Regex.Matches(cfg.body,@"[^\r\n]+"))
@@ -154,11 +172,15 @@ namespace L4D2Desk
                     if(meta.Success)
                     {
                         string value=meta.Groups[2].Value;
+                        int suffix=value.IndexOf("//",StringComparison.Ordinal);
+                        value=(suffix<0?value:value.Substring(0,suffix)).Trim();
+                        if(value.Length>=2&&value[0]=='"'&&value[value.Length-1]=='"')
+                            value=value.Substring(1,value.Length-2).Trim();
                         switch(meta.Groups[1].Value.ToLowerInvariant())
                         {
                             case "default": def=Option.Numeric(value)?value:"";break;
-                            case "minimum": min=Option.Number(value);break;
-                            case "maximum": max=Option.Number(value);break;
+                            case "minimum": badBounds|=!Option.Numeric(value);min=Option.Intersect(min,Option.Number(value),true);break;
+                            case "maximum": badBounds|=!Option.Numeric(value);max=Option.Intersect(max,Option.Number(value),false);break;
                         }
                     }
                     else if(comment!="" && comment!="-" && notes.Count<6 && !comment.StartsWith("This file") && !comment.StartsWith("ConVars for plugin"))
@@ -173,13 +195,20 @@ namespace L4D2Desk
                     string key=field.Groups[1].Value,value=field.Groups[2].Value,range,label;
                     bool fixedLimits=Limits.TryGetValue(key,out range);
                     bool decimalLimits=!fixedLimits && DecimalLimits.TryGetValue(key,out range);
-                    if(fixedLimits || decimalLimits){min=range.Split(' ')[0];max=range.Split(' ')[1];}
+                    if(fixedLimits || decimalLimits)
+                    {
+                        var bounds=range.Split(' ');
+                        min=Option.Intersect(min,bounds[0],true);
+                        max=Option.Intersect(max,bounds[1],false);
+                    }
                     if(Labels.TryGetValue(key,out label))notes.Insert(0,label);
-                    cfg.Options.Add(new Option { Key=key,Description=string.Join("\n",notes),Current=value,Draft=value,
+                    var option=new Option { Key=key,Description=string.Join("\n",notes),Current=value,Draft=value,
                         Integer=fixedLimits || (!decimalLimits && !value.Contains(".") && !def.Contains(".") && !min.Contains(".") && !max.Contains(".")),
-                        Min=min,Max=max,Default=def,Offset=line.Index+field.Groups[2].Index });
+                        Min=min,Max=max,Default=def,Offset=line.Index+field.Groups[2].Index };
+                    if(badBounds || option.EmptyRange)cfg.Conflicts.Add(key);
+                    else cfg.Options.Add(option);
                 }
-                notes.Clear();def=min=max="";
+                notes.Clear();def=min=max="";badBounds=false;
             }
             cfg.Repeated=repeated.Where(keys.Contains).ToArray();
             cfg.Options.RemoveAll(o=>repeated.Contains(o.Key));
@@ -198,6 +227,8 @@ namespace L4D2Desk
                 {
                     var cfg=Parse(file,Read(Target(scan.Root,key),524288));
                     if(cfg.Options.Count>0)scan.Configs.Add(cfg);
+                    if(cfg.Conflicts.Count>0)scan.Findings.Add(new Finding {Group=Ui.T("参数范围"),Level=1,Title=cfg.File+Ui.T(" 中的参数范围无效或冲突"),
+                        SourcePath=Path.Combine(scan.Root,key),Body=string.Join("\n",cfg.Conflicts),Suggest=Ui.T("这些参数保持只读。请核对插件声明的上下限，再重新扫描。")});
                     if(cfg.Repeated.Length>0)scan.Findings.Add(new Finding {Group=Ui.T("配置重复"),Level=1,Title=cfg.File+Ui.T(" 内多次设置同名参数"),
                         SourcePath=Path.Combine(scan.Root,key),Body=string.Join("\n",cfg.Repeated),Suggest=Ui.T("这些参数已保留只读。请先核对重复设置的位置，再重新扫描。")});
                 }

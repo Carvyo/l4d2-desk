@@ -44,8 +44,10 @@ struct Device final:IDirect3DDevice9 {
         HRESULT hr=s.ask(first?Op::Init:Op::Reset,{creation.AdapterOrdinal,creation.DeviceType,creation.BehaviorFlags,
             hwndId(creation.hFocusWindow)},&p,sizeof(p));
         if(FAILED(hr))return hr;
-        *pp=s.present=s.reply().value<Options>().unpack();
-        s.timing.screen(pp->BackBufferWidth,pp->BackBufferHeight);
+        const auto& modes=s.reply().value<DeviceModes>();
+        *pp=modes.returned.unpack();
+        s.present=modes.active.unpack();
+        s.timing.screen(s.present.BackBufferWidth,s.present.BackBufferHeight);
         if(first)hr=s.read(Op::Caps,{},&caps);
         return hr;
     }

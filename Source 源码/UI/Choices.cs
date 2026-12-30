@@ -145,8 +145,16 @@ namespace L4D2Desk
             Text("ActionHint").Text=hidden>0?Ui.T("还有 ")+hidden+Ui.T(" 组在当前列表外，批量操作会包含所有已选组。"):
                 chosen.Length>0?Ui.T("在列表上方统一启停或卸载。退出多选后可单独管理。"):Ui.T("勾选列表中的项目。一个功能包只计算一组。");
             Text("ActionHint").ToolTip=Text("ActionHint").Text;
-            Button("ManyOn").IsEnabled=CanWrite && chosen.All(x=>x.Switchable) && chosen.Any(x=>x.SwitchState==false);
-            Button("ManyOff").IsEnabled=CanWrite && chosen.All(x=>x.Switchable) && chosen.Any(x=>x.SwitchState==true);
+            bool canToggle=CanWrite&&chosen.All(x=>x.Switchable);
+            string onHint=canToggle?CampaignSet.ToggleHint(chosen,true):"";
+            string offHint=canToggle?CampaignSet.ToggleHint(chosen,false):"";
+            Button("ManyOn").IsEnabled=canToggle && onHint=="" && chosen.Any(x=>x.SwitchState==false);
+            Button("ManyOff").IsEnabled=canToggle && offHint=="" && chosen.Any(x=>x.SwitchState==true);
+            if(onHint!=""||offHint!="")
+            {
+                string message=onHint!=""?onHint:offHint;
+                Text("ActionHint").Text=message;Text("ActionHint").ToolTip=message;
+            }
             if(chosen.Any(x=>!x.Switchable))
             {
                 Text("ActionHint").Text=Ui.T("已选 ")+chosen.Length+Ui.T(" 组，含 ")+chosen.Count(x=>!x.Switchable)+Ui.T(" 组仅可卸载的内容。移出这些组后可批量启停。");

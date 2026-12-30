@@ -146,7 +146,7 @@ admins.cfg 含有无法核对的 Steam 身份。	Unverified Steam identity in ad
 暂时无法读取名单	List unavailable
 基础管理   ·   管理菜单	Basic   ·   Admin menu
 日常管理   ·   踢出、聊天、投票	Moderator   ·   Kick, chat, vote
-房主   ·   完整权限	Host   ·   Full access
+房主   ·   完整权限	Owner   ·   Full access
 自定义   ·   逐项选择	Custom   ·   Pick permissions
 权限组   ·\s\s\s	Group   ·\s\s\s
 （高权限）	\s(elevated)
@@ -2769,7 +2769,7 @@ D3D9 和 Vulkan 在独立的 64 位进程中渲染。原版对照保留游戏自
 大尸潮增强	Horde boost
 限已验证的游戏版本。临时使用本机生成的启动副本和客户端副本，退出后还原。不会主动刷怪或限制感染者数量。	Verified builds only. Uses local copies of the launcher and client, then restores files on exit. It neither spawns nor caps infected.
 为大量感染者同屏和切图增加空间，保留原有刷怪量。	Give large crowds and map changes more room. Spawn counts stay the same.
-仅本局启用。后台读取并逐层核对本地 VPK，提前准备可能用到的贴图。未命中时按原画质同步补读，仍可能短暂停顿。	For this run, read and verify local VPKs in the background and prefetch textures. Cache misses load at original quality and may cause brief stalls.
+后台预取本地 VPK 中的贴图，未命中时按原画质补读。退出游戏后还原，勾选「记住选择」可保留下次启动的偏好。	Prefetch local VPK textures. Misses load at original quality. Game files are restored on exit. Select Remember to keep this choice for next time.
 在帧率和尸潮统计之间切换，采样不受影响	Switch between frame and horde statistics without interrupting capture.
 本局仅限未启用 VAC 的服务器。	Only servers with VAC disabled.
 提交帧率，按最近 5 秒的成功提交间隔计算	Frame rate from successful frame submissions over the last 5 seconds
@@ -3167,3 +3167,126 @@ DXVK 包中未找到可用的 64 位 Direct3D 9 组件。	No usable 64-bit Direc
 压缩包内容发生变化，请重新选择。	The archive changed. Select it again.
 暂存路径过长或无效。请把管理器放在较短的路径下再试。	The staging path is too long or invalid. Move the manager to a shorter path and try again.
 已跳过未匹配 Windows 清单的插件包。数量为\s	Packages skipped because they did not match the Windows catalog ·\s
+备份准备中断，请到“备份与撤销”检查。	Backup preparation was interrupted. Open Backups & undo.
+备份目录中有未登记的文件，已停止清理。	Cleanup stopped because the backup folder contains unrecognized files.
+恢复暂存文件与备份不符，已保留原文件。	Recovery data differs from the backup. File preserved ·
+准备备份时中断，尚未修改游戏。只清理此记录下的备份副本。	Backup preparation stopped before the game was changed. Only this incomplete backup will be removed.
+清理未完成的备份	Remove incomplete backup
+确认清理备份	Remove backup
+已清理未完成的备份。游戏文件保持不变。	Removed the incomplete backup. Game files are unchanged.
+待清理	Cleanup pending
+预览清理	Review cleanup
+参数范围	Parameter limits
+ 中的参数范围无效或冲突	 has invalid or conflicting limits
+这些参数保持只读。请核对插件声明的上下限，再重新扫描。	These values are read-only. Check the limits declared by the plugin and rescan.
+正在等待上一次操作结束	Waiting for the previous operation to finish
+完成后会重新检查当前目录。	This installation will be checked again when it finishes.
+无法安装尸潮脚本。	Could not install the horde script.
+无法锁定尸潮脚本。	Could not lock the horde script.
+尸潮脚本准备失败	Horde script setup failed
+请在「稳定性记录」核对安装或锁定状态。	Check installation and locking in Stability history.
+脚本安装失败	Script installation failed
+脚本锁定失败	Script lock failed
+脚本状态无效。	Invalid script status.
+JSGME 的 Name 只能指定同目录下的一个插件库文件夹。	JSGME Name must be a single folder beside the manager.
+找不到 JSGME.ini 指定的插件库，请核对 Name 或直接选择插件库。	JSGME library not found. Check Name in JSGME.ini or choose the folder directly.
+找到多个 JSGME 插件库，请直接选择其中一个。	Multiple JSGME libraries found. Choose one folder directly.
+JSGME 独立插件。只安装已检查的 SMX，不复制源码或管理器。请确认来源可信。	Standalone JSGME plugin. Only the checked SMX is installed. Confirm that you trust its source.
+\s\s·  跳过	\s\s·  Skipped
+名单中尚无这个账号。	This account is not on the local list.
+房主权限	Full access
+部分权限	Limited access
+已保存  ·\s\s	Saved  ·\s\s
+\s文件异常或有重复副本	\sis empty or duplicated
+\s已停用	\sdisabled
+\s缺失	\smissing
+\s无法核对	\scould not be verified
+请先核对管理员配置和 Windows 插件平台。	Check admin settings and the Windows plugin platform first.
+恢复管理员菜单与命令	Restore admin menu and commands
+现用平台版本与清单不同，未混装管理组件。	The platform differs from the catalog. Admin components were left unchanged.
+停用的管理组件与平台版本不同，已保留原件。	The disabled component does not match the platform. The original was kept.
+请先从「插件安装」连接含 Windows 平台的 JSGME 插件库。	Connect a JSGME library with the Windows platform under Plugins first.
+恢复\s\s\s\s	Restore\s\s\s\s
+只恢复缺少的管理命令。不会修改权限、账号或认证插件。	Only missing admin commands are restored. Permissions, accounts and authentication providers are unchanged.
+admin-flatfile.smx 已停用，本机管理员名单不会由它加载。请先核对服务器使用的认证方式。	admin-flatfile.smx is disabled. It cannot load this list. Check the server’s authentication provider.
+设为房主	Set owner
+只填入权限草稿，预览并确认后才会保存	Prepare an owner draft. Review and confirm before saving.
+预览恢复…	Review restore…
+查看本机权限	My access
+本机账号  ·\s\s	Local account  ·\s\s
+管理员检查	Admin check
+房主包括所有 SourceMod 权限。重启本地游戏后用 sm_who 核对，用 sm_admin 打开菜单。	Owners have all SourceMod permissions. After restarting the local game, check sm_who and open sm_admin.
+基础管理只开放部分功能。提高免疫等级不会增加权限。	Basic admins have limited access. Higher immunity does not grant more permissions.
+\s\s!root 由独立插件授权，请核对 l4d2_admins_simple.cfg。	\s\sThe separate !root plugin checks l4d2_admins_simple.cfg.
+记住选择	Remember
+选择组合	Select preset
+64 位渲染 + 大尸潮增强	64-bit renderer + large hordes
+只增强承载能力。要增加感染者，请打开「启动与渲染」里的「尸潮控制」。	Increases capacity only. Use Horde controls under Launch & render to spawn more infected.
+在「启动与渲染」中选好 64 位渲染和大尸潮增强，不会自动启动游戏。	Select 64-bit rendering and extra horde capacity without launching the game.
+按游戏目录记住渲染方式、大尸潮增强和纹理预取。不会记住刷怪计划、测试或自动启动游戏。	Keep the renderer, horde capacity and texture prefetch for this installation. Tests, maps and spawns are never saved. The game will not launch automatically.
+\s· 大尸潮	\s· Hordes
+增强已选。要主动刷怪，请打开「尸潮控制」。	Extra capacity selected. Open Horde controls to spawn infected.
+本次未切换。请先检查游戏与还原状态。	No change. Check the running game and restore status first.
+已选择组合。要调整感染者数量，请点「尸潮控制」。	Preset selected. Adjust the number of infected in Horde controls.
+预取未命中时同步补读。	Reads on demand if prefetch misses.
+已记住	Saved
+未选	Off
+\n按包内战役名、作者、版本及实际地图或资源关联，未合并文件。	\nLinked by internal title, author, version and map or resource content. Files stay separate.
+地图主包仍在使用配套资源。请保留资源包，或核对后一起卸载。	The main map needs these resources. Keep them or review the entire campaign for removal.
+请先停用地图主包，或一起预览停用。	Disable the main map first or select all related packages together.
+地图缺少已启用的配套资源，请先补齐分包并核对开关。	Check for missing or disabled resources before enabling this campaign.
+地图或整包资源受保护。请从内容库核对整套文件，贴图排查不会停用它。	Protected map or bundled content. Review the entire set in Library. Texture review will not disable it.
+请先补齐地图分包，并核对每个文件的开关权限。	Check the full set of map packages and permissions before enabling them.
+预览启用整套战役 ·\s	Enable campaign ·\s
+重叠可能来自战役配套资源。请核对作者给出的完整包清单，不要单独停用地图材质包。	Campaigns may share bundled assets. Check the author's package list before changing any map textures.
+\s· 配套文件待核对	\s· Check related packages
+请补齐分包。在「地图战役」中核对每个文件，确认后一起启用。	Obtain missing parts, then review and enable the set under Campaigns.
+一起启用…	Enable set…
+预览整套战役中需要启用的文件，确认后才修改清单。	Preview which packages need to be enabled. The list is updated only after confirmation.
+这是战役的配套资源。先停用主包，卸载时请选整套战役。	Map resource. Disable the main package first. Select the full campaign to uninstall.
+索引实际引用的分卷	Volumes referenced by the index
+目录包没有列出外部分卷，请核对它是否为独立 VPK。	The directory index has no linked volumes. Check whether this is a standalone VPK.
+请选择实际的 _dir.vpk 目录包，含分卷最多 24 个文件。	Select the _dir.vpk index. A batch can include up to 24 files, including volumes.
+分卷与清单冲突、重复或超过 24 个文件。	Volume conflicts with an existing entry, duplicates another file or exceeds the 24-file limit.
+随目录包导入，不创建独立开关。	Imported with the index, with no separate switch.
+选择了重复的文件。	The same file was selected more than once.
+分卷请从实际引用它的目录包导入。	Select the directory index that references this volume.
+请选择独立 VPK 或带分卷的目录包。	Choose a standalone VPK or a directory index with volumes.
+包目录为空、含异常路径或不支持的程序文件。	Empty index, unusual path or unsupported executable in the package.
+压缩包中的目录包和引用分卷必须在同一目录。	The VPK directory index and its volumes must share a folder in the archive.
+\n分卷与导入记录不一致，请先核对整包。	\nA volume does not match the import record. Check the entire package.
+导入分卷 VPK ·\s	Import multi-volume VPK ·\s
+请先核对管理员名单的读取方式。	Check how the admin list is loaded first.
+草稿尚未应用。	Draft only. No changes applied yet.
+未载入的插件包	Skipped packages
+查看未载入的插件包和原因	See which packages were skipped and why
+包含 Linux 组件，请选择 Windows 版本。	Contains Linux components. Select a Windows build.
+含数据库文件，保留本机数据，不直接替换。	Includes a database. Desk keeps your existing data.
+含管理员授权配置，请在「管理员」核对本机权限。	Includes admin permissions. Review local access under Admins.
+含扩展或程序文件，需要完整匹配已核对的 Windows 清单。	Includes extensions or programs. The full package must match a verified Windows manifest.
+含配套文件，未匹配完整清单。请按原包说明核对版本，不能只装其中的 SMX。	Unrecognized bundle with companion files. Check the author's instructions. Installing just its SMX could break the plugin.
+版本或文件组合无法唯一确认。请核对插件包结构及 SMX。	The version or file set could not be verified. Check the package layout and SMX.
+分卷与独立 VPK 同名，请核对原始下载。	A volume matches a standalone VPK. Check the original package.\s
+临时脚本与本局不符，已保留。	Temporary script does not match this session. Kept at\s
+这是外部分卷，请打开资源目录包\s	This is a volume. Open its index file\s
+未找到独立的资源目录，请核对分卷和目录包。	No standalone index found. Check the volumes and their directory VPK.
+只读检查。未将这些插件包写入游戏。	Read-only scan. These packages were not installed.
+房主权限不会补装菜单和命令。请先核对下方组件，再重启本地游戏。	Owner access does not install commands or menus. Check the components below before restarting the local game.
+独立开关与目录包的分卷记录冲突，请先核对。	This volume has an independent switch. Check the package before making changes.
+分卷的内嵌 VPK 与索引不一致，已保留文件。	The embedded VPK does not match its index. Kept file\s
+大尸潮增强   ·   已记住	Horde boost   ·   Saved
+高清纹理按需加载   ·   已记住	HD textures on demand   ·   Saved
+已记住的选项下次仍会勾选，临时游戏文件照常还原。	Saved options will stay selected next time. Game files are still restored on exit.
+增强已选，请从本页启动。主动刷怪用「尸潮控制」。	Boost selected. Launch here or use Horde controls to spawn infected.
+这是 CFG 配置包，请核对原文件后手动合并。	CFG settings package. Review the original files and merge them manually.
+这是 VPK 模组，请单独选择 VPK 文件导入。	VPK add-on. Choose the VPK file separately to import it.
+这是 VScript 脚本包，请按作者说明核对安装。	VScript package. Check the author's installation instructions.
+只清理本次未完成的备份，不还原游戏文件。	Remove only this unfinished backup. Leave game files unchanged.
+正在核验未完成的备份…	Checking the unfinished backup…
+备份记录暂不可用，请保留原文件并检查。	Backup history is unavailable. Keep the original files and check the details.
+备份记录暂不可用	Backup history unavailable
+请点上方的“一起启用…”，先预览整套战役。	Use “Enable set…” above to preview the entire campaign.
+请同时选中这套战役中尚未启用的分包。	Select all disabled packages in this campaign.
+请先补齐缺少的分包或核对各包开关。	Check for missing packages or unavailable switches first.
+游戏目录过深，无法安全暂存撤销文件。请使用较短的游戏路径。	The game path is too long to stage a safe undo. Use a shorter game path.
+备份路径过长。请把管理器放在较短的路径下再试。	The backup path is too long. Move the manager to a shorter path and try again.

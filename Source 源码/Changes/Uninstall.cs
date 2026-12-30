@@ -94,7 +94,7 @@ namespace L4D2Desk
         {
             Entry e=u.Main;
             string primary=AddonPath(e.AddonKey),stem=Path.GetFileNameWithoutExtension(primary);
-            Assert(e.PackInfo!=null && e.Stamp!="" && Eq.Equals(e.Path,Path.Combine(r.Root,primary)),Ui.T("包索引不完整，请先核对。"));
+            Assert(e.Status!="索引待核对" && e.PackInfo!=null && e.Stamp!="" && Eq.Equals(e.Path,Path.Combine(r.Root,primary)),Ui.T("包索引不完整，请先核对。"));
             Assert(e.Source!="JSGME" || (e.Deployed && e.Category=="本地模组" && e.LegacyPayload.Contains(primary,Eq) &&
                 e.LegacyPayload.All(k=>Eq.Equals(k,primary) || (Eq.Equals(k,AddonsDir+Path.GetFileName(k)) && k.EndsWith(".jpg",CI) &&
                     !r.Items.Any(other=>other!=e && other.AddonKey!="" && Eq.Equals(Path.ChangeExtension(AddonPath(other.AddonKey),".jpg"),k))))),
@@ -116,16 +116,25 @@ namespace L4D2Desk
             if(e.PackInfo.SeparateVolumes)
             {
                 Assert(stem.EndsWith("_dir",CI) && e.WorkshopId=="" && e.PackInfo.Volumes.Count<500,Ui.T("无法确认分卷归属。"));
-                string basename=stem.Substring(0,stem.Length-4);
                 foreach(var part in e.PackInfo.Volumes)
                 {
                     Assert(part.Key<=999,Ui.T("不支持此分卷编号。"));
-                    string rel=AddonsDir+basename+"_"+part.Key.ToString("D3")+".vpk";
+                    string leaf=Vpk.VolumeLeaf(Path.GetFileName(primary),part.Key),rel=AddonsDir+leaf;
+                    // A new directory index must never adopt another package's installed file.
+                    Assert(!r.Missing.Contains(leaf,Eq)&&!r.Items.Any(x=>Eq.Equals(x.AddonKey,leaf)),
+                        Ui.T("无法确认分卷归属。")+leaf);
+                    if(e.ImportId=="")
+                    {
+                        var owner=r.Activity.Where(t=>!t.Pending).SelectMany(t=>t.Steps)
+                            .FirstOrDefault(c=>(c.Kind=="add"||c.Removing)&&Eq.Equals(c.To,rel));
+                        Assert(owner==null||owner.Removing,Ui.T("文件与导入记录不一致，请先核对来源。"));
+                    }
                     Include(r,u,rel,true);
-                    Assert(new FileInfo(Path.Combine(r.Root,rel)).Length>=part.Value,Ui.T("分卷缺失或不完整。"));
+                    string path=Path.Combine(r.Root,rel);
+                    Assert(e.PackInfo.VolumeStamps.TryGetValue(path,out string stamp)&&stamp==u.Files[rel],Ui.T("分卷已发生变化，请重新扫描。"));
                 }
             }
-            else Assert(!Regex.IsMatch(stem,@"_[0-9]{3,5}\z") || !Exists(Path.Combine(r.Root,AddonsDir+stem.Substring(0,stem.LastIndexOf('_'))+"_dir.vpk")),Ui.T("分卷请从目录包卸载。"));
+            else Assert(!Regex.IsMatch(stem,@"_[0-9]{4,5}\z") || !Exists(Path.Combine(r.Root,AddonsDir+stem.Substring(0,stem.LastIndexOf('_'))+"_dir.vpk")),Ui.T("分卷请从目录包卸载。"));
             foreach(var file in u.Files.Keys)
                 Assert(!owners.ContainsKey(file) || owners[file].All(x=>x==e),Ui.T("存在另一个旧包声明同一文件。"));
             if(e.Source=="JSGME" && e.Picture=="")
@@ -386,6 +395,7 @@ namespace L4D2Desk
             Assert(rows.Length>0 && rows.All(x=>x!=null && index.ContainsKey(x)),Ui.T("包含受保护或不属于本次扫描的项目。"));
             var units=rows.Select(x=>index[x]).Distinct().ToArray();
             r.Setup?.ValidateUse(units.Select(u=>u.Main));
+            CampaignSet.CheckRemoval(units.Select(u=>u.Main));
             Assert(units.Length<=256,Ui.T("请分批卸载，每批最多 256 组。"));
             var p=new ChangePlan(r.Root,Ui.T("卸载并清理   ·   ")+units.Length+Ui.T(" 组")){Uninstalling=true};
             p.Bind(r);
@@ -421,9 +431,12 @@ namespace L4D2Desk
                 if(unit.Kind=="smx")Assert(p.Guards[entry.Path]==unit.Identity,Ui.T("SMX 已被替换，请重新扫描。"));
                 if(unit.Kind=="vpk")
                 {
-                    string key=AddonPath(unit.Key);
                     if(unit.Receipt!="")
-                        Assert(Journal.Authorizes(Journal.History(r.Root),unit.Receipt,key,p.Guards[entry.Path]),Ui.T("导入记录与文件不符。"));
+                    {
+                        var history=Journal.History(r.Root);
+                        foreach(string file in unit.Files.Keys.Where(x=>x.EndsWith(".vpk",CI)))
+                            Assert(Journal.Authorizes(history,unit.Receipt,file,p.Guards[Path.Combine(r.Root,file)]),Ui.T("导入记录与文件不符。"));
+                    }
                     if(unit.Owner=="JSGME")
                     {
                         Leaf(entry.Id);
@@ -438,9 +451,11 @@ namespace L4D2Desk
                     if(entry.PackInfo.SeparateVolumes)
                     {
                         var now=Vpk.Read(entry.Path,token);
+                        now.CheckVolumes(entry.Path,token);
                         Assert(now.Volumes.Count==entry.PackInfo.Volumes.Count && now.Volumes.All(x=>
                             entry.PackInfo.Volumes.ContainsKey(x.Key) && entry.PackInfo.Volumes[x.Key]==x.Value),Ui.T("包引用的分卷已经改变。"));
                     }
+                    else Vpk.CheckIndependent(entry.Path,token,p);
                 }
                 if(unit.Retained.Count>0)p.Note(Ui.T("保留共享或无法确认的文件\n")+string.Join("\n",unit.Retained));
                 p.Note(entry.DisplayName+"    ·    "+unit.Files.Count(x=>x.Value!="-")+Ui.T(" 个部署文件"));

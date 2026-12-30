@@ -53,6 +53,50 @@ namespace L4D2Desk
             if(Exists(LanguageFile))ReadEnglish(LanguageFile,out expected);
             WritePreference(LanguageFile,expected,Encoding.UTF8.GetBytes(english?"en\n":"zh-CN\n"));
         }
+        // Only the renderer and two switches belong to a remembered launch.
+        // Never persist map names, command lines, paths, timers or horde scripts.
+        internal sealed class LaunchOptions
+        {
+            const string Header="L4D2Desk.Launch.1\n";
+            string target,expected="-";
+            internal int Backend { get; private set; }
+            internal bool Pool { get; private set; }
+            internal bool Texture { get; private set; }
+            internal bool Enabled { get; private set; }
+            internal bool Invalid { get; private set; }
+            internal LaunchOptions(string root)
+            {
+                try
+                {
+                    target=Path.Combine(Folder,"launch-"+Path.GetFileName(Journal.Store(root))+".txt");
+                    if(!Exists(target))return;
+                    var bytes=Read(target,64);
+                    var text=Encoding.UTF8.GetString(bytes);
+                    if(text!=Header+"-")
+                    {
+                        Assert(text.Length==Header.Length+3&&text.StartsWith(Header,StringComparison.Ordinal),Ui.T("设置版本不符"));
+                        string flags=text.Substring(Header.Length);
+                        Assert(flags[0]>='0'&&flags[0]<='2'&&(flags[1]=='0'||flags[1]=='1')&&
+                               (flags[2]=='0'||flags[2]=='1'&&flags[0]!='2'),Ui.T("设置版本不符"));
+                        Backend=flags[0]-'0';Pool=flags[1]=='1';Texture=flags[2]=='1';Enabled=true;
+                    }
+                    expected=Hash(bytes);
+                }
+                catch(Exception){Invalid=true;}
+            }
+            internal void Save(bool enabled,int backend,bool pool,bool texture)
+            {
+                Assert(!Invalid&&backend>=0&&backend<=2&&!(backend==2&&texture),Ui.T("偏好文件格式不可用。本次选择仅在当前窗口生效。"));
+                string flags=enabled?backend.ToString(System.Globalization.CultureInfo.InvariantCulture)+(pool?"1":"0")+(texture?"1":"0"):"-";
+                var bytes=Encoding.UTF8.GetBytes(Header+flags);
+                if(expected==Hash(bytes))return;
+                Dir(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'));
+                Directory.CreateDirectory(Folder);Dir(Folder);
+                WritePreference(target,expected,bytes);
+                expected=Hash(bytes);Enabled=enabled;
+                Backend=enabled?backend:0;Pool=enabled&&pool;Texture=enabled&&texture;
+            }
+        }
         internal static Preferences ReadLocal()
         {
             var prefs=new Preferences();

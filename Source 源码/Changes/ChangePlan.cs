@@ -211,7 +211,7 @@ namespace L4D2Desk
             authorized.Add(dest,source+"|"+hash);
             Changes.Add(new Change{Kind="bundle",Before="-",After=hash,Source=source,Origin=spec.Id,To=key,Size=new FileInfo(source).Length});
         }
-        internal void LoadPlugin(string source,string hash)
+        internal void LoadPlugin(string source,string hash,string origin)
         {
             string key=SafeFiles.PluginDir+Path.GetFileName(source);
             SafeFiles.Assert(!source.StartsWith(Root+"\\",StringComparison.OrdinalIgnoreCase) && Linked,Ui.T("必须先完成独立插件前置检查。"));
@@ -220,7 +220,7 @@ namespace L4D2Desk
             SafeFiles.Expect(dest,"-");Require(source);
             SafeFiles.Assert(Guards[source]==hash && SafeFiles.Hash(SafeFiles.Read(source,16777216))==hash,Ui.T("插件在预览时已变化。"));
             authorized.Add(dest,source+"|"+hash);
-            Changes.Add(new Change{Kind="activate",Before="-",After=hash,Source=source,To=key,Size=new FileInfo(source).Length});
+            Changes.Add(new Change{Kind="activate",Before="-",After=hash,Source=source,Origin=origin,To=key,Size=new FileInfo(source).Length});
         }
         internal void StagePlugin(string source,string key,string hash)
         {

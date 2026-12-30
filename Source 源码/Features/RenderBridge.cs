@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 using static L4D2Desk.SafeFiles;
 
 namespace L4D2Desk
@@ -119,7 +120,10 @@ namespace L4D2Desk
                 stack?.Install();
                 // Keep the high-density script unavailable until we see the requested
                 // client module loaded in the new game process. Never start it blind.
-                if(lab!=null&&!lab.Plan.Dense)lab.Install();
+                // The game can create ems itself during startup. Prepare missing
+                // directories while still under the launch lock, never the dense script.
+                if(lab?.Plan.Dense==true)lab.PrepareFolders();
+                else lab?.Install();
                 if(stock)return;
                 Put(HostPath,host);Put(staging,client);
                 if(vk!=null)Put(VulkanPath,vk);
@@ -277,6 +281,7 @@ namespace L4D2Desk
         internal static int FinalResult(int result,Flight flight,bool logged)
         {
             if(result!=0)return result;
+            if(flight.ScriptFailure!=0)return ScriptFailed;
             if(!logged)return 6;
             if(flight.WorkshopGap)return 10;
             if(flight.ScriptIncomplete)return 7;
@@ -342,20 +347,20 @@ namespace L4D2Desk
                 bool deployed=!stock||lab!=null||pool!=null;
                 if(deployed)Deploy(vk,lab,stock,pool,stack);
                 else {string problem=Check();Assert(problem=="",problem);}
-                bool exited=false,deferred=lab?.Plan.Dense==true;
-                FileStream lateScript=null;
+                bool exited=false;
+                var late=lab?.Plan.Dense==true?new DeferredHorde(lab.Install,()=>Pin(lab.Script,lab.Plan.Script(lab.Id))):null;
                 int code=-1;
                 try
                 {
                     if(stock)Expect(Engine,Stock);
                     else {Expect(Engine,Hash(Payload(Client)));Expect(HostPath,Hash(Payload(Host)));}
-                    if(lab!=null&&!deferred)Expect(lab.Script,lab.HashValue);
+                    if(lab!=null&&late==null)Expect(lab.Script,lab.HashValue);
                     var start=new ProcessStartInfo(Executable,args){UseShellExecute=false,WorkingDirectory=Root};
                     using(var locked=Pin(VulkanPath,vk))
                     using(var pinnedOriginal=stack?.PinBackup())
                     using(var pinnedLauncher=stack?.Pin())
                     using(var pinnedClient=pool?.Pin())
-                    using(var script=lab==null||deferred?null:Pin(lab.Script,lab.Plan.Script(lab.Id)))
+                    using(var script=lab==null||late!=null?null:Pin(lab.Script,lab.Plan.Script(lab.Id)))
                     using(var p=Process.Start(start))
                     {
                         Assert(p!=null,Ui.T("游戏没有启动。"));
@@ -364,22 +369,24 @@ namespace L4D2Desk
                         var clock=Stopwatch.StartNew();long next=0;
                         while(!p.WaitForExit(975))
                         {
+                            bool ready=false;
                             try
                             {
                                 var sample=RenderSample.Read(this);
                                 if(sample.Game==p.Id)
                                 {
+                                    ready=sample.Pool==2&&(stack==null||sample.Stack==2);
                                     record.Observe(sample);
                                     flight.Observe(sample,DateTime.UtcNow);
-                                    if(deferred&&sample.Pool==2&&(stack==null||sample.Stack==2))
-                                    {
-                                        deferred=false;
-                                        lab.Install();
-                                        lateScript=Pin(lab.Script,lab.Plan.Script(lab.Id));
-                                    }
                                 }
                             }
                             catch(Exception){ /* Sampling never cancels the wait or restores live files. */ }
+                            if(late!=null)
+                            {
+                                late.Advance(ready);
+                                if(late.Failure!=flight.ScriptFailure)next=0; // publish the fault in this checkpoint
+                                flight.ScriptFailure=late.Failure;
+                            }
                             if(clock.ElapsedMilliseconds>=next)
                             {
                                 next=clock.ElapsedMilliseconds+5000;
@@ -388,13 +395,20 @@ namespace L4D2Desk
                         }
                         record.End=DateTime.UtcNow;exited=true;code=p.ExitCode;
                         flight.WorkshopGap=WorkshopGap(workshop,Root);
+                        if(late!=null)
+                        {
+                            late.Finish();
+                            flight.ScriptFailure=late.Failure;
+                            if(late.Failure!=0)WriteWorkerError(late.Diagnostic);
+                        }
                         if(code!=0)result=3;
+                        else if(flight.ScriptFailure!=0)result=ScriptFailed;
                         else if((crowd&&flight.Pool!=2)||(expandStack&&flight.Stack!=2))result=8;
                     }
                 }
                 finally
                 {
-                    lateScript?.Dispose();
+                    late?.Dispose();
                     for(int i=0;i<120&&(InUse("left4dead2")||InUse("DeskRender64"));i++)Thread.Sleep(150);
                     bool restored=false,statsComplete=true;
                     try
@@ -447,24 +461,139 @@ namespace L4D2Desk
             }
             return FinalResult(result,flight,logged);
         }
+        internal const int ScriptFailed=13;
+        static void WriteWorkerError(string message)
+        {
+            try{Console.Error.WriteLine("\n"+ErrorTag+Convert.ToBase64String(Encoding.UTF8.GetBytes(message)));}
+            catch(IOException){}
+        }
         const string ErrorTag="L4D2Desk.Worker/1 ";
-        // Steam and the game can inherit stderr. Only a tagged guardian diagnostic
-        // belongs in the manager. Drain the stream while it is alive, line by line.
+        // stderr is inherited by the game and potentially by a longer-lived
+        // descendant. Only the guardian's exit controls the session lifetime.
+        sealed class WorkerLog
+        {
+            const int Limit=16384;
+            readonly StringBuilder line=new StringBuilder();
+            bool overflow;
+            internal string Diagnostic {get;private set;}="";
+            internal void Accept(char c)
+            {
+                if(c!='\n' && c!='\r')
+                {
+                    if(line.Length<Limit)line.Append(c);else overflow=true;
+                    return;
+                }
+                if(!overflow && line.Length>ErrorTag.Length)
+                {
+                    string text=line.ToString();
+                    if(text.StartsWith(ErrorTag,StringComparison.Ordinal))
+                    {
+                        try
+                        {
+                            var raw=Convert.FromBase64String(text.Substring(ErrorTag.Length));
+                            if(raw.Length>0)Diagnostic=new UTF8Encoding(false,true).GetString(raw);
+                        }
+                        catch(FormatException){}
+                        catch(DecoderFallbackException){}
+                    }
+                }
+                overflow=false;line.Clear();
+            }
+        }
+#if VERIFICATION
         internal static string ReadWorkerError(TextReader reader)
         {
-            string note="",line;
-            while((line=reader.ReadLine())!=null)
+            var log=new WorkerLog();
+            for(int c;(c=reader.Read())>=0;)log.Accept((char)c);
+            log.Accept('\n');
+            return log.Diagnostic;
+        }
+#endif
+        [DllImport("kernel32.dll",ExactSpelling=true)]
+        static extern bool PeekNamedPipe(SafeFileHandle pipe,IntPtr data,uint capacity,IntPtr read,out uint available,IntPtr remaining);
+        [DllImport("kernel32.dll",ExactSpelling=true)]
+        static extern bool ReadFile(SafeFileHandle pipe,[Out]byte[] data,uint count,out uint read,IntPtr overlapped);
+        sealed class ProbeExitPending : TimeoutException
+        {
+            internal ProbeExitPending(string folder):base(Ui.T("渲染自检仍在退出，已保留临时目录 ")+folder){}
+        }
+        static bool StopTimedOutProbe(Process probe)
+        {
+            try
             {
-                if(!line.StartsWith(ErrorTag,StringComparison.Ordinal)||line.Length>16384)continue;
-                try
+                if(probe.HasExited)return true;
+                try{probe.Kill();}
+                catch(Exception ex) when(ex is InvalidOperationException||ex is System.ComponentModel.Win32Exception)
                 {
-                    var raw=Convert.FromBase64String(line.Substring(ErrorTag.Length));
-                    if(raw.Length>0)note=new UTF8Encoding(false,true).GetString(raw);
+                    if(probe.HasExited)return true; // it may have exited during Kill
                 }
-                catch(FormatException){}
-                catch(DecoderFallbackException){}
+                return probe.WaitForExit(3000)||probe.HasExited;
             }
-            return note;
+            catch(Exception ex) when(ex is InvalidOperationException||ex is System.ComponentModel.Win32Exception)
+            {
+                return false; // Can't confirm exit. Keep every file for a later check.
+            }
+        }
+        // One reader per redirected pipe. Neither the guardian nor the self-test
+        // waits for every descendant to release its copy of the write handles.
+        static void Drain(Process process,StreamReader errors,Action<byte[],int> onError,
+            StreamReader output=null,Action<byte[],int> onOutput=null)
+        {
+            var err=((FileStream)errors.BaseStream).SafeFileHandle;
+            var stdout=output==null?null:((FileStream)output.BaseStream).SafeFileHandle;
+            var buffer=new byte[8192];
+            bool Pump(SafeFileHandle pipe,Action<byte[],int> consume)
+            {
+                uint available,read;
+                if(pipe==null||!PeekNamedPipe(pipe,IntPtr.Zero,0,IntPtr.Zero,out available,IntPtr.Zero)||available==0||
+                    !ReadFile(pipe,buffer,Math.Min((uint)buffer.Length,available),out read,IntPtr.Zero)||read==0)return false;
+                consume(buffer,(int)read);
+                return true;
+            }
+            var clock=Stopwatch.StartNew();
+            long exited=-1;
+            for(;;)
+            {
+                if(exited<0&&process.WaitForExit(0))exited=clock.ElapsedMilliseconds;
+                if(exited>=0&&clock.ElapsedMilliseconds-exited>=350)return;
+                // Only the isolated probe has a time limit. A live game is never stopped.
+                if(output!=null&&exited<0&&clock.ElapsedMilliseconds>=60000)
+                {
+                    if(!StopTimedOutProbe(process))throw new ProbeExitPending(process.StartInfo.WorkingDirectory);
+                    throw new TimeoutException(Ui.T("自检超时，请检查显卡驱动。"));
+                }
+                bool received=Pump(err,onError);
+                received|=Pump(stdout,onOutput);
+                if(received)continue;
+                if(exited>=0)return;
+                process.WaitForExit(50);
+            }
+        }
+        internal static int WaitForWorker(Process worker,out string reason)
+        {
+            // .NET Framework leaves requested standard streams open after Process.Dispose().
+            var log=new WorkerLog();
+            using(var errors=worker.StandardError)Drain(worker,errors,(data,count)=>{
+                for(int i=0;i<count;i++)log.Accept((char)data[i]);
+            });
+            log.Accept('\n');
+            int result=worker.ExitCode;
+            reason=result==2||result==ScriptFailed?log.Diagnostic:"";
+            return result;
+        }
+        internal static string ReadProbe(Process probe,out string detail)
+        {
+            // Drain both streams fairly even when one is full. Bound retained diagnostics.
+            using(var errors=probe.StandardError)
+            using(var output=probe.StandardOutput)
+            using(var notes=new MemoryStream())
+            using(var report=new MemoryStream())
+            {
+                Drain(probe,errors,(bytes,n)=>notes.Write(bytes,0,Math.Min(n,8192-(int)notes.Length)),
+                    output,(bytes,n)=>report.Write(bytes,0,Math.Min(n,1048576-(int)report.Length)));
+                detail=errors.CurrentEncoding.GetString(notes.GetBuffer(),0,(int)notes.Length).Trim();
+                return output.CurrentEncoding.GetString(report.GetBuffer(),0,(int)report.Length);
+            }
         }
         internal static int Worker(string[] argv)
         {
@@ -486,7 +615,7 @@ namespace L4D2Desk
             }
             catch(Exception e)
             {
-                try{Console.Error.WriteLine("\n"+ErrorTag+Convert.ToBase64String(Encoding.UTF8.GetBytes(e.GetBaseException().Message)));}catch(IOException){}
+                WriteWorkerError(e.GetBaseException().Message);
                 return 2;
             }
         }
@@ -538,7 +667,7 @@ namespace L4D2Desk
             var a=Payload(Probe);var b=Payload(Client);var c=Payload(Host);
             string library=Path.Combine(sub,VulkanPackage.Runtime);
             Make(folder);
-            bool hostTimedOut=false;
+            bool keepFolder=false;
             try
             {
                 Make(sub);Put(exe,a);Put(client,b);Put(host,c);
@@ -548,12 +677,14 @@ namespace L4D2Desk
                 using(var locked=Pin(library,vk))
                 using(var p=Process.Start(proc))
                 {
-                    var output=p.StandardOutput.ReadToEndAsync();var error=p.StandardError.ReadToEndAsync();
-                    if(!p.WaitForExit(60000)){p.Kill();p.WaitForExit();throw new TimeoutException(Ui.T("自检超时，请检查显卡驱动。"));}
+                    string detail,report;
+                    try{report=ReadProbe(p,out detail);}
+                    catch(ProbeExitPending){keepFolder=true;throw;}
                     try{WaitForProbeHost(host);}
-                    catch(TimeoutException){hostTimedOut=true;throw;}
-                    string report=output.GetAwaiter().GetResult();
-                    string detail=error.GetAwaiter().GetResult().Trim();
+                    catch(TimeoutException){keepFolder=true;throw;}
+                    string failure=Ui.T("渲染自检未通过。")+detail.Substring(0,Math.Min(180,detail.Length));
+                    // A probe can fail before the Vulkan host creates its log.
+                    if(p.ExitCode!=0&&detail.Length!=0)throw new InvalidDataException(failure);
                     if(vk!=null)
                     {
                         string log=Path.Combine(sub,"host.log");
@@ -561,26 +692,29 @@ namespace L4D2Desk
                     }
                     Assert(p.ExitCode==0&&report.Contains("PASS renderer")&&
                         (vk!=null?report.Contains("PASS Vulkan comparison"):report.Contains("RGB different=0/")),
-                        Ui.T("渲染自检未通过。")+detail.Substring(0,Math.Min(180,detail.Length)));
+                        failure);
                     return report;
                 }
             }
             finally
             {
-                Dir(folder);
-                if(!hostTimedOut&&Exists(sub))
+                if(!keepFolder)
                 {
-                    WaitForProbeHost(host);
-                    Dir(sub);RemoveOwned(host,Hash(c));
-                    if(vk!=null)RemoveOwned(library,Hash(vk));
-                    foreach(var name in new[]{"client.log","host.log"})
+                    Dir(folder);
+                    if(Exists(sub))
                     {
-                        var file=Path.Combine(sub,name);if(Exists(file)){Regular(file);File.Delete(file);}
+                        WaitForProbeHost(host);
+                        Dir(sub);RemoveOwned(host,Hash(c));
+                        if(vk!=null)RemoveOwned(library,Hash(vk));
+                        foreach(var name in new[]{"client.log","host.log"})
+                        {
+                            var file=Path.Combine(sub,name);if(Exists(file)){Regular(file);File.Delete(file);}
+                        }
+                        if(!Directory.EnumerateFileSystemEntries(sub).Any())Directory.Delete(sub);
                     }
-                    if(!Directory.EnumerateFileSystemEntries(sub).Any())Directory.Delete(sub);
+                    RemoveOwned(exe,Hash(a));RemoveOwned(client,Hash(b));
+                    if(!Directory.EnumerateFileSystemEntries(folder).Any())Directory.Delete(folder);
                 }
-                RemoveOwned(exe,Hash(a));RemoveOwned(client,Hash(b));
-                if(!Directory.EnumerateFileSystemEntries(folder).Any())Directory.Delete(folder);
             }
         }
     }

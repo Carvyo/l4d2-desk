@@ -95,8 +95,28 @@ namespace L4D2Desk
             }
             return pairs.Values;
         }
+        static void CheckCampaignImport(ScanResult installed,ScanResult additions,ChangePlan plan,CancellationToken token)
+        {
+            // Index assigns groups, part numbers and UI labels. Project only the metadata
+            // so cancelling preview cannot change the live scan or its permissions.
+            var combined=new ScanResult();
+            foreach(var item in additions.Items.Concat(installed.Items.Where(x=>x.PackInfo!=null)))
+            {
+                token.ThrowIfCancellationRequested();
+                combined.Items.Add(new Entry{PackInfo=item.PackInfo,Map=item.Map,Enabled=item.Enabled,
+                    AddonKey=item.AddonKey,Title=item.Title,Status=item.Status});
+            }
+            CampaignSet.Index(combined,token);
+            foreach(var set in combined.Items.Take(additions.Items.Count).Select(x=>x.CampaignSet)
+                .Where(x=>x!=null&&x.NeedsAttention).Distinct())
+            {
+                plan.Notes.Insert(0,set.Name+Ui.T(" · 配套文件待核对")+"\n"+set.Summary+"\n"+
+                    Ui.T("请补齐分包。在「地图战役」中核对每个文件，确认后一起启用。"));
+            }
+        }
         internal static void WarnAboutImport(ScanResult installed,ScanResult additions,ChangePlan plan,CancellationToken token)
         {
+            CheckCampaignImport(installed,additions,plan,token);
             var incoming=new HashSet<Entry>(additions.Items);
             additions.Items.InsertRange(0,installed.Items.Where(x=>x.Enabled==true && x.Assets!=null));
             var changes=Compare(additions,token,incoming).Where(x=>x.Different>0).OrderByDescending(x=>x.Different).ToList();
@@ -121,7 +141,9 @@ namespace L4D2Desk
                     Title=x.A.Title+"  /  "+x.B.Title,
                     Body=status+Ui.T("\n相同路径 ")+(x.Different+x.Equal)+Ui.T(" 处。其中 ")+x.Different+Ui.T(" 处大小或目录 CRC 不同。")+
                         "\n\n"+string.Join("\n",x.Samples)+(x.Different+x.Equal>40?Ui.T("\n仅列出前 40 条。"):""),
-                    Suggest=diff?Ui.T("若游戏表现异常，可先停用其中一项再测试。资源路径重合不能单独证明发生了冲突。"):Ui.T("目录大小与 CRC 相同。共享资源可能是作者有意打包的，通常无需处理。")});
+                    Suggest=x.A.ProtectTextures||x.B.ProtectTextures?
+                        Ui.T("重叠可能来自战役配套资源。请核对作者给出的完整包清单，不要单独停用地图材质包。"):
+                        diff?Ui.T("若游戏表现异常，可先停用其中一项再测试。资源路径重合不能单独证明发生了冲突。"):Ui.T("目录大小与 CRC 相同。共享资源可能是作者有意打包的，通常无需处理。")});
             }
             if(scan.PartialIndex)scan.Warnings.Add(Ui.T("部分资源路径超长或超出索引上限，重叠检查结果不完整。"));
         }
@@ -136,6 +158,10 @@ namespace L4D2Desk
             foreach(var e in scan.Items.Where(x=>x.PackInfo!=null))
             {
                 var v=e.PackInfo;
+                var set=e.CampaignSet;
+                if(set!=null&&e==(set.Main??set.Files[0])&&set.NeedsAttention)
+                    scan.Findings.Add(new Finding{Group=Ui.T("地图战役"),Level=1,Subject=e,Title=set.Name+Ui.T(" · 配套文件待核对"),
+                        Body=set.Summary,Suggest=Ui.T("请补齐分包。在「地图战役」中核对每个文件，确认后一起启用。")});
                 if(v.Missions>0 && v.Maps==0)
                     scan.Findings.Add(new Finding {Group=Ui.T("地图战役"),Level=1,Subject=e,Title=e.Title+Ui.T("  ·  仅检测到战役清单"),Body=Ui.T("此包包含战役说明，但未发现 BSP 地图文件。"),
                         Suggest=Ui.T("请核对作者的分卷说明。分卷地图可能把清单和地图放在不同的 VPK 中。")});

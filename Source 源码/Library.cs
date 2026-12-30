@@ -20,7 +20,7 @@ namespace L4D2Desk
         public bool? Enabled;
         public string[] MapNames = new string[0];
         public string Name { get { return Title; } }
-        public string Label { get { return Ui.T(Source) + "   /   " + (CampaignSet!=null && !Map ? Ui.T("地图战役   ·   ")+MapKind : Ui.T(Category)); } }
+        public string Label { get { return Ui.T(Source) + "   /   " + (InCampaigns && !Map ? Ui.T("地图战役   ·   ")+MapKind : Ui.T(Category)); } }
         public string State => Ui.T(Status)+(Source=="JSGME" && Enabled.HasValue?(Enabled.Value?Ui.T(" · 开"):Ui.T(" · 关")):"");
         public bool Warn { get { return Attention; } }
         public bool Present { get { return Deployed; } }
@@ -50,6 +50,18 @@ namespace L4D2Desk
         internal string LibraryRequest="", PackageLibrary="", LibraryProblem="";
         internal int OutsidePackages, ShadowedPackages;
         internal string SourceRoot(Entry entry)=>entry.OutsideLibrary?PackageLibrary:LegacyFolder;
+        internal bool MatchesSource(Entry entry)
+        {
+            string root=SourceRoot(entry),name=entry.Id;
+            if(string.IsNullOrEmpty(root))return false;
+            if(entry.OutsideLibrary&&Staging!=null)
+            {
+                name=Staging.PhysicalName(entry.Id);
+                if(name==""||!Library.Ignore.Equals(root,Staging.Folder)||
+                    !Library.Ignore.Equals(entry.Id,Staging.LogicalName(name)))return false;
+            }
+            return Library.Ignore.Equals(entry.Path,Path.Combine(root,name));
+        }
         public string Root = "", ChecklistHash = "", ChecklistError = "", LegacyFolder = "", LegacyStamp = "";
     }
 

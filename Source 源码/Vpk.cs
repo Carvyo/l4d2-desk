@@ -65,10 +65,77 @@ namespace L4D2Desk
         public string Title = "", Author = "", Description = "", Version = "";
         public int Assets, Maps, Missions;
         internal bool CampaignFlag;
+        internal int EmbeddedVpks;
+        internal readonly List<string> EmbeddedNames=new List<string>();
         internal readonly List<MissionLevel> CampaignOrder = new List<MissionLevel>();
         public bool ExternalInfo, SeparateVolumes, UntrustedEntry;
         public long ContentBytes;
         internal readonly Dictionary<ushort,long> Volumes = new Dictionary<ushort,long>();
+        internal readonly Dictionary<string,string> VolumeStamps=new Dictionary<string,string>(Library.Ignore);
+        // A numbered sibling may be an independent campaign. Check the directory tree,
+        // not just the base name. A real volume can itself start with an embedded VPK.
+        readonly Dictionary<ushort,(uint length,uint crc)> nestedVolumes=new Dictionary<ushort,(uint,uint)>();
+        internal static bool HasHeader(string path)
+        {
+            SafeFiles.Regular(path);
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+            using(var input=new BinaryReader(file))
+            {
+                if(file.Length<12||input.ReadUInt32()!=0x55AA1234)return false;
+                uint version=input.ReadUInt32(),size=input.ReadUInt32();
+                return (version==1||version==2)&&size>0&&(version==1?12L:28L)+size<=file.Length;
+            }
+        }
+        internal void CheckVolume(string file,ushort index,CancellationToken token)
+        {
+            SafeFiles.Regular(file);
+            token.ThrowIfCancellationRequested();
+            SafeFiles.Assert(new FileInfo(file).Length>=Volumes[index],Ui.T("分卷缺失或不完整。")+Path.GetFileName(file));
+            if(!nestedVolumes.TryGetValue(index,out var nested))
+            {
+                SafeFiles.Assert(!HasHeader(file),Ui.T("分卷与独立 VPK 同名，请核对原始下载。")+Path.GetFileName(file));
+                return;
+            }
+            // Read the exact nested member, not padding or the next member in the volume.
+            long remaining=nested.length;
+            uint checksum=uint.MaxValue;
+            byte[] block=new byte[131072];
+            using(var input=File.OpenRead(file))
+            {
+                while(remaining>0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    int size=input.Read(block,0,(int)Math.Min(remaining,block.Length));
+                    if(size==0)throw new EndOfStreamException();
+                    checksum=ArchiveInput.AdvanceChecksum(checksum,block,size);
+                    remaining-=size;
+                }
+            }
+            SafeFiles.Assert(~checksum==nested.crc,Ui.T("分卷的内嵌 VPK 与索引不一致，已保留文件。")+Path.GetFileName(file));
+        }
+        internal static void CheckIndependent(string path,CancellationToken token,ChangePlan plan)
+        {
+            string leaf=Path.GetFileName(path);
+            if(!System.Text.RegularExpressions.Regex.IsMatch(leaf,@"_[0-9]{3}\.vpk\z",System.Text.RegularExpressions.RegexOptions.IgnoreCase|
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant))return;
+            string directory=Path.Combine(Path.GetDirectoryName(path),leaf.Substring(0,leaf.Length-7)+"dir.vpk");
+            plan.Require(directory,token);
+            if(plan.Guards[directory]=="-")return;
+            ushort number=ushort.Parse(leaf.Substring(leaf.Length-7,3),System.Globalization.CultureInfo.InvariantCulture);
+            SafeFiles.Assert(!Read(directory,token).Volumes.ContainsKey(number),Ui.T("分卷请从实际引用它的目录包导入。")+leaf);
+        }
+        internal void CheckVolumes(string directory,CancellationToken token=default(CancellationToken))
+        {
+            SafeFiles.Assert(Volumes.Count<500,Ui.T("无法确认分卷归属。"));
+            foreach(var part in Volumes)
+            {
+                string file=Path.Combine(Path.GetDirectoryName(directory),VolumeLeaf(Path.GetFileName(directory),part.Key));
+                string stamp=SafeFiles.Stamp(file);
+                CheckVolume(file,part.Key,token);
+                SafeFiles.Assert(stamp==SafeFiles.Stamp(file),Ui.T("分卷已发生变化，请重新扫描。"));
+                VolumeStamps.Add(file,stamp);
+            }
+        }
         public readonly List<string> Chapters = new List<string>();
         public readonly List<string> PlayableNames = new List<string>();
         public readonly HashSet<string> Types = new HashSet<string>(Library.Ignore);
@@ -82,6 +149,15 @@ namespace L4D2Desk
                 return Types.Count > 0 ? Ui.T("包内资源涉及：") + string.Join(Ui.T("、"), Types.Select(Ui.T)) + Ui.T("。具体用途以作者说明为准。") : Ui.T("未识别到用途说明，可核对原始下载页。");
             }
         }
+        internal static string VolumeLeaf(string directory,ushort index)
+        {
+            if(index>999||!directory.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase)||directory.Length<=8)
+                throw new InvalidDataException(Ui.T("无法确认分卷归属。"));
+            return directory.Substring(0,directory.Length-7)+index.ToString("D3",System.Globalization.CultureInfo.InvariantCulture)+".vpk";
+        }
+        internal string EmbeddedHint=>EmbeddedVpks==0?"":Ui.English?
+            "Embedded VPKs: "+EmbeddedVpks+". These stay inside the original package.":
+            "内嵌 VPK 共 "+EmbeddedVpks+" 个，随整包保留，不单独提取或停用。";
         static string Word(BinaryReader b, long stop)
         {
             long start = b.BaseStream.Position;
@@ -100,6 +176,12 @@ namespace L4D2Desk
         void Record(string dir, string file, string ext)
         {
             string d = dir.Replace('\\','/').Trim('/').ToLowerInvariant() + "/";
+            if (ext=="vpk")
+            {
+                // Treat an embedded pack as an opaque member of its owner, never as a loose add-on.
+                EmbeddedVpks++;
+                if(EmbeddedNames.Count<12)EmbeddedNames.Add(Library.Clean((dir==" "?"":dir+"/")+file+".vpk",200));
+            }
             if (ext == "bsp" && d.StartsWith("maps/"))
             {
                 Maps++;
@@ -195,6 +277,12 @@ namespace L4D2Desk
                                 if (length > 0 && archive != 0x7fff)
                                 {
                                     info.SeparateVolumes = true;
+                                    if(ext=="vpk"&&offset==0&&preload==0)
+                                    {
+                                        if(info.nestedVolumes.TryGetValue(archive,out var first))
+                                            SafeFiles.Assert(first.length==length&&first.crc==crc,Ui.T("无法确认分卷归属。"));
+                                        else info.nestedVolumes.Add(archive,(length,crc));
+                                    }
                                     long required;
                                     info.Volumes.TryGetValue(archive,out required);
                                     info.Volumes[archive] = Math.Max(required,(long)offset+length);

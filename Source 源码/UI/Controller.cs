@@ -70,7 +70,7 @@ namespace L4D2Desk
             Text("Workshop").Text=NavCount(data.Workshop);
             Text("Maps").Text=NavCount(data.Items.Count(x=>x.InCampaigns));
             Button("NavCampaign").ToolTip=Ui.T("地图战役   ·   ")+Ui.Chapters(data.Items.Sum(x=>x.ChaptersShown.Length))+"   ·   "+
-                data.Items.Count(x=>x.CampaignSet!=null && !x.Map)+Ui.T(" 个配套包");
+                data.Items.Count(x=>x.InCampaigns && !x.Map)+Ui.T(" 个配套包");
             Text("Smx").Text=NavCount(data.PluginFiles.Count);
             Text("Smx").ToolTip=Ui.T("常规目录 ")+data.ActiveSmx+Ui.T("，停用目录 ")+data.DisabledSmx;
             Text("Packages").Text=NavCount(data.Packages);
@@ -129,6 +129,25 @@ namespace L4D2Desk
             var rail=Get<ScrollViewer>("RailScroll");
             if(open)rail.ScrollToBottom();else rail.ScrollToTop();
         }
+        Button activeNav;
+        bool navQueued;
+        // A narrow window stacks the footer tools and shortens the navigation
+        // viewport. Wait for layout and leave the user's scroll position intact
+        // whenever the active item is already fully visible.
+        void KeepNavVisible()
+        {
+            if(!Window.IsLoaded||closed||navQueued)return;
+            navQueued=true;
+            Window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{
+                navQueued=false;
+                var nav=activeNav;
+                if(closed||nav==null||!nav.IsVisible||!Equals(nav.Tag,"on"))return;
+                var rail=Get<ScrollViewer>("RailScroll");
+                if(rail.ScrollableHeight<=0||rail.ViewportHeight<=0)return;
+                double top=nav.TranslatePoint(new Point(),rail).Y;
+                if(top < -0.5 || top+nav.ActualHeight > rail.ViewportHeight+0.5)nav.BringIntoView();
+            }));
+        }
         private void Highlight()
         {
             string selected=page;
@@ -136,11 +155,9 @@ namespace L4D2Desk
             foreach(var item in Categories)
                 Button("Nav"+item.Key).Tag=selected==item.Key?"on":"";
             var extra=Get<StackPanel>("NavExtra");
-            if(extra.Children.Contains(Button("Nav"+selected))&&extra.Visibility!=Visibility.Visible)
-            {
-                ShowExtra(true);
-                Button("Nav"+selected).BringIntoView();
-            }
+            activeNav=Button("Nav"+selected);
+            if(extra.Children.Contains(activeNav)&&extra.Visibility!=Visibility.Visible)ShowExtra(true);
+            KeepNavVisible();
             Button("ImportFolder").Visibility=Button("Import").Visibility=Show(page=="Library");
             Text("PageTitle").Text=page=="Library" && reviewPicks?Ui.T("已选项目"):page=="Library" && selected!="Library"?Text("Label"+selected).Text:ToolNames[Array.IndexOf(PageNames,page)];
         }
@@ -277,7 +294,7 @@ namespace L4D2Desk
             Button("ClearNotice").Click+=delegate{Notice("");};
             Button("NoticeLink").Click+=delegate{OpenPage("History");Notice("");};
             Window.SourceInitialized+=delegate {TitleBar();};
-            Window.SizeChanged+=delegate {Adapt();};
+            Window.SizeChanged+=delegate {Adapt();KeepNavVisible();};
             Button("Theme").Click+=delegate {ChangeTheme();SavePreferences();};
             Button("Launch").Click+=delegate {
                 if(!Ready || !DeskIndex.Game(data.Root))return;
@@ -291,6 +308,12 @@ namespace L4D2Desk
             Button("Reveal").Click+=delegate {if(Selected!=null)RevealGame(Selected.Path);};
             Button("CopyPath").Click+=delegate {CopyText(Selected?.Path);};
             Button("ViewInFiles").Click+=delegate {if(Selected!=null)FindInFiles(Selected.Path);};
+            Button("EnableCampaign").Click+=delegate {
+                var set=Selected?.CampaignSet;
+                if(!CanWrite||set==null||!set.CanActivate||multi||reviewPicks)return;
+                var scan=data;
+                Manage(null,false,false,t=>BatchChanges.EnableCampaign(scan,set,t));
+            };
             Button("ToMainMap").Click+=delegate {
                 var main=Selected?.CampaignSet?.Main;
                 if (main==null || !Ready) return;
@@ -355,6 +378,7 @@ namespace L4D2Desk
                 Text("PartInfo").Text=entry.Map ?
                     (entry.ChaptersShown.Length>0?Ui.T("本包包含战役地图"):Ui.T("本包未识别到可复制的关卡")) :
                     (entry.MapKind+Ui.T("，不含独立关卡"));
+                Button("EnableCampaign").Visibility=Show(set.CanActivate&&!multi&&!reviewPicks);
                 Button("ToMainMap").Visibility=Show(set.Main!=null && set.Main!=entry && !reviewPicks);
             }
             var levels=List("Chapter");

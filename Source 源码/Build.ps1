@@ -73,10 +73,10 @@ function Invoke-DeskCompiler([string]$ClassName,[string]$Executable) {
     $parameters += @("/resource:$render\dxvk_d3d9.dll,DeskRender.x86","/resource:$render\DeskRender\DeskRender64.exe,DeskRender.x64","/resource:$render\DeskProbe32.exe,DeskRender.test")
     if ($ClassName -eq 'Desktop') { $parameters += '/target:winexe' }
     else {
-        $parameters += @('/target:exe','/define:VERIFICATION','Source 源码\Tests\Verify.cs','Source 源码\Tests\CampaignChecks.cs','Source 源码\Tests\PhaseTwo.cs',
+        $parameters += @('/target:exe','/define:VERIFICATION','Source 源码\Tests\Verify.cs','Source 源码\Tests\CampaignChecks.cs','Source 源码\Tests\VolumeChecks.cs','Source 源码\Tests\PhaseTwo.cs',
             'Source 源码\Plugins\PluginRuleChecks.cs','Source 源码\Checklist\AddonListChecks.cs')
         if ($ClassName -in 'LanguageChecks','SourceChecks','UpdateChecks') { $parameters += "Source 源码\Tests\$ClassName.cs" }
-        if ($ClassName -eq 'RenderChecks') { $parameters += 'Source 源码\Tests\RenderChecks.cs' }
+        if ($ClassName -in 'RenderChecks','RecoveryChecks','SessionChecks') { $parameters += "Source 源码\Tests\$ClassName.cs" }
         if ($ClassName -eq 'RemovalMirror') { $parameters += 'Source 源码\Tests\RemovalMirror.cs' }
         if ($ClassName -eq 'PhaseThree') { $parameters += @('Source 源码\Tests\PhaseThree.cs','Source 源码\Tests\PhaseFour.cs','Source 源码\Tests\PhaseFive.cs','Source 源码\Tests\PhaseSix.cs') }
     }
@@ -184,7 +184,7 @@ try {
         $tests = Join-Path $out 'Tests 验收'
         [IO.Directory]::CreateDirectory($tests) | Out-Null
         $suites = @('Verify')
-        if ($VerifyRender) { $suites += 'RenderChecks' }
+        if ($VerifyRender) { $suites += @('RenderChecks','RecoveryChecks','SessionChecks') }
         if ($VerifyLocal) { $suites += 'PhaseTwo' }
         $suites += 'PhaseThree'
         foreach ($name in $suites) {
@@ -235,8 +235,13 @@ try {
                 "PASS rejected $reason" | Add-Content -LiteralPath $guardLog -Encoding utf8
             }
             Invoke-DeskReaderChecks
+            Invoke-DeskVerification $probe @('--channel-test','-insecure','-windowed','-vulkan') (Join-Path $out 'DeviceTimeout.log')
             $streamLog=Join-Path $out 'TextureProbe.log'
             Invoke-DeskVerification $probe @('--stream-test','-insecure','-windowed','-vulkan','-desk-hd') $streamLog
+            $clientLog=Get-Content -LiteralPath (Join-Path $render 'DeskRender\client.log') -Raw
+            $hostLog=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') -Raw
+            if ($clientLog -notmatch 'session frames=[1-9]\d* .*size=352x256 changes=1\r?\n[^\n]*writer ok host=(\d+)' -or
+                $hostLog -notmatch ('writer ok host='+$Matches[1]+'\b')) { throw 'Reset 后缺少有效的画面尺寸、累计统计或双端回执。' }
             $residency=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object {$_ -match ' hd cold='} | Select-Object -Last 1
             $sources=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object {$_ -match ' hd source '} | Select-Object -Last 1
             $prefetch=Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object {$_ -match ' hd prefetch '} | Select-Object -Last 1
@@ -311,6 +316,7 @@ try {
             '0.14.1'='B553065652DA668353DB0848E94AD6CA3C752FB57DADD5551F479CF36F8B8946'
             '0.14.2'='A63A271FC71592FB2B1D70FD0D6784DF58270E1560550BCFE5AF818D0B09EA9A'
             '0.14.3'='5500B032C9638EDF56AD5F594C5A29A1EF169A9CFE9E3A3C7C20A344DF561197'
+            '0.15.0'='5E91348B345672A0D64F8BC5B918684B72E6192E93520BA4E0C47A1A9DCBD409'
         }
         foreach($release in $originals.Keys) {
             $previous = Join-Path $root "Final 最终交付\Release 发布版 $release\L4D2Desk.exe"

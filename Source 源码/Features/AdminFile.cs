@@ -60,6 +60,102 @@ namespace L4D2Desk
             if(Definitions.Any(f=>f.Key=="root" && value.Contains(f.Letter)))return Ui.T("全部权限（包括远程控制）");
             return string.Join(Ui.T("、"),Definitions.Where(f=>value.Contains(f.Letter)).Select(f=>f.Label));
         }
+        internal bool FullAccess(string rights)
+        {
+            if(string.IsNullOrEmpty(rights))return false;
+            if(rights.StartsWith("@",StringComparison.Ordinal))
+                rights=Groups.FirstOrDefault(g=>"@"+g.Name==rights)?.Flags??"";
+            return Definitions.Any(f=>f.Key=="root" && rights.Contains(f.Letter));
+        }
+        internal string SavedAccess(SteamIdentity target)
+        {
+            if(!Editable||target==null)return "";
+            var row=Find(target);
+            if(row==null)return Ui.T("名单中尚无这个账号。");
+            if(!row.Writable)return row.Lock;
+            var role=FullAccess(row.Label)?Ui.T("房主权限"):Ui.T("部分权限");
+            return Ui.T("已保存  ·  ")+role+"  ·  "+(row.Level>0?row.Level+":":"")+row.Label;
+        }
+
+        // These are optional commands, not authorization providers. Restoring
+        // them must never activate an admin database or change anyone's roles.
+        static readonly string[] Tools={"adminmenu.smx","basecommands.smx"};
+        internal readonly List<string> MissingTools=new List<string>();
+        internal string ToolStatus="";
+        internal bool SeparateRoot;
+        void CheckTools()
+        {
+            bool conflict=false;
+            var report=new List<string>();
+            foreach(var name in Tools)
+            {
+                try
+                {
+                    string active=Path.Combine(Root,PluginDir+name);
+                    string disabled=Path.Combine(Root,PluginCatalog.Off+name);
+                    if(Exists(active))
+                    {
+                        Regular(active);
+                        if(Exists(disabled)||new FileInfo(active).Length==0)
+                        {
+                            conflict=true;
+                            report.Add(name+Ui.T(" 文件异常或有重复副本"));
+                        }
+                        continue;
+                    }
+                    MissingTools.Add(name);
+                    report.Add(name+(Exists(disabled)?Ui.T(" 已停用"):Ui.T(" 缺失")));
+                }
+                catch(Exception){conflict=true;report.Add(name+Ui.T(" 无法核对"));}
+            }
+            if(conflict)MissingTools.Clear();
+            ToolStatus=string.Join("  ·  ",report);
+            try{SeparateRoot=Exists(Path.Combine(Root,PluginDir+"l4d2_admins_simple.smx"));}
+            catch(Exception){SeparateRoot=false;}
+        }
+        internal ChangePlan RestoreTools(ScanResult scan,CancellationToken token)
+        {
+            Assert(Editable&&scan.Root==Root&&MissingTools.Count>0&&scan.Setup?.Base.Active==true,
+                Ui.T("请先核对管理员配置和 Windows 插件平台。"));
+            var p=new ChangePlan(Root,Ui.T("恢复管理员菜单与命令")){Linked=true};
+            p.Bind(scan);
+            RequireAdminFiles(p,token);
+            var platform=scan.Setup.Base;
+            foreach(var key in PluginSetup.Core)
+            {
+                var path=Path.Combine(Root,key);
+                PluginRules.Single(path);p.Require(path,token);
+                Assert(p.Guards[path]==platform.Spec.Files[key],Ui.T("现用平台版本与清单不同，未混装管理组件。"));
+            }
+            foreach(string name in Tools)
+            {
+                string key=PluginDir+name,off=PluginCatalog.Off+name;
+                string active=Path.Combine(Root,key),disabled=Path.Combine(Root,off);
+                p.Require(active,token);p.Require(disabled,token);
+                if(!MissingTools.Contains(name))
+                {
+                    Assert(p.Guards[active]!="-"&&p.Guards[disabled]=="-",Ui.T("管理员文件或插件已变化，请重新扫描。"));
+                    continue;
+                }
+                Assert(p.Guards[active]=="-",Ui.T("管理员文件或插件已变化，请重新扫描。"));
+                if(p.Guards[disabled]!="-")
+                {
+                    PluginRules.Single(disabled);
+                    Assert(p.Guards[disabled]==platform.Spec.Files[key],Ui.T("停用的管理组件与平台版本不同，已保留原件。"));
+                    p.Move(off,key);
+                    Assert(p.Changes.Last().Before==platform.Spec.Files[key],Ui.T("管理员文件或插件已变化，请重新扫描。"));
+                }
+                else
+                {
+                    Assert(platform.Owner!=null,Ui.T("请先从「插件安装」连接含 Windows 平台的 JSGME 插件库。"));
+                    p.Deploy(platform.Spec,platform.Owner.Path,key,token);
+                }
+                p.Packages.Add(Ui.T("恢复    ")+name);
+            }
+            p.PrepareFolders();
+            p.Note(Ui.T("只恢复缺少的管理命令。不会修改权限、账号或认证插件。"));
+            return p;
+        }
         internal bool Elevated(string value)
         {
             if(value.StartsWith("@",StringComparison.Ordinal))value=Groups.FirstOrDefault(g=>"@"+g.Name==value)?.Flags??"";
@@ -161,6 +257,8 @@ namespace L4D2Desk
         }
         void Initialize(out byte[] raw)
         {
+            if(!Exists(Path.Combine(Root,PluginDir+"admin-flatfile.smx"))&&Exists(Path.Combine(Root,PluginCatalog.Off+"admin-flatfile.smx")))
+                throw new InvalidDataException(Ui.T("admin-flatfile.smx 已停用，本机管理员名单不会由它加载。请先核对服务器使用的认证方式。"));
             Assert(Fingerprint(PluginDir+"admin-flatfile.smx",true)!="-" && new FileInfo(Path.Combine(Root,PluginDir+"admin-flatfile.smx")).Length>0,
                 Ui.T("未找到标准的本地管理员读取插件。"));
             foreach(string name in new[]{@"disabled\admin-flatfile.smx","admin-sql-prefetch.smx","admin-sql-threaded.smx"})
@@ -177,6 +275,7 @@ namespace L4D2Desk
         internal static AdminFile Inspect(string root)
         {
             var file=new AdminFile{Root=root};
+            file.CheckTools();
             try
             {
                 byte[] raw;file.Initialize(out raw);
@@ -185,6 +284,17 @@ namespace L4D2Desk
             catch(Exception){file.Problem=Ui.T("管理员配置不可读或编码不受支持。请核对 SourceMod 安装。");}
             if(!file.Editable){file.Records.Clear();file.Groups.Clear();}
             return file;
+        }
+        // Keep the selected authorization method unchanged until the preview
+        // is applied, even when only the optional menu is being restored.
+        void RequireAdminFiles(ChangePlan plan,CancellationToken token)
+        {
+            foreach(var pair in stamps)
+            {
+                token.ThrowIfCancellationRequested();
+                string file=Path.Combine(Root,pair.Key);plan.Require(file,token);
+                Assert(plan.Guards[file]==pair.Value,Ui.T("预览时配置有变化，请重新扫描。"));
+            }
         }
         internal ChangePlan Plan(ScanResult scan,SteamIdentity target,string rights,int level,bool revoke,CancellationToken token)
         {
@@ -198,12 +308,7 @@ namespace L4D2Desk
             byte[] raw;fresh.Initialize(out raw);
             Assert(stamps.Count==fresh.stamps.Count && stamps.All(x=>fresh.stamps.ContainsKey(x.Key) && fresh.stamps[x.Key]==x.Value),
                 Ui.T("管理员文件或插件已变化，请重新扫描。"));
-            foreach(var pair in stamps)
-            {
-                token.ThrowIfCancellationRequested();
-                string file=Path.Combine(Root,pair.Key);plan.Require(file);
-                Assert(plan.Guards[file]==pair.Value,Ui.T("预览时配置有变化，请重新扫描。"));
-            }
+            RequireAdminFiles(plan,token);
             original=fresh.Find(target);
             Assert(original==null || original.Writable,Ui.T("记录由其他认证方式管理，无法修改。"));
             string compiled=(level==0?"":level.ToString(CultureInfo.InvariantCulture)+":")+rights;

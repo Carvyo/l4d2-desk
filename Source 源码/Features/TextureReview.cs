@@ -28,7 +28,7 @@ namespace L4D2Desk
         internal long Bytes;
         internal int Count, High, Ultra, Unknown, Animations, Longest;
         internal string Problem="";
-        internal bool CanDisable => Problem==""&&Source.Switchable&&Source.SwitchState==true&&
+        internal bool CanDisable => Problem==""&&!Source.ProtectTextures&&Source.Switchable&&Source.SwitchState==true&&
             Source.Enabled==true&&Source.ActionName!=""&&!BatchChanges.DependencyOnly(Source);
         internal TexturePack(Entry source){Source=source;}
         public string Title=>Source.DisplayName;
@@ -40,6 +40,7 @@ namespace L4D2Desk
         public bool Chosen {get=>chosen;set{if(chosen==value||value&&!Available)return;chosen=value;Changed?.Invoke();}}
         public bool Available {get;internal set;}
         public string ActionHint=>Available?Ui.T("加入停用预览"):Problem!=""?Ui.T("无法读取包索引，请先重新扫描。"):
+            Source.ProtectTextures?Ui.T("地图或整包资源受保护。请从内容库核对整套文件，贴图排查不会停用它。"):
             Source.Enabled==false?Ui.T("这个模组已停用。"):!string.IsNullOrWhiteSpace(Source.BlockReason)?Source.BlockReason:
             !CanDisable?Ui.T("当前无法安全切换这个模组。"):Ui.T("仅查看。请在游戏退出且内容库可写时预览停用。");
         internal Action Changed;

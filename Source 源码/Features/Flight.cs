@@ -14,7 +14,7 @@ namespace L4D2Desk
     {
         internal const int Keep=90;
         internal DateTime Start,End;
-        internal int Pid,Backend,Scene,Exit,Pool,Stack;
+        internal int Pid,Backend,Scene,Exit,Pool,Stack,ScriptFailure;
         internal TextureStatus Texture;
         internal bool Finished,Restored,WorkshopGap;
         internal long Peak,Minimum=-1,Host,Errors;
@@ -55,7 +55,7 @@ namespace L4D2Desk
         // telemetry while still having a real game exit code. Keep the v1 layout.
         internal bool StatsIncomplete=>!Finished&&Restored;
         internal bool HasExitCode=>Finished||StatsIncomplete;
-        internal bool ScriptIncomplete=>Plan!=null&&(Pulse==null||Starved||Pulse.State>=5||(Plan.Mode>=2&&Pulse.State!=3)||(Plan.Mode==2&&Pulse.Accepted<Plan.Goal));
+        internal bool ScriptIncomplete=>ScriptFailure!=0||Plan!=null&&(Pulse==null||Starved||Pulse.State>=5||(Plan.Mode>=2&&Pulse.State!=3)||(Plan.Mode==2&&Pulse.Accepted<Plan.Goal));
         internal bool Incomplete=>StatsIncomplete||Texture.Mode==1||Texture.Errors!=0||WorkshopGap||Pool==1||Stack==1||ScriptIncomplete;
         // Rendering errors are valid telemetry. Keep the actual exit code and
         // final statistics, but do not use this run as a performance baseline.
@@ -67,8 +67,18 @@ namespace L4D2Desk
             return sessions.Where(x=>x.CompletedStep&&x.Texture.Mode==Texture.Mode&&x.Pool==Pool&&x.Stack==Stack&&x.Plan.Key==Plan.Key&&(x.Backend==0)!=(Backend==0))
                 .OrderBy(x=>Math.Abs((x.Start-Start).Ticks)).FirstOrDefault();
         }
+        internal string ScriptProblem=>ScriptFailure==1?Ui.T("脚本安装失败"):ScriptFailure==2?Ui.T("脚本锁定失败"):"";
         string ExitStatus=>StatsIncomplete?Ui.T("统计未完整"):!Finished?Ui.T("记录中断"):!Restored?Ui.T("待还原"):Exit!=0?Ui.T("异常退出"):WorkshopGap?Ui.T("工坊待核对"):Pulse?.State==10?Ui.T("手动停止"):Incomplete?Ui.T("未完成"):Ui.T("正常退出");
-        internal string Status=>Errors==0?ExitStatus:ExitStatus+Ui.T(" · 渲染错误 ")+Errors.ToString(CultureInfo.InvariantCulture);
+        internal string Status
+        {
+            get
+            {
+                string state=ExitStatus;
+                if(ScriptFailure!=0)
+                    state=(StatsIncomplete||Finished&&(!Restored||Exit!=0||WorkshopGap)?state+" · ":"")+ScriptProblem;
+                return Errors==0?state:state+Ui.T(" · 渲染错误 ")+Errors.ToString(CultureInfo.InvariantCulture);
+            }
+        }
         internal string Label=>Start.ToLocalTime().ToString("MM/dd HH:mm:ss",CultureInfo.InvariantCulture)+"  ·  "+Mode+"  ·  "+Api+"  ·  "+Status;
         internal static readonly string[] Columns={Ui.T("秒"),Ui.T("游戏已用地址_字节"),Ui.T("最大连续空闲_字节"),Ui.T("渲染进程私有_字节"),"FPS_x10",Ui.T("低1%_x10"),Ui.T("P99_微秒"),Ui.T("渲染错误"),Ui.T("累计帧数"),
             Ui.T("脚本步"),Ui.T("阶段"),Ui.T("存活"),Ui.T("峰值"),Ui.T("前方"),Ui.T("预留"),Ui.T("已生成"),Ui.T("尝试"),Ui.T("等待次数"),Ui.T("目标")};
@@ -129,7 +139,12 @@ namespace L4D2Desk
             var meta=Numbers(new long[]{Start.Ticks,End.Ticks,Pid,Backend,Scene,Exit,Finished?1:0,Restored?1:0,Peak,Minimum,Host,Errors,Starved?1:0});
             // Keep the original byte representation for older records and standard runs.
             if(Pool!=0||WorkshopGap)meta+=","+Pool.ToString(CultureInfo.InvariantCulture);
-            if(Stack!=0)
+            if(ScriptFailure!=0)
+            {
+                Assert(Plan?.Dense==true&&Pool!=0&&(ScriptFailure==1||ScriptFailure==2),Ui.T("脚本状态无效。"));
+                meta+=","+Numbers(new long[]{WorkshopGap?1:0,Stack,ScriptFailure});
+            }
+            else if(Stack!=0)
             {
                 Assert(Pool!=0&&(Stack==1||Stack==2),Ui.T("线程栈状态无效。"));
                 meta+=","+Numbers(new long[]{WorkshopGap?1:0,Stack});
@@ -156,11 +171,11 @@ namespace L4D2Desk
             var parts=(index<0?line:line.Substring(0,index)).Split(';');
             Assert(parts.Length>=4&&parts.Length<=Keep+3,Ui.T("记录长度错误。"));
             int width=parts[0].Count(c=>c==',')+1;
-            Assert(width>=13&&width<=16,Ui.T("记录列数错误。"));
+            Assert(width>=13&&width<=17,Ui.T("记录列数错误。"));
             var v=Values(parts[0],width);
             Assert(width==13||v[13]==1||v[13]==2||(width==15&&v[13]==0),Ui.T("骨骼池状态无效。"));
-            Assert(width!=16||(v[15]==1||v[15]==2),Ui.T("线程栈状态无效。"));
-            Assert(width<15||(width==16&&v[14]==0)||(v[14]==1&&v[6]==1&&(v[4]!=0||parts[1]!="-")),Ui.T("工坊状态无效。"));
+            Assert(width<16||(width==17&&v[15]==0)||v[15]==1||v[15]==2,Ui.T("线程栈状态无效。"));
+            Assert(width<15||(width>=16&&v[14]==0)||(v[14]==1&&v[6]==1&&(v[4]!=0||parts[1]!="-")),Ui.T("工坊状态无效。"));
             Assert(v[0]>0&&v[0]<=v[1]&&v[1]<=DateTime.MaxValue.Ticks&&v[2]>0&&v[2]<=int.MaxValue&&v[3]>=0&&v[3]<=2&&
                    (v[4]==0||v[4]==1||v[4]==3)&&v[5]>=int.MinValue&&v[5]<=int.MaxValue&&v[6]>=0&&v[6]<=1&&v[7]>=0&&v[7]<=1&&
                    v[8]>=0&&v[8]<=RenderSample.Limit&&v[9]>=-1&&v[9]<=RenderSample.Limit&&v[10]>=0&&v[10]<=1L<<48&&v[11]>=0&&
@@ -169,7 +184,12 @@ namespace L4D2Desk
             var result=new Flight {Texture=texture,Start=new DateTime(v[0],DateTimeKind.Utc),End=new DateTime(v[1],DateTimeKind.Utc),Pid=(int)v[2],
                 Backend=(int)v[3],Scene=(int)v[4],Exit=(int)v[5],Finished=v[6]==1,Restored=v[7]==1,Peak=v[8],Minimum=v[9],
                 Host=v[10],Errors=v[11],Starved=v[12]==1,Pool=width>=14?(int)v[13]:0,WorkshopGap=width>=15&&v[14]==1,
-                Stack=width==16?(int)v[15]:0,Plan=parts[1]=="-"?null:HordePlan.Decode(parts[1])};
+                Stack=width>=16?(int)v[15]:0,Plan=parts[1]=="-"?null:HordePlan.Decode(parts[1])};
+            if(width==17)
+            {
+                Assert(result.Plan?.Dense==true&&(v[16]==1||v[16]==2),Ui.T("脚本状态无效。"));
+                result.ScriptFailure=(int)v[16];
+            }
             if(parts[2]!="-")
             {
                 result.Pulse=HordePulse.Decode(Values(parts[2],10).Select(n=>checked((int)n)).ToArray());
@@ -228,7 +248,16 @@ namespace L4D2Desk
             hash="-";
             if(!Exists(file))return new Flight[0];
             Dir(dir);
-            var data=Read(file,1024*1024);
+            // The guardian atomically replaces its checkpoint. Observing a live
+            // session must not make the next replacement fail with a sharing error.
+            Regular(file);
+            byte[] data;
+            using(var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete))
+            using(var reader=new BinaryReader(stream))
+            {
+                Assert(stream.Length<=1024*1024,Ui.T("记录超出限制。"));
+                data=reader.ReadBytes((int)stream.Length);
+            }
             hash=Hash(data);
             string value=Encoding.ASCII.GetString(data);
             Assert(value.StartsWith(Header,StringComparison.Ordinal),Ui.T("记录格式未知，原文件已保留。"));
@@ -237,6 +266,22 @@ namespace L4D2Desk
             var rows=lines.Select(Flight.Decode).ToArray();
             Assert(Hash(Pack(rows))==hash,Ui.T("记录发生变化，已保留。"));
             return rows;
+        }
+        internal static string LiveScriptProblem(string root,RenderSample sample)
+        {
+            if(!sample.Running||sample.Plan?.Dense!=true)return "";
+            try
+            {
+                var book=new FlightBook(root);
+                string hash;
+                var live=book.ReadFile(book.pending,out hash).SingleOrDefault();
+                if(live==null||live.ScriptFailure==0||live.Finished||live.Restored||live.Pid!=sample.Game||
+                    live.Plan?.Key!=sample.Plan.Key||live.Start>DateTime.UtcNow)return "";
+                // A checkpoint from a crashed session may have a recycled PID.
+                using(var game=System.Diagnostics.Process.GetProcessById(sample.Game))
+                    return game.StartTime.ToUniversalTime()<=live.Start&&!game.HasExited?live.ScriptProblem:"";
+            }
+            catch(Exception){return "";} // Optional history must never interrupt live telemetry.
         }
         internal Flight[] List(out string issue)
         {

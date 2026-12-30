@@ -13,7 +13,7 @@ namespace L4D2Desk
     {
         internal SetupItem Item;
         public string Label=>Item.Title;
-        public string Subtitle=>Item.SourceFile!=""?Ui.T("独立文件  ·  已检查"):Item.Platform?"MetaMod:Source  +  SourceMod":
+        public string Subtitle=>Item.SourceFile!=""?(Item.Owner.OutsideLibrary?"JSGME  ·  "+Path.GetFileName(Item.SourceFile):Ui.T("独立文件  ·  已检查")):Item.Platform?"MetaMod:Source  +  SourceMod":
             Item.External?Ui.T("手动导入  ·  SMX"):Item.Code.Count==0?Item.Spec.HasNative?Ui.T("本地扩展  ·  Windows"):Ui.T("本地补丁  ·  SourceScramble"):
             string.Join("  ·  ",Item.Code.Keys.Select(Path.GetFileName));
         public string Status=>Item.Block!=""?Ui.T("需处理"):Item.Active && Item.CanInstall?Ui.T("缺前置"):Item.Active?Ui.T("已启用"):Item.State==InstallState.Disabled?Ui.T("已停用"):Ui.T("可安装");
@@ -29,7 +29,7 @@ namespace L4D2Desk
         void SourceWarning(string problem="")
         {
             var hint=Text("SourceHelp");
-            string caption=problem!=""?problem:Ui.English?"Choose a folder or paste the path to a folder, ZIP, 7Z, SMX or VPK.":"可选文件夹，也可粘贴文件夹、ZIP、7Z、SMX 或 VPK 的路径。";
+            string caption=problem!=""?problem:Ui.English?"Choose a folder, JSGME.ini, JSGME.exe or archive. The manager will not run.":"支持文件夹、压缩包、JSGME.ini 或 JSGME.exe。只读取插件库，不启动旧管理器。";
             hint.Text=caption;hint.ToolTip=caption;
             hint.SetResourceReference(TextBlock.ForegroundProperty,problem!=""?"Danger":"Quiet");
         }
@@ -66,6 +66,11 @@ namespace L4D2Desk
         }
         void ConnectSetup()
         {
+            Button("SkippedPackages").Click+=delegate {
+                if(data==null||data.UnsupportedPackages==0)return;
+                Review(Ui.T("未载入的插件包"),string.Join("\n\n",data.SkippedPackages),null,false,
+                    readOnlySource:data.LibraryRequest!=""?data.LibraryRequest:data.LegacyFolder).ShowDialog();
+            };
             Button("SelectPackages").Click+=delegate{OpenSource();};
             Button("SourceStart").Click+=delegate{OpenSource();};
             Button("SourceClose").Click+=delegate{CollapseSource();};
@@ -99,7 +104,11 @@ namespace L4D2Desk
             Button("ViewPackage").Click+=delegate{
                 var node=CurrentSetup;
                 if(node==null || node.Owner==null)return;
-                if(node.SourceFile!=""){RevealGame(node.SourceFile);return;}
+                if(node.SourceFile!="")
+                {
+                    if(Ready)Attempt(()=>Reveal(LocateSetupSource(data,node),true));
+                    return;
+                }
                 ShowEntry(node.Owner);Tab(true);
             };
             Button("SetupApply").Click+=delegate{
@@ -110,11 +119,18 @@ namespace L4D2Desk
                 else if(node.Present && node.Owner!=null)ShowEntry(node.Owner);
             };
         }
+        // The archive member is a display name. Explorer must select the
+        // original local archive, never the disposable copy or a virtual path.
+        internal static string LocateSetupSource(ScanResult scan,SetupItem item)
+        {
+            string source=item.Owner?.OutsideLibrary==true && scan.Staging!=null?scan.LibraryRequest:item.SourceFile;
+            return LegacyScanner.OutsidePath(source,scan.Root,false);
+        }
         internal void OpenSmx(string path)
         {
             var node=data.Setup.Examine(path);
             CollapseSource();
-            pickedFile=node.SourceFile!=""?node:null;
+            pickedFile=node.SourceFile!=""&&!data.Setup.Items.Contains(node)?node:null;
             ChooseSetup(node);
             Tell(pickedFile!=null?Ui.T("已检查独立 SMX，尚未写入游戏。"):Ui.T("已按文件内容匹配本地完整包，避免重复安装。"));
         }
@@ -150,8 +166,12 @@ namespace L4D2Desk
             Text("EnvDesc").Text=caption;Text("EnvDesc").ToolTip=caption;
             string label=linked?Ui.T("外部库  ")+data.OutsidePackages+Ui.T(" 项"):Ui.T("本地插件");
             if(linked && data.ShadowedPackages>0)label+=Ui.T("  ·  优先本地 ")+data.ShadowedPackages+Ui.T(" 项");
-            Text("LocalSource").Text=bad?Ui.T("本地插件"):label;
-            Text("LocalSource").ToolTip=linked?data.LibraryRequest:data.LegacyFolder;
+            var skipped=Button("SkippedPackages");
+            skipped.Visibility=Show(data.UnsupportedPackages>0);
+            skipped.Content=(Ui.English?"Skipped ":"跳过 ")+data.UnsupportedPackages;
+            Text("LocalSource").Text=bad?Ui.T("本地插件"):data.ManagerVersion!=""?data.ManagerVersion:label;
+            if(data.ManagerVersion!="")label=data.ManagerVersion+"  ·  "+label;
+            Text("LocalSource").ToolTip=label+"\n"+(linked?data.LibraryRequest:data.LegacyFolder);
             Button("SelectPackages").Content=bad?Ui.T("重选插件库…"):linked?Ui.T("管理插件库…"):Ui.T("选择插件库…");
             Button("SelectPackages").ToolTip=linked?data.LibraryRequest+Ui.T("\n更换或断开，不删除文件。"):ImportFolderHint;
             CollapseSource();
@@ -241,8 +261,8 @@ namespace L4D2Desk
                 bool linked=data.LibraryRequest!="";
                 Text("EmptySourceTitle").Text=fault?Ui.T("外部插件库不可用"):linked?Ui.T("插件库中没有可识别的插件"):Ui.T("添加本地插件");
                 Text("EmptySourceHint").Text=fault?data.LibraryProblem:Ui.English?
-                    "Choose or drop JS-MODS, a plugin folder, left4dead2 or addons. You can also paste a path or select a ZIP, 7Z, SMX or VPK file.":
-                    "选择或拖入 JS-MODS、单个插件文件夹、left4dead2 或 addons。也可粘贴路径，或选择 ZIP、7Z、SMX 和 VPK 文件。";
+                    "Drop a JSGME folder, JSGME.ini, a plugin or left4dead2 here. ZIP, 7Z, SMX and VPK files are also supported.":
+                    "拖入 JSGME 整合包、JSGME.ini、插件目录或 left4dead2，也支持 ZIP、7Z、SMX 和 VPK。";
                 Text("SourcePlatform").Text=Text("EnvTitle").Text;
                 Text("SourcePlatform").ToolTip=Text("EnvDesc").Text;
                 Text("SourcePlatform").Visibility=Show(!fault);
@@ -269,7 +289,9 @@ namespace L4D2Desk
                 Ui.T("已检查  ")+string.Join(Ui.T("、"),item.Code.Keys.Select(Path.GetFileName))+
                 (item.Needs.Any(x=>x.Reason.Contains(Ui.T("回调")))?Ui.T("  ·  含回调接口"):Ui.T("  ·  SMX 声明"));
             if(item.Extra!="")detail+="\n"+item.Extra;
-            if(item.SourceFile!="")detail+="\n"+item.SourceFile;
+            if(item.SourceFile!="")
+                detail+="\n"+(item.Owner?.OutsideLibrary==true && data.Staging!=null
+                    ?data.LibraryRequest+"    /    "+data.Staging.ModuleMember(item.Owner.Id):item.SourceFile);
             if(item.Owner?.OutsideLibrary==true)detail+=Ui.T("  ·  外部插件库");
             Text("CodeHint").Text=detail;
             var msg=Text("SetupSummary");msg.Text=item.Summary;msg.ToolTip=item.Summary;

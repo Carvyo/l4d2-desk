@@ -16,7 +16,7 @@ namespace L4D2Desk
         internal static bool Allowed(DiskItem item)
         {
             if(item==null || item.Missing || item.Folder)return false;
-            if(item.Type=="VPK")return !Regex.IsMatch(item.Name,@"_[0-9]{3}\.vpk$",RegexOptions.IgnoreCase);
+            if(item.Type=="VPK")return true;
             return item.Type=="SMX" || ConfigFile.Allowed(item.Relative) ||
                 Library.Ignore.Equals(item.Relative,Checklist) || Library.Ignore.Equals(item.Relative,@"left4dead2\gameinfo.txt") ||
                 item.Type=="VMT" || item.Type=="NUT" || item.Type=="SP" || item.Type=="INC";
@@ -32,6 +32,18 @@ namespace L4D2Desk
             var result=new FileInspection { Title=item.Name };
             if(item.Type=="VPK")
             {
+                if(Regex.IsMatch(item.Name,@"_[0-9]{3}\.vpk\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))
+                {
+                    string index=item.Name.Substring(0,item.Name.Length-7)+"dir.vpk";
+                    string sibling=Path.Combine(Path.GetDirectoryName(path),index);
+                    if(Exists(sibling))
+                    {
+                        Regular(sibling);
+                        ushort number=ushort.Parse(item.Name.Substring(item.Name.Length-7,3),System.Globalization.CultureInfo.InvariantCulture);
+                        Assert(!Vpk.Read(sibling,token).Volumes.ContainsKey(number),Ui.T("这是外部分卷，请打开资源目录包 ")+index);
+                    }
+                    Assert(Vpk.HasHeader(path),Ui.T("未找到独立的资源目录，请核对分卷和目录包。"));
+                }
                 var bag=new ScanResult();var entries=new AssetIndex(bag);
                 var metadata=Vpk.Read(path,token,entries.Add);
                 result.Info=(metadata.Title==""?Ui.T("VPK 资源目录"):metadata.Title)+"    ·    "+metadata.Assets.ToString("N0")+Ui.T(" 项    ·    只读索引")+

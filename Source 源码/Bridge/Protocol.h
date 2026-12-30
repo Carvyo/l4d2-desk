@@ -25,7 +25,7 @@ namespace desk {
 using U = uint32_t;
 using Byte = unsigned char;
 using Wide = uint64_t;
-constexpr U magic=0x44535231, version=8, batchBytes=2*1024*1024, replyBytes=65536;
+constexpr U magic=0x44535231, version=9, batchBytes=2*1024*1024, replyBytes=65536;
 constexpr U page=65536, arenaBytes=256*1024*1024, maxObjects=262144;
 constexpr HRESULT bad=D3DERR_INVALIDCALL;
 enum class Op:U {
@@ -71,12 +71,15 @@ struct Options {
             asWindow(window),BOOL(windowed),BOOL(depth),D3DFORMAT(depthFormat),flags,hz,interval};
     }
 };
+// Reset's IN/OUT block can be zeroed by the runtime. The active mode is
+// queried separately. All HWNDs on the wire refer to the client window.
+struct DeviceModes { Options returned,active; };
 struct PairRect { RECT a{},b{}; };
 struct RectPoint { RECT r{}; POINT p{}; };
 struct LockInfo { U start,bytes,pitch,slice; };
 struct Meta {
     Kind kind;
-    U id,levels,queryType,querySize;
+    U id,levels,queryType,querySize,implicitChain;
     union {
         D3DSURFACE_DESC surface;
         D3DVOLUME_DESC volume;
@@ -100,7 +103,6 @@ struct alignas(8) Reply {
     HRESULT hr;
     U v[5];
     Meta obj;
-    U padding;
     alignas(8) Byte data[replyBytes];
     template<class T>T& value(){static_assert(sizeof(T)<=replyBytes);return *reinterpret_cast<T*>(data);}
 };
@@ -112,7 +114,7 @@ struct alignas(64) Shared {
     Byte gap[52];
     alignas(64) Byte commands[batchBytes];
 };
-static_assert(sizeof(Packet)==48 && sizeof(Options)==56 && sizeof(Meta)==52 && sizeof(Counters)==88);
+static_assert(sizeof(Packet)==48 && sizeof(Options)==56 && sizeof(DeviceModes)==112 && sizeof(Meta)==56 && sizeof(Counters)==88);
 static_assert(sizeof(D3DCAPS9)==304 && offsetof(Shared,commands)==65792);
 struct Handle {
     HANDLE h=nullptr;

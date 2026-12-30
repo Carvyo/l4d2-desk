@@ -45,6 +45,16 @@ namespace L4D2Desk
                 if(DraftAccount?.Id==id.Id && editing==null && admins.Find(id)==null)return;
                 if(CanLeaveAdmin())ShowAdmin(admins.Find(id),id);
             };
+            Button("OwnerPreset").Click+=delegate {
+                if(!Button("OwnerPreset").IsEnabled||DraftAccount==null)return;
+                Box("AdminRole").SelectedIndex=2;
+                Field("AdminLevel").BringIntoView();
+            };
+            Button("RestoreAdminTools").Click+=delegate {
+                if(!Button("RestoreAdminTools").IsEnabled)return;
+                var current=admins;var scan=data;
+                Manage(null,false,false,ct=>current.RestoreTools(scan,ct));
+            };
             Button("AdminFolder").Click+=delegate {
                 if(!Ready)return;
                 var path=Path.Combine(data.Root,editing?.Source=="admins.cfg"?AdminFile.DirectoryKey+"admins.cfg":AdminList);
@@ -116,7 +126,7 @@ namespace L4D2Desk
             }
             Text("SelectSteamHint").Visibility=Show(user==null);
             Get<Border>("MyIds").Visibility=Show(user!=null);
-            Button("UseIdentity").IsEnabled=user!=null && admins!=null && admins.Editable && editing==null;
+            if(!changingAdmin)AdminStatus();
         }
         void ClearAdmins()
         {
@@ -214,7 +224,11 @@ namespace L4D2Desk
             {
                 case 0:currentRights=BaseFlags;break;
                 case 1:currentRights=DailyFlags;break;
-                case 2:currentRights=RootFlags;Field("AdminLevel").Text="99";break;
+                case 2:
+                    currentRights=RootFlags;
+                    if(!AdminFile.ValidLevel(Field("AdminLevel").Text)||int.Parse(Field("AdminLevel").Text,CultureInfo.InvariantCulture)<99)
+                        Field("AdminLevel").Text="99";
+                    break;
                 case 3:
                     if(previousRoot || currentRights.StartsWith("@"))currentRights=BaseFlags;
                     break;
@@ -242,7 +256,7 @@ namespace L4D2Desk
             bool rootRole=writable && RootFlags!="" && currentRights.Contains(RootFlags) && !currentRights.StartsWith("@");
             var group=admins.Groups.FirstOrDefault(g=>"@"+g.Name==currentRights);
             string effective=group?.Flags??currentRights;
-            bool all=rootRole || (RootFlags!="" && effective.Contains(RootFlags));
+            bool all=admins.FullAccess(currentRights);
             bool elevated=admins.Elevated(currentRights);
             var panel=Get<UniformGrid>("AdminFlags");
             panel.IsEnabled=writable && !rootRole && group==null;
@@ -263,7 +277,45 @@ namespace L4D2Desk
             Button("RevokeAdmin").Visibility=Show(editing!=null && writable);
             Button("RevokeAdmin").IsEnabled=CanWrite && editing!=null && writable;
             Button("ResetAdmin").IsEnabled=AdminDirty;
-            Button("UseIdentity").IsEnabled=MyAccount!=null && admins.Editable && editing==null;
+            var own=admins.Find(MyAccount);
+            var identity=Button("UseIdentity");
+            identity.Content=own!=null?Ui.T("查看本机权限"):Ui.T("填入本机");
+            identity.ToolTip=own!=null?Ui.T("查看本机权限"):Ui.T("将左侧账号填入草稿，尚未授权");
+            System.Windows.Automation.AutomationProperties.SetName(identity,
+                own!=null?Ui.T("查看本机权限"):Ui.T("填入本机 Steam 账号"));
+            identity.IsEnabled=MyAccount!=null && admins.Editable && (editing==null||editing!=own);
+            AccessSummary(target,writable,conflict,all);
+        }
+        void AccessSummary(SteamIdentity target,bool writable,bool conflict,bool full)
+        {
+            var existing=admins.Find(target??MyAccount);
+            bool showAccount=target==null&&Field("AdminInput").Text.Trim().Length==0&&admins.Editable&&existing!=null;
+            if(showAccount)
+                Text("SavedAccess").Text=Ui.T("本机账号  ·  ")+admins.SavedAccess(MyAccount);
+            else
+            {
+                string saved=admins.SavedAccess(target);
+                Text("SavedAccess").Text=saved!=""?saved:Ui.T("管理员检查");
+            }
+            bool showFull=showAccount||conflict?existing!=null&&existing.Writable&&admins.FullAccess(existing.Label):full;
+            bool present=admins.ToolStatus!="";
+            string tip=!admins.Editable?Ui.T("请先核对管理员名单的读取方式。"):
+                (showAccount||target!=null)&&existing!=null&&!existing.Writable?Ui.T("这条记录的权限由配置文件管理。"):
+                showFull&&present?Ui.T("房主权限不会补装菜单和命令。请先核对下方组件，再重启本地游戏。"):
+                showFull?Ui.T("房主包括所有 SourceMod 权限。重启本地游戏后用 sm_who 核对，用 sm_admin 打开菜单。"):
+                Ui.T("基础管理只开放部分功能。提高免疫等级不会增加权限。");
+            if(!showAccount&&AdminDirty&&target!=null&&!conflict)tip=Ui.T("草稿尚未应用。")+Ui.Gap+tip;
+            if(admins.SeparateRoot)tip+=Ui.T("  !root 由独立插件授权，请核对 l4d2_admins_simple.cfg。");
+            Text("AccessHint").Text=tip;
+            Get<Border>("AccessPanel").Visibility=Show(admins.Editable||present);
+            Get<DockPanel>("MenuProblem").Visibility=Show(present);
+            Text("AdminTools").Text=admins.ToolStatus;
+            bool restore=admins.Editable&&admins.MissingTools.Count>0&&data.Setup?.Base.Active==true;
+            Button("RestoreAdminTools").Visibility=Show(restore);
+            Button("RestoreAdminTools").IsEnabled=restore&&CanWrite;
+            bool draft=writable&&target!=null&&!conflict&&!full&&RootFlags!="";
+            Button("OwnerPreset").Visibility=Show(draft);
+            Button("OwnerPreset").IsEnabled=draft&&Ready;
         }
         void PreviewAdmin(bool revoke)
         {

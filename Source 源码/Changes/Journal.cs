@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -17,6 +18,7 @@ namespace L4D2Desk
         internal string Id, Folder, Title, State, LegacyFolder, LegacyHash;
         internal readonly List<string> NewFolders=new List<string>();
         internal readonly List<Change> Steps = new List<Change>();
+        internal bool Preparing => State=="preparing";
         internal bool Pending => State != "done";
         internal string Describe => (Pending ? Ui.T("[未完成] ") : "") + Title + "\n" + string.Join("\n",Steps.Select(x => x.Detail));
     }
@@ -46,16 +48,17 @@ namespace L4D2Desk
         static string Status(string folder)
         {
             Dir(folder);
-            var states=new[]{"done","pending","reverting","undone"}.Where(x=>Exists(Path.Combine(folder,x))).ToArray();
+            var states=new[]{"done","pending","reverting","undone","preparing"}.Where(x=>Exists(Path.Combine(folder,x))).ToArray();
             Assert(states.Length<=1,Ui.T("备份状态冲突，已停止。"));
             return states.FirstOrDefault(); // no manifest: interrupted before game operations began
         }
-        public static string HeadId(string root)
+        public static string HeadId(string root)=>HeadId(root,null);
+        static string HeadId(string root,Receipt preparing)
         {
             foreach(var dir in Folders(root))
             {
                 var state=Status(dir);
-                if(state==null || state=="undone") continue;
+                if(state==null || state=="undone" || (state=="preparing" && preparing?.Folder==dir))continue;
                 Assert(state=="done",Ui.T("上次操作未完成。请先进入“备份与撤销”恢复。"));
                 return Load(root,dir,state).Id;
             }
@@ -153,6 +156,11 @@ namespace L4D2Desk
                     var e=r.Items.FirstOrDefault(x=>Library.Ignore.Equals(x.Path,Path.Combine(r.Root,c.To)));
                     if(e==null || e.Source!="本地")continue;
                     if(Hash(e.Path)!=c.After){e.Attention=true;e.Evidence+=Ui.T("\n与导入记录的指纹不符，来源待核实。");continue;}
+                    if(e.PackInfo?.SeparateVolumes==true&&(e.PackInfo.Volumes.Count!=e.PackInfo.VolumeStamps.Count||
+                        e.PackInfo.VolumeStamps.Keys.Any(file=>!Authorizes(active,pair.Op.Id,AddonsDir+Path.GetFileName(file),Hash(file)))))
+                    {
+                        e.Attention=true;e.Evidence+=Ui.T("\n分卷与导入记录不一致，请先核对整包。");continue;
+                    }
                     e.Source="手动导入";e.Attention=e.Status=="索引待核对" || !e.Enabled.HasValue;
                     e.ImportId=pair.Op.Id;
                     e.Evidence=Ui.T("由本程序导入，文件内容与记录一致。\n原文件：")+c.Source+Ui.T("\n批次：")+pair.Op.Title+Ui.T("\n清单状态不代表实际加载。\n")+e.Evidence.Substring(Math.Max(0,e.Evidence.IndexOf('\n'))).Trim();
@@ -188,7 +196,7 @@ namespace L4D2Desk
                 string file=Path.Combine(t.Folder,"manifest.new");
                 var body=ProtectedData.Protect(stream.ToArray(),Salt,DataProtectionScope.CurrentUser);
                 Assert(body.Length<1048576,Ui.T("变更记录过大。"));Fresh(file,body);
-                File.Move(file,Path.Combine(t.Folder,"pending"));
+                File.Move(file,Path.Combine(t.Folder,t.State));
             }
         }
         static void Mark(Receipt t,string state)
@@ -231,14 +239,31 @@ namespace L4D2Desk
             }
         }
         static string Backup(Receipt t,int i)=>Path.Combine(t.Folder,i.ToString("D3")+".before");
-        static string Stage(string dest,Receipt t,int i)=>Path.Combine(Path.GetDirectoryName(dest),".desk-"+t.Id+"-"+i+".tmp");
+        // A destination that fits MAX_PATH may have no room for the old ".tmp.undo.part".
+        // Choose each name independently so that any shorter legacy siblings survive a retry.
+        // The compact form keeps all 64 random bits, the step and a distinct file role.
+        sealed class StepPaths
+        {
+            internal readonly string Temp,Withdrawal,Restore,Buffer;
+            internal StepPaths(string dest,Receipt t,int i)
+            {
+                string parent=Path.GetDirectoryName(dest);
+                string legacy=parent+@"\.desk-"+t.Id+"-"+i+".tmp";
+                string compact=parent+@"\.desk-"+t.Id.Substring(17)+i.ToString("x3");
+                Temp=legacy.Length<260?legacy:compact+"t.tmp";
+                Withdrawal=legacy.Length+4<260?legacy+".out":compact+"w.tmp";
+                Restore=legacy.Length+5<260?legacy+".undo":compact+"r.tmp";
+                Buffer=legacy.Length+10<260?legacy+".undo.part":compact+"p.tmp";
+                Assert(Buffer.Length<260,Ui.T("游戏目录过深，无法安全暂存撤销文件。请使用较短的游戏路径。"));
+            }
+        }
         // A SourceMod admin list may contain unrelated password-based entries. Protect the
         // entire original with the current Windows account. Never put its text in the manifest.
-        static byte[] OpenBackup(Receipt t,int index)
+        static byte[] OpenBackup(Receipt t,int index,string path=null)
         {
             var c=t.Steps[index];
             byte[] plain;
-            try {plain=ProtectedData.Unprotect(Read(Backup(t,index),16785408),Salt,DataProtectionScope.CurrentUser);}
+            try {plain=ProtectedData.Unprotect(Read(path??Backup(t,index),16785408),Salt,DataProtectionScope.CurrentUser);}
             catch(CryptographicException){throw new InvalidDataException(Ui.T("备份已损坏，或当前 Windows 账户无法读取。"));}
             Assert(plain.LongLength==c.Size && Hash(plain)==c.Before,Ui.T("备份内容不匹配，已停止。"));
             return plain;
@@ -249,20 +274,98 @@ namespace L4D2Desk
             if(c.ProtectedBackup)OpenBackup(t,index);
             else Expect(Backup(t,index),c.Before);
         }
+        // A truncated DPAPI blob cannot be authenticated. Ask Windows to discard
+        // this *new* file on handle close until the entire ciphertext is durable.
+        [System.Runtime.InteropServices.DllImport("kernel32.dll",ExactSpelling=true,SetLastError=true)]
+        static extern bool SetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle,
+            int infoClass,ref byte delete,uint size);
+        static void WriteProtected(string path,byte[] bytes,int index)
+        {
+            const int FileDispositionInfo=4;
+            const FileSystemRights rights=FileSystemRights.Write|FileSystemRights.Delete|FileSystemRights.Synchronize;
+            using(var file=new FileStream(path,FileMode.CreateNew,rights,FileShare.None,4096,FileOptions.None))
+            {
+                byte delete=1;
+                if(!SetFileInformationByHandle(file.SafeFileHandle,FileDispositionInfo,ref delete,1))
+                    throw new IOException(new System.ComponentModel.Win32Exception().Message);
+                file.Write(bytes,0,bytes.Length);
+                file.Flush(true);
+#if VERIFICATION
+                InterruptAt?.Invoke("protecting",index);
+#endif
+                delete=0;
+                if(!SetFileInformationByHandle(file.SafeFileHandle,FileDispositionInfo,ref delete,1))
+                    throw new IOException(new System.ComponentModel.Win32Exception().Message);
+            }
+        }
         static void SaveBackup(string root,Receipt t,int index)
         {
             var c=t.Steps[index];
             string source=c.Kind=="move"?Target(root,c.From):c.Destination(root);
-            if(!c.ProtectedBackup){Copy(source,Backup(t,index),c.Before);return;}
-            var raw=Read(source,16777216);
-            Assert(Hash(raw)==c.Before,Ui.T("预览之后配置有变动。"));
-            Fresh(Backup(t,index),ProtectedData.Protect(raw,Salt,DataProtectionScope.CurrentUser));
-            VerifyBackup(t,index);
+            string file=Backup(t,index),part=file+".part";
+            if(!c.ProtectedBackup)Copy(source,part,c.Before);
+            else
+            {
+                var raw=Read(source,16777216);
+                Assert(Hash(raw)==c.Before,Ui.T("预览之后配置有变动。"));
+                WriteProtected(part,ProtectedData.Protect(raw,Salt,DataProtectionScope.CurrentUser),index);
+            }
+#if VERIFICATION
+            InterruptAt?.Invoke("buffered",index);
+#endif
+            File.Move(part,file);
+            if(c.ProtectedBackup)VerifyBackup(t,index);
         }
-        static void Validate(ChangePlan p)
+        // Only a preparing receipt belongs here. No recursive deletion, no
+        // guessing at legacy folders without an authenticated ownership record.
+        static void DiscardPreparation(string root,Receipt requested)
+        {
+            string folder=requested.Folder;
+            Assert(Status(folder)=="preparing",Ui.T("备份状态冲突，已停止。"));
+            var t=Load(root,folder,"preparing");
+            string marker=Path.Combine(folder,t.State);
+            PluginRules.Single(marker);
+            var files=new HashSet<string>(StringComparer.Ordinal){marker};
+            for(int i=0;i<t.Steps.Count;i++)
+            {
+                var c=t.Steps[i];
+                if(c.Addition)continue;
+                string path=Backup(t,i),part=path+".part";
+                if(Exists(path))
+                {
+                    PluginRules.Single(path);VerifyBackup(t,i);files.Add(path);
+                }
+                else if(Exists(part))
+                {
+                    PluginRules.Single(part);
+                    if(c.ProtectedBackup)
+                    {
+                        // An interruption before the deletion flag is set can only leave
+                        // an empty file. Authenticate every nonempty replacement.
+                        if(new FileInfo(part).Length!=0)OpenBackup(t,i,part);
+                    }
+                    else CheckStage(part,c.Before,c.Size,()=>{
+                        string original=c.Kind=="move"?Target(root,c.From):c.Destination(root);
+                        Expect(original,c.Before);
+                        return File.OpenRead(original);
+                    },false);
+                    files.Add(part);
+                }
+            }
+            Assert(files.SetEquals(Directory.EnumerateFileSystemEntries(folder)),Ui.T("备份目录中有未登记的文件，已停止清理。"));
+            foreach(var path in files.Where(f=>f!=marker))
+            {
+                PluginRules.Single(path);File.Delete(path);
+            }
+            Assert(Status(folder)=="preparing" && Directory.EnumerateFileSystemEntries(folder).SequenceEqual(new[]{marker}),
+                Ui.T("备份状态冲突，已停止。"));
+            File.Delete(marker);
+            Directory.Delete(folder,false);
+        }
+        static void Validate(ChangePlan p,Receipt preparing=null)
         {
             Assert(p.Changes.Count>0 && p.Changes.Count<=(p.Deploying?2048:p.Uninstalling?512:128),Ui.T("变更为空或超过单批上限。"));
-            Assert(HeadId(p.Root)==p.HistoryId && p.LegacyHash==Legacy(p.Root,p.LegacyFolder),Ui.T("管理记录或 JSGME 索引已变化，请重新扫描。"));
+            Assert(HeadId(p.Root,preparing)==p.HistoryId && p.LegacyHash==Legacy(p.Root,p.LegacyFolder),Ui.T("管理记录或 JSGME 索引已变化，请重新扫描。"));
             p.VerifyScope();
             if(p.Deploying)Assert(p.NewFolders.SequenceEqual(PluginCatalog.Needed(p.Root,p.Changes),Library.Ignore),Ui.T("预览后目录已有变化，请重新检查前置。"));
             foreach(var g in p.Guards) Expect(g.Key,g.Value);
@@ -319,7 +422,7 @@ namespace L4D2Desk
         static void ApplyStep(string root, Receipt t, int index,Stopwatch clock)
         {
             var c=t.Steps[index];var dest=c.Destination(root);
-            string tmp=Stage(dest,t,index);
+            string tmp=c.Kind=="move"?null:new StepPaths(dest,t,index).Temp;
             if(c.Addition) Copy(c.Source,tmp,c.After);
             if(c.Updating){ Fresh(tmp,c.Bytes);Expect(tmp,c.After); }
             if(c.Kind!="bundle" || NativeGuard(c,clock)){Guard(root);clock.Restart();}
@@ -342,6 +445,7 @@ namespace L4D2Desk
         }
 #if VERIFICATION
         internal static Action<int> AfterStep {get;set;}
+        internal static Action<string,int> InterruptAt {get;set;}
         internal sealed class Interrupted : Exception { }
 #endif
         public static void Apply(ChangePlan p)
@@ -356,15 +460,57 @@ namespace L4D2Desk
                 long seq=Math.Max(last+1,DateTime.UtcNow.Ticks/1000);
                 Assert(seq<10000000000000000L,Ui.T("备份编号超出范围。"));
                 string id=seq.ToString("D16",System.Globalization.CultureInfo.InvariantCulture)+"-"+Guid.NewGuid().ToString("N").Substring(0,16);
-                var t=new Receipt{Id=id,Folder=Path.Combine(home,id),Title=p.Title,State="pending",LegacyFolder=p.LegacyFolder,LegacyHash=p.LegacyHash};
+                var t=new Receipt{Id=id,Folder=Path.Combine(home,id),Title=p.Title,State="preparing",LegacyFolder=p.LegacyFolder,LegacyHash=p.LegacyHash};
                 t.Steps.AddRange(p.Changes);t.NewFolders.AddRange(p.NewFolders);
-                Assert(!Exists(t.Folder),Ui.T("备份目录已存在。"));Directory.CreateDirectory(t.Folder);Dir(t.Folder);
+                // Preflight the entire transaction, including names used only by Undo.
+                Assert(t.Folder.Length<248 && t.Folder.Length+@"\2047.withdrawn.part".Length<260,
+                    Ui.T("备份路径过长。请把管理器放在较短的路径下再试。"));
                 for(int i=0;i<t.Steps.Count;i++)
                 {
-                    var c=t.Steps[i];
-                    if(!c.Addition) SaveBackup(p.Root,t,i);
+                    var step=t.Steps[i];
+                    if(step.Kind=="move")continue;
+                    var stage=new StepPaths(step.Destination(p.Root),t,i);
+                    Assert(!Exists(stage.Temp)&&!Exists(stage.Withdrawal)&&!Exists(stage.Restore)&&!Exists(stage.Buffer),
+                        Ui.T("备份状态冲突，已停止。"));
                 }
-                Validate(p);Persist(p,t);
+                Assert(CreateDirectoryW(t.Folder,IntPtr.Zero),Ui.T("备份目录已存在。"));Dir(t.Folder);
+                // Publish an authenticated receipt before creating any payload. The
+                // game is untouchable until the atomic preparing -> pending rename.
+                try
+                {
+                    Persist(p,t);
+                    for(int i=0;i<t.Steps.Count;i++)
+                    {
+                        if(!t.Steps[i].Addition)SaveBackup(p.Root,t,i);
+#if VERIFICATION
+                        InterruptAt?.Invoke("backup",i);
+#endif
+                    }
+                    Validate(p,t);
+                    Mark(t,"pending");
+                }
+#if VERIFICATION
+                catch(Interrupted){throw;}
+#endif
+                catch(Exception error)
+                {
+                    try
+                    {
+                        string state=Status(t.Folder);
+                        if(state=="preparing")DiscardPreparation(p.Root,t);
+                        else if(state==null)
+                        {
+                            string file=Path.Combine(t.Folder,"manifest.new");
+                            if(Exists(file)){PluginRules.Single(file);File.Delete(file);}
+                            Directory.Delete(t.Folder,false);
+                        }
+                    }
+                    catch(Exception cleanup)
+                    {
+                        throw new IOException(Ui.T("备份准备中断，请到“备份与撤销”检查。")+"\n"+error.Message+"\n"+cleanup.Message,error);
+                    }
+                    throw;
+                }
                 try
                 {
                     Guard(p.Root);Prepare(p.Root,t);
@@ -410,36 +556,144 @@ namespace L4D2Desk
             else if(dest==c.After)return 1;
             throw new IOException(Ui.T("外部修改或文件缺失，停止恢复，不覆盖当前内容：")+c.To);
         }
+        // Old releases could crash while writing the final .undo. Only reclaim
+        // a shorter, byte-for-byte prefix of this step's verified backup.
+        static bool CheckStage(string path,string hash,long length,Func<Stream> original,bool discardPartial=true)
+        {
+            if(!Exists(path))return false;
+            PluginRules.Single(path);
+            if(new FileInfo(path).Length==length){Expect(path,hash);return true;}
+            string conflict=Ui.T("恢复暂存文件与备份不符，已保留原文件。")+path;
+            Assert(original!=null,conflict);
+            using(var part=File.OpenRead(path))
+            using(var source=original())
+            {
+                Assert(part.Length<length && source.Length==length,conflict);
+                var a=new byte[65536];var b=new byte[a.Length];
+                int n;
+                while((n=part.Read(a,0,a.Length))>0)
+                {
+                    int offset=0;
+                    while(offset<n)
+                    {
+                        int got=source.Read(b,offset,n-offset);Assert(got>0,conflict);offset+=got;
+                    }
+                    for(int k=0;k<n;k++)Assert(a[k]==b[k],conflict);
+                }
+            }
+            if(discardPartial)File.Delete(path);
+            return false;
+        }
+        static bool StageReady(Receipt t,int i,string final,string hash,Func<Stream> original,string buffer=null)
+        {
+            var length=t.Steps[i].Size;
+            bool ready=CheckStage(final,hash,length,original);
+            string part=buffer??(final+".part");
+            if(CheckStage(part,hash,length,original))
+            {
+                if(ready)File.Delete(part);
+                else File.Move(part,final);
+                return true;
+            }
+            return ready;
+        }
+        static void PublishCopy(string final,string hash,Action<string> create,int i,string buffer=null)
+        {
+            if(!Exists(final))
+            {
+                string part=buffer??(final+".part");
+                create(part);
+                Expect(part,hash);
+#if VERIFICATION
+                InterruptAt?.Invoke("publish",i);
+#endif
+                File.Move(part,final);
+            }
+            Expect(final,hash);
+        }
+        static void CheckWithdrawal(Receipt t,int i,string dest,string withdrawn)
+        {
+            var c=t.Steps[i];
+            Assert(t.State=="reverting" && c.Addition && !Exists(dest),Ui.T("文件已被其他程序还原或移走，请先核对。"));
+            string keep=Path.Combine(t.Folder,i+".withdrawn");
+            PluginRules.Single(keep);Expect(keep,c.After);
+            PluginRules.Single(withdrawn);Expect(withdrawn,c.After);
+        }
         static void Revert(string root,Receipt t)
         {
             Guard(root);Dir(t.Folder);
             Assert(Legacy(root,t.LegacyFolder)==t.LegacyHash,Ui.T("旧管理器索引已变，不能自动撤销。请先核对旧库与备份。"));
             var indexes=new List<int>();
+            var remaining=new List<Change>();
+            var withdrawals=new List<int>();
             for(int i=t.Steps.Count-1;i>=0;i--)
             {
-                var c=t.Steps[i]; bool started=Exists(Path.Combine(t.Folder,i+".intent"));
-                if(!started){Assert(t.State!="done",Ui.T("备份标记缺失。"));continue;}
+                var c=t.Steps[i];
+                string intent=Path.Combine(t.Folder,i+".intent");
+                string dest=c.Destination(root);
+                var stage=c.Kind=="move"?null:new StepPaths(dest,t,i);
+                if(!Exists(intent))
+                {
+                    Assert(t.State!="done" && (stage==null || !Exists(stage.Withdrawal)),Ui.T("备份标记缺失。"));
+                    continue;
+                }
+                Regular(intent);Assert(new FileInfo(intent).Length==0,Ui.T("备份标记缺失。"));
                 if(!c.Addition)VerifyBackup(t,i);
                 int where=Position(root,c);
                 Assert(t.State!="done" || where==1,Ui.T("文件已被其他程序还原或移走，请先核对。"));
-                if(where==1)indexes.Add(i);
+                if(c.Kind=="move")
+                {
+                    if(where==1)indexes.Add(i);
+                    continue;
+                }
+                if(Exists(stage.Withdrawal))
+                {
+                    CheckWithdrawal(t,i,dest,stage.Withdrawal);
+                    withdrawals.Add(i);
+                }
+                if(where==0)
+                {
+                    // The target may have been restored independently while a
+                    // previous attempt still had plaintext in a staging file.
+                    if(Exists(stage.Restore) || Exists(stage.Buffer))
+                    {
+                        Assert(t.State=="reverting" && !c.Addition && c.Kind!="move",Ui.T("备份状态冲突，已停止。"));
+                        foreach(var path in new[]{stage.Restore,stage.Buffer})
+                            if(CheckStage(path,c.Before,c.Size,()=>File.OpenRead(dest)))File.Delete(path);
+                    }
+                    continue;
+                }
+                indexes.Add(i);
+                if(c.Addition)
+                {
+                    if(!StageReady(t,i,Path.Combine(t.Folder,i+".withdrawn"),c.After,()=>File.OpenRead(dest)))remaining.Add(c);
+                }
+                else
+                {
+                    string undo=stage.Restore;
+                    Assert(t.State=="reverting" || (!Exists(undo) && !Exists(stage.Buffer)),Ui.T("备份状态冲突，已停止。"));
+                    int index=i;
+                    if(!StageReady(t,i,undo,c.Before,()=>c.ProtectedBackup?(Stream)new MemoryStream(OpenBackup(t,index)):
+                        File.OpenRead(Backup(t,index)),stage.Buffer))remaining.Add(c);
+                }
             }
-            // A resumed recovery may already have staged copies. Only reserve the outstanding payloads.
-            var remaining=indexes.Where(i=>{
-                var c=t.Steps[i];
-                if(c.Addition)return !Exists(Path.Combine(t.Folder,i+".withdrawn"));
-                return c.Kind!="move" && !Exists(Stage(c.Destination(root),t,i)+".undo");
-            }).Select(i=>t.Steps[i]);
+            // Reserve space only for missing copies, after checking partial files.
             new Storage(remaining,true).Verify(root,t.Folder);
             // Back up all additions before undoing any of them. Never touch imported originals.
             foreach(int i in indexes)
             {
                 var c=t.Steps[i];if(!c.Addition)continue;
                 string keep=Path.Combine(t.Folder,i+".withdrawn");
-                if(!Exists(keep)) {string part=keep+Guid.NewGuid().ToString("N").Substring(0,8);Copy(c.Destination(root),part,c.After);File.Move(part,keep);}
-                Expect(keep,c.After);
+                PublishCopy(keep,c.After,part=>Copy(c.Destination(root),part,c.After),i);
             }
             if(t.State!="reverting")Mark(t,"reverting");
+            foreach(int i in withdrawals)
+            {
+                Guard(root);
+                string dest=t.Steps[i].Destination(root),withdrawn=new StepPaths(dest,t,i).Withdrawal;
+                CheckWithdrawal(t,i,dest,withdrawn);
+                File.Delete(withdrawn);
+            }
             var clock=new Stopwatch();
             foreach(int i in indexes)
             {
@@ -451,37 +705,49 @@ namespace L4D2Desk
                 {
                     string keep=Path.Combine(t.Folder,i+".withdrawn"); Expect(keep,c.After); Expect(dest,c.After);
                     // Renaming first prevents deletion of a file swapped by another application.
-                    string withdrawn=Stage(dest,t,i)+".out";
+                    string withdrawn=new StepPaths(dest,t,i).Withdrawal;
                     File.Move(dest,withdrawn);
+#if VERIFICATION
+                    InterruptAt?.Invoke("out",i);
+#endif
                     try { Expect(withdrawn,c.After); File.Delete(withdrawn); }
                     catch { if(!Exists(dest)&&Exists(withdrawn)) File.Move(withdrawn,dest);throw; }
                 }
                 else
                 {
-                    string tmp=Stage(dest,t,i)+".undo";
-                    if(!Exists(tmp))
-                    {
-                        if(c.ProtectedBackup)Fresh(tmp,OpenBackup(t,i));
-                        else Copy(Backup(t,i),tmp,c.Before);
-                    }
-                    Expect(tmp,c.Before); Expect(dest,c.After);
+                    var stage=new StepPaths(dest,t,i);
+                    string tmp=stage.Restore;
+                    PublishCopy(tmp,c.Before,part=>{
+                        if(c.ProtectedBackup)Fresh(part,OpenBackup(t,i));
+                        else Copy(Backup(t,i),part,c.Before);
+                    },i,stage.Buffer);
+                    Expect(dest,c.After);
                     if(c.Removing)File.Move(tmp,dest);else File.Replace(tmp,dest,null);
                 }
                 Assert(Position(root,c)==0,Ui.T("恢复后校验失败。"));
             }
             for(int i=0;i<t.Steps.Count;i++)
             {
-                string tmp=Stage(t.Steps[i].Destination(root),t,i);
+                if(t.Steps[i].Kind=="move")continue;
+                var stage=new StepPaths(t.Steps[i].Destination(root),t,i);
+                string tmp=stage.Temp;
+                Assert(!Exists(stage.Withdrawal)&&!Exists(stage.Restore)&&!Exists(stage.Buffer),Ui.T("恢复期间文件已改变。"));
                 if(Exists(tmp) && Optional(tmp)==(t.Steps[i].Removing?t.Steps[i].Before:t.Steps[i].After))File.Delete(tmp);
             }
             ClearEmpty(root,t);
             Mark(t,"undone");
         }
-        public static void Undo(string root,string id)
+        public static void Undo(string root,string id)=>UndoReviewed(root,id,null);
+        // A different window can publish the same preparing receipt while
+        // the cleanup preview is open. Never change the approved operation.
+        internal static void UndoReviewed(string root,string id,string expectedState)
         {
             Exclusive(root,()=>{
                 var t=History(root).FirstOrDefault();
-                Assert(t!=null && t.Id==id,Ui.T("可撤销记录已改变，请刷新后重试。"));Revert(root,t);
+                Assert(t!=null && t.Id==id && (expectedState==null || expectedState==t.State),
+                    Ui.T("可撤销记录已改变，请刷新后重试。"));
+                if(t.Preparing)DiscardPreparation(root,t);
+                else Revert(root,t);
             });
         }
     }
