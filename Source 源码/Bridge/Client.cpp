@@ -38,7 +38,7 @@ struct Device final:IDirect3DDevice9 {
     HRESULT configure(D3DPRESENT_PARAMETERS* pp,bool first){
         if(!pp||!pp->Windowed)return bad;
         auto lk=s.hold();
-        if(!first)s.clearLevels();
+        if(!first){s.trimView();s.clearTail();s.clearLevels();}
         auto p=Options::pack(*pp);
         if(!p.window)p.window=hwndId(creation.hFocusWindow);
         HRESULT hr=s.ask(first?Op::Init:Op::Reset,{creation.AdapterOrdinal,creation.DeviceType,creation.BehaviorFlags,
@@ -111,9 +111,9 @@ struct Device final:IDirect3DDevice9 {
         return s.write(Op::Stretch,{s.id(a),s.id(b),src!=nullptr,dst!=nullptr,f},&v);
     }
     HR ColorFill(IDirect3DSurface9* p,const RECT* r,D3DCOLOR color)override{return s.post(Op::Fill,{s.id(p),color},r,r?sizeof(*r):0);}
-    HR SetRenderTarget(DWORD i,IDirect3DSurface9* p)override{return s.post(Op::RT,{i,s.id(p)});}
+    HR SetRenderTarget(DWORD i,IDirect3DSurface9* p)override{return s.bind(Op::RT,i,p);}
     HR GetRenderTarget(DWORD i,IDirect3DSurface9** p)override{return s.fetch(p,Op::GetRT,{i});}
-    HR SetDepthStencilSurface(IDirect3DSurface9* p)override{return s.post(Op::DS,{s.id(p)});}
+    HR SetDepthStencilSurface(IDirect3DSurface9* p)override{return s.bind(Op::DS,p);}
     HR GetDepthStencilSurface(IDirect3DSurface9** p)override{return s.fetch(p,Op::GetDS);}
     HR BeginScene()override{return s.post(Op::Begin);}
     HR EndScene()override{return s.post(Op::End);}
@@ -141,7 +141,7 @@ struct Device final:IDirect3DDevice9 {
     HR EndStateBlock(IDirect3DStateBlock9** p)override{return s.fetch(p,Op::EndState);}
     HR SetClipStatus(const D3DCLIPSTATUS9* p)override{return s.write(Op::Clip,{},p);}
     HR GetClipStatus(D3DCLIPSTATUS9* p)override{return s.read(Op::GetClip,{},p);}
-    HR SetTexture(DWORD i,IDirect3DBaseTexture9* p)override{return s.post(Op::Texture,{i,s.id(p)});}
+    HR SetTexture(DWORD i,IDirect3DBaseTexture9* p)override{return s.bind(Op::Texture,i,p);}
     HR GetTexture(DWORD i,IDirect3DBaseTexture9** p)override{return s.fetch(p,Op::GetTexture,{i});}
     HR SetTextureStageState(DWORD i,D3DTEXTURESTAGESTATETYPE t,DWORD value)override{return s.post(Op::Stage,{i,t,value});}
     HR GetTextureStageState(DWORD i,D3DTEXTURESTAGESTATETYPE t,DWORD* p)override{return s.read(Op::GetStage,{i,t},p);}
@@ -187,19 +187,19 @@ struct Device final:IDirect3DDevice9 {
             return s.fetch(p,Op::MakeDecl,{},elem,(n+1)*sizeof(*elem));
         return bad;
     }
-    HR SetVertexDeclaration(IDirect3DVertexDeclaration9* p)override{return s.post(Op::Decl,{s.id(p)});}
+    HR SetVertexDeclaration(IDirect3DVertexDeclaration9* p)override{return s.bind(Op::Decl,p);}
     HR GetVertexDeclaration(IDirect3DVertexDeclaration9** p)override{return s.fetch(p,Op::GetDecl);}
     HR SetFVF(DWORD f)override{return s.post(Op::FVF,{f});}
     HR GetFVF(DWORD* p)override{return s.read(Op::GetFVF,{},p);}
     HR CreateVertexShader(const DWORD* code,IDirect3DVertexShader9** p)override{
         U len=codeBytes(code);return len?s.fetch(p,Op::MakeVS,{},code,len):bad;
     }
-    HR SetVertexShader(IDirect3DVertexShader9* p)override{return s.post(Op::VS,{s.id(p)});}
+    HR SetVertexShader(IDirect3DVertexShader9* p)override{return s.bind(Op::VS,p);}
     HR GetVertexShader(IDirect3DVertexShader9** p)override{return s.fetch(p,Op::GetVS);}
     HR CreatePixelShader(const DWORD* code,IDirect3DPixelShader9** p)override{
         U len=codeBytes(code);return len?s.fetch(p,Op::MakePS,{},code,len):bad;
     }
-    HR SetPixelShader(IDirect3DPixelShader9* p)override{return s.post(Op::PS,{s.id(p)});}
+    HR SetPixelShader(IDirect3DPixelShader9* p)override{return s.bind(Op::PS,p);}
     HR GetPixelShader(IDirect3DPixelShader9** p)override{return s.fetch(p,Op::GetPS);}
 #define DESK_CONSTANT(symbol,stage,suffix,type,step) \
     HR Set##stage##ShaderConstant##suffix(UINT start,const type* p,UINT n)override{ \
@@ -213,7 +213,7 @@ struct Device final:IDirect3DDevice9 {
     DESK_CONSTANT(PI,Pixel,I,int,4)
     DESK_CONSTANT(PB,Pixel,B,BOOL,1)
 #undef DESK_CONSTANT
-    HR SetStreamSource(UINT i,IDirect3DVertexBuffer9* p,UINT off,UINT stride)override{return s.post(Op::Stream,{i,s.id(p),off,stride});}
+    HR SetStreamSource(UINT i,IDirect3DVertexBuffer9* p,UINT off,UINT stride)override{return s.bind(Op::Stream,i,p,off,stride);}
     HR GetStreamSource(UINT i,IDirect3DVertexBuffer9** p,UINT* off,UINT* stride)override{
         if(!off||!stride)return bad;
         auto lk=s.hold();auto hr=s.fetch(p,Op::GetStream,{i});
@@ -221,7 +221,7 @@ struct Device final:IDirect3DDevice9 {
     }
     HR SetStreamSourceFreq(UINT i,UINT f)override{return s.post(Op::Frequency,{i,f});}
     HR GetStreamSourceFreq(UINT i,UINT* p)override{return s.read(Op::GetFrequency,{i},p);}
-    HR SetIndices(IDirect3DIndexBuffer9* p)override{return s.post(Op::Indices,{s.id(p)});}
+    HR SetIndices(IDirect3DIndexBuffer9* p)override{return s.bind(Op::Indices,p);}
     HR GetIndices(IDirect3DIndexBuffer9** p)override{return s.fetch(p,Op::GetIndices);}
     HR DrawRectPatch(UINT,const float*,const D3DRECTPATCH_INFO*)override{return D3DERR_NOTAVAILABLE;}
     HR DrawTriPatch(UINT,const float*,const D3DTRIPATCH_INFO*)override{return D3DERR_NOTAVAILABLE;}

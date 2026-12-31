@@ -82,6 +82,7 @@ internal static class RenderSmoke
         const string sampleRow="639000000000000000,0,3,0,0,0,0,3600,30000000,0,0,0,0,2560,1440,0";
         demo.SetValue(decoder.Invoke(null,new object[]{"HD2:3,524288000,108,0,82,70,4739/"+sampleRow}),0);
         demo.SetValue(decoder.Invoke(null,new object[]{sampleRow}),1);
+        Check(Field<ComboBox>("RenderPeriod").SelectedIndex==1,"30-second foreground clip is the default");
         var compared=(Window)type.GetMethod("RunDialog",instance).Invoke(ui,new object[]{demo});
         ShowOffscreen(compared);
         Check(Find<TextBlock>(compared,"RunsHint").Text.Contains("按需加载状态不同"),"HD comparison explicitly separates logical release and process metrics");
@@ -120,6 +121,10 @@ internal static class RenderSmoke
         ShowOffscreen(confirm);
         Check(Find<Button>(confirm,"LaunchApprove").IsEnabled&&Find<Button>(confirm,"LaunchCancel").IsCancel&&
             !Find<Button>(confirm,"LaunchApprove").IsDefault,"enhanced launch review requires explicit approval");
+        var rate=Find<ComboBox>(confirm,"LaunchFrameLimit");
+        Check(rate.SelectedIndex==0&&(int)confirm.Tag==0,"explicit game default, independent of remembered options");
+        rate.SelectedIndex=1;confirm.UpdateLayout();
+        Check((int)confirm.Tag==60,"per-run 60 FPS selected before launch");
         Snapshot("launch-confirm",confirm);confirm.Close();
         var trial=asm.GetType("L4D2Desk.HordePlan").GetMethod("Decode",shared).Invoke(null,new object[]{"horde-3-780-0"});
         confirm=(Window)review.Invoke(ui,new object[]{false,trial,false,false,true,true});
@@ -268,6 +273,27 @@ internal static class RenderSmoke
         sampleType.GetField("Host",instance).SetValue(replay,74);
         sampleType.GetField("HasAddress",instance).SetValue(replay,true);
         sampleType.GetField("Used",instance).SetValue(replay,1379901440L);
+        var statsType=asm.GetType("L4D2Desk.WarmupStatus");
+        var currentWarmup=Activator.CreateInstance(statsType,true);
+        statsType.GetField("Images",instance).SetValue(currentWarmup,23L);
+        statsType.GetField("Buffers",instance).SetValue(currentWarmup,44L);
+        statsType.GetField("Programs",instance).SetValue(currentWarmup,317L);
+        sampleType.GetField("Warmup",instance).SetValue(replay,currentWarmup);
+        var showHints=type.GetMethod("DrawRender",instance);
+        showHints.Invoke(ui,new object[]{replay});window.UpdateLayout();
+        Check(Label("RenderIntro").Contains("23")&&Label("RenderIntro").Contains("44")&&Label("RenderIntro").Contains("317"),
+            "live scene prep reports both request counters and actual shader reuses");
+        statsType.GetField("Redraws",instance).SetValue(currentWarmup,773L);
+        statsType.GetField("PeakMiB",instance).SetValue(currentWarmup,1780);
+        statsType.GetField("Copies",instance).SetValue(currentWarmup,1);
+        showHints.Invoke(ui,new object[]{replay});window.UpdateLayout();
+        var reused=(TextBlock)window.FindName("RenderIntro");
+        Check(reused.Text.Contains("773")&&reused.ToolTip.ToString().Contains("317")&&
+            reused.ToolTip.ToString().Contains("MiB"),"redraws, shaders and logical texture size are distinguishable");
+        statsType.GetField("Mode",instance).SetValue(currentWarmup,1);
+        showHints.Invoke(ui,new object[]{replay});window.UpdateLayout();
+        Check(Label("RenderIntro").Contains("自动停止"),"warmup safety stop is visible");
+        sampleType.GetField("Warmup",instance).SetValue(replay,null);
         sampleType.GetField("MaxFree",instance).SetValue(replay,1812604928L);
         sampleType.GetField("Plan",instance).SetValue(replay,flightType.GetField("Plan",instance).GetValue(example));
         sampleType.GetField("Horde",instance).SetValue(replay,flightType.GetField("Pulse",instance).GetValue(example));
@@ -324,6 +350,263 @@ internal static class RenderSmoke
             Label("RenderApiName")=="Direct3D 9","next launch selections restored after exit");
 
     }
+    static void LiveFixture(Assembly asm,Type type,object ui,bool en)
+    {
+        // Use the existing visual tree with made-up process identifiers.
+        // No session, discovery, foreground switch, storage or renderer.
+        const BindingFlags instance=BindingFlags.Instance|BindingFlags.NonPublic;
+        const BindingFlags shared=BindingFlags.Static|BindingFlags.NonPublic;
+        Field<Grid>("LibraryPage").Visibility=Visibility.Collapsed;
+        Field<Grid>("RenderPage").Visibility=Visibility.Visible;
+        Field<Grid>("RenderPage").IsEnabled=true;
+        type.GetField("page",instance).SetValue(ui,"Render");
+        type.GetMethod("Highlight",instance).Invoke(ui,null);
+        window.UpdateLayout();
+        var api=Field<ComboBox>("RenderBackend");
+        api.SelectedIndex=1;
+        var packages=type.GetMethod("ArchiveControls",instance);
+        packages.Invoke(ui,new object[]{true,null});
+        var status=type.GetMethod("RenderStatus",instance);
+        type.GetMethod("ArchiveStatus",instance).Invoke(ui,new object[]{null});
+        Check(Label("RenderDetail").Contains("dxvk-3.2.1.tar.gz")&&
+            Label("RenderState").Contains("DXVK")&&ButtonFor("RenderRelease").IsVisible,"missing DXVK is actionable");
+        Snapshot("optional-package");
+        packages.Invoke(ui,new object[]{false,null});
+        var t=asm.GetType("L4D2Desk.RenderSample");
+        var sample=Activator.CreateInstance(t,true);
+        Action<string,object> set=(name,value)=>t.GetField(name,instance).SetValue(sample,value);
+        set("Game",int.MaxValue);set("Host",int.MaxValue-1);set("HasAddress",true);
+        set("Vulkan",true);set("Used",1379901440L);set("MaxFree",1812604928L);
+        set("Frames",3001L);set("HostPrivate",4146696256L);
+        set("Resources",5521L);set("Created",17550L);
+        var fps=asm.GetType("L4D2Desk.FrameSample").GetMethod("Parse",shared).Invoke(null,new object[]{
+            "perf n=300 fps10=600 low10=486 us=16667 p99=19620 sync=443 swap=103 batches10=112 saved=50000 uploads=100\n",null});
+        var counters=asm.GetType("L4D2Desk.FrameTotals").GetMethod("Parse",shared).Invoke(null,new object[]{
+            "session frames=3000 us=50000000 wait=2000000 syncs=33000 slow=1460 stalls=5 size=2560x1440 changes=0\n"});
+        Check(fps!=null&&counters!=null,"fixture counters decoded");
+        set("Performance",fps);set("Total",counters);
+        var draw=type.GetMethod("DrawRender",instance);
+        draw.Invoke(ui,new object[]{sample});
+        status.Invoke(ui,new object[]{"Vulkan","2560 × 1440",false});
+        window.UpdateLayout();
+        var button=ButtonFor("RenderCapture");
+        Snapshot("live-fixture");
+        Check(button.IsVisible&&button.IsEnabled&&Field<ComboBox>("RenderPeriod").IsVisible&&
+            Label("RenderFps")=="60"&&!ButtonFor("RenderStart").IsVisible,"running game offers a timed foreground capture");
+
+        window.Width=980;window.Height=674;window.UpdateLayout();
+        var mark=type.GetMethod("MarkRun",instance);
+        mark.Invoke(ui,null);
+        type.GetMethod("CaptureNotice",instance).Invoke(ui,null);
+        window.UpdateLayout();
+        Check(button.IsEnabled&&!Field<ComboBox>("RenderPeriod").IsVisible&&
+            Label("RenderState").Contains(en?"focus":"前台"),"visible instructions to switch to the game");
+        Snapshot("waiting-small");
+        mark.Invoke(ui,null);window.UpdateLayout();
+        Check(Field<ComboBox>("RenderPeriod").IsVisible,"cancel returns to period selection");
+        var hint=type.GetMethod("ProcessorAdvice",shared).Invoke(null,new object[]{120});
+        status.Invoke(ui,new object[]{"Vulkan",hint,true});
+        window.UpdateLayout();Snapshot("hint-small");
+        Check(Label("RenderDetail").Contains("60 FPS"),"power hint offers lower cap");
+        var steady=(string)type.GetMethod("ProcessorAdvice",shared).Invoke(null,new object[]{60});
+        Check(!steady.Contains("60 FPS"),"no duplicate 60 FPS suggestion at that cap");
+        var shortcut=ButtonFor("RenderClip");
+        Check(!shortcut.IsVisible,"no shortcut before saving");
+        var result=asm.GetType("L4D2Desk.RenderRun");
+        var saved=result.GetMethod("Decode",shared).Invoke(null,new object[]{
+            "639000000000000000,1,2,1471873024,1906214912,1367344128,21,1791,30000000,2104112,38644,840,7,2560,1440,0"});
+        result.GetField("Capture",instance).SetValue(saved,2);
+        type.GetMethod("DisplayClip",instance).Invoke(ui,new object[]{saved});
+        type.GetMethod("ClipStatus",instance).Invoke(ui,null);
+        window.UpdateLayout();
+        Check(shortcut.IsVisible&&shortcut.Content.ToString().Contains(en?"View clip":"查看片段")&&
+            Label("RenderDetail").Contains("59")&&Label("RenderDetail").Contains("7 / ")&&
+            Label("RenderState").Contains(en?"Focused clip":"前台片段"),"last clip summary and shortcut");
+        Check(Label("Status").Contains(en?"View clip":"查看片段"),"footer links to the saved capture");
+        Snapshot("saved-small");
+        mark.Invoke(ui,null);window.UpdateLayout();Check(!shortcut.IsVisible,"do not show a previous result while capturing");
+        mark.Invoke(ui,null);window.UpdateLayout();Check(shortcut.IsVisible,"cancelling a new capture keeps the saved clip");
+        draw.Invoke(ui,new object[]{Activator.CreateInstance(t,true)});window.UpdateLayout();
+        type.GetMethod("RenderButtons",instance).Invoke(ui,new object[]{true,true,false,"dxvk-3.2.1.tar.gz"});
+        packages.Invoke(ui,new object[]{true,"dxvk-3.2.1.tar.gz"});
+        type.GetMethod("ClipShortcut",instance).Invoke(ui,null);
+        status.Invoke(ui,new object[]{en?"Stock files restored":"原版组件已还原",en?"Session saved":"整局数据已保存",false});
+        type.GetMethod("Tell",instance).Invoke(ui,new object[]{en?"Stock files restored":"原版组件已还原"});
+        window.UpdateLayout();
+        Check(shortcut.IsVisible&&ButtonFor("RenderPackage").IsVisible,"keep the last clip when the Vulkan launch controls return");
+        Snapshot("saved-exit");
+        ButtonFor("RenderRecover").Visibility=Visibility.Visible;
+        type.GetMethod("ClipShortcut",instance).Invoke(ui,null);
+        Check(!shortcut.IsVisible,"prioritize an outstanding restore over a capture shortcut");
+        ButtonFor("RenderRecover").Visibility=Visibility.Collapsed;
+        type.GetMethod("ClearPlot",instance).Invoke(ui,null);window.UpdateLayout();
+        Check(!shortcut.IsVisible&&shortcut.ToolTip==null,"reset clears the clip on game or path changes");
+    }
+
+    // Exercise the two release languages without discovering Steam, opening
+    // game files, launching a worker or starting application polling.
+    static void Dialogs(Assembly asm,Type type,object ui,bool en)
+    {
+        const BindingFlags instance=BindingFlags.Instance|BindingFlags.NonPublic;
+        const BindingFlags shared=BindingFlags.Static|BindingFlags.NonPublic;
+        var archives=type.GetMethod("ArchiveControls",instance);
+        var page=ButtonFor("RenderRelease");var picker=ButtonFor("RenderPackage");
+        archives.Invoke(ui,new object[]{true,null});
+        Check(page.Visibility==Visibility.Visible&&page.Content.ToString().Contains(en?"Official release":"官方发布页")&&
+            picker.Content.ToString().Contains(en?"Select package":"选择组件包"),"missing Vulkan archive offers an explicit upstream link");
+        archives.Invoke(ui,new object[]{true,"test.tar.gz"});
+        Check(page.Visibility==Visibility.Collapsed&&picker.Visibility==Visibility.Visible,"located package needs no extra button");
+        archives.Invoke(ui,new object[]{false,null});
+        Check(picker.Visibility==Visibility.Collapsed&&page.Visibility==Visibility.Collapsed,"no DXVK actions for other backends");
+        var period=Field<ComboBox>("RenderPeriod");
+        Check(period.SelectedIndex==1&&period.SelectedItem.ToString()==(en?"30 seconds":"定时 30 秒"),
+            "localized foreground clip by default");
+        var review=type.GetMethod("LaunchReview",instance);
+        var cap=(Window)review.Invoke(ui,new object[]{false,null,false,false,true,false});
+        ShowOffscreen(cap);
+        var drop=Find<ComboBox>(cap,"LaunchFrameLimit");
+        var play=Find<Button>(cap,"LaunchApprove");
+        Check(drop!=null&&drop.SelectedIndex==0&&(int)cap.Tag==0&&
+            drop.SelectedItem.ToString()==(en?"Game setting":"跟随游戏"),"localized game default");
+        Check(play.IsEnabled&&!play.IsDefault&&Find<Button>(cap,"LaunchCancel").IsCancel,
+            "never auto-confirm a launch");
+        Check(Find<CheckBox>(cap,"LaunchWarmup")==null,"Vulkan has no extra texture warmup");
+        Snapshot("confirm-default",cap);
+        drop.SelectedIndex=-1;
+        Check(!play.IsEnabled,"missing cap disables approval");
+        int[] available={0,60,90,120,144,165};
+        Check(drop.Items.Count==available.Length,"only reviewed caps");
+        for(int i=0;i<available.Length;i++){
+            drop.SelectedIndex=i;
+            Check(play.IsEnabled&&(int)cap.Tag==available[i],"selection "+i);
+        }
+        drop.SelectedIndex=1;cap.SizeToContent=SizeToContent.Manual;cap.Width=510;cap.Height=412;
+        Snapshot("confirm-small",cap);
+        Check(drop.ActualWidth>=120&&play.IsVisible,"selector and launch action fit");
+        cap.Close();
+        var hdToggle=Field<CheckBox>("RenderTexture");
+        var initialHd=hdToggle.IsChecked;
+        hdToggle.IsChecked=false;
+        Func<bool,Window> nativeReview=stock=>(Window)review.Invoke(ui,new object[]{stock,null,false,false,false,false});
+        var native=nativeReview(false);
+        var idle=LogicalTreeHelper.FindLogicalNode(native,"LaunchWarmup") as CheckBox;
+        Check(idle!=null&&idle.IsChecked==false,"native warmup is opt-in and reachable before confirmation");
+        ShowOffscreen(native);
+        Check(System.Windows.Automation.AutomationProperties.GetName(idle).Contains(en?"Scene warmup":"场景预热")&&
+            System.Windows.Automation.AutomationProperties.GetHelpText(idle).Contains(en?"video memory":"显存"),
+            "localized warmup and memory hint");
+        Check(idle.ActualWidth>=330&&idle.ActualHeight>=30&&idle.IsVisible,"warmup row fits");
+        Snapshot("confirm-warmup",native);
+        idle.IsChecked=true;
+        native.Width=510;native.SizeToContent=SizeToContent.Manual;native.Height=480;
+        Snapshot("confirm-warmup-small",native);
+        var detail=Find<TextBlock>(idle,"LaunchWarmDetail");
+        Check(detail!=null&&detail.TextWrapping==TextWrapping.Wrap&&
+            detail.TranslatePoint(new Point(detail.ActualWidth,0),idle).X<=idle.ActualWidth+1&&
+            (!en||detail.ActualHeight>=35),"the memory warning wraps inside a narrow confirmation");
+        native.Close();
+        var next=nativeReview(false);
+        Check(((CheckBox)LogicalTreeHelper.FindLogicalNode(next,"LaunchWarmup")).IsChecked==false,
+            "warmup only applies to one launch");
+        next.Close();
+        var stockReview=nativeReview(true);
+        Check(LogicalTreeHelper.FindLogicalNode(stockReview,"LaunchWarmup")==null,"stock has no warmup");
+        stockReview.Close();
+        hdToggle.IsChecked=true;
+        var onDemand=nativeReview(false);
+        Check(LogicalTreeHelper.FindLogicalNode(onDemand,"LaunchWarmup")==null,"no simultaneous on-demand paging and warmup");
+        ShowOffscreen(onDemand);
+        var unavailable=Find<TextBlock>(onDemand,"WarmupUnavailable");
+        Check(unavailable!=null&&unavailable.Text.Contains(en?"Scene warmup":"场景预热")&&
+            unavailable.Text.Contains(en?"HD textures":"高清纹理"),"explain how to switch to warmup");
+        Snapshot("confirm-hd-instead-of-warmup",onDemand);
+        onDemand.Close();
+        var hdVk=(Window)review.Invoke(ui,new object[]{false,null,false,false,true,false});
+        Check(LogicalTreeHelper.FindLogicalNode(hdVk,"WarmupUnavailable")==null&&
+            LogicalTreeHelper.FindLogicalNode(hdVk,"LaunchWarmup")==null,"no misleading warmup instructions for Vulkan");
+        hdVk.Close();
+        hdToggle.IsChecked=initialHd;
+        var plan=asm.GetType("L4D2Desk.HordePlan").GetMethod("Decode",shared).Invoke(null,new object[]{"horde-3-780-0"});
+        var trial=(Window)review.Invoke(ui,new object[]{false,plan,false,false,false,true});
+        ShowOffscreen(trial);
+        Check(Find<ComboBox>(trial,"LaunchFrameLimit")==null,"no cap selector for a scripted horde");
+        trial.Close();
+        var run=asm.GetType("L4D2Desk.RenderRun");
+        var parse=run.GetMethod("Decode",shared);
+        var history=Array.CreateInstance(run,4);
+        for(int i=0;i<history.Length;i++){
+            var line=(639000000000000000L-i*600000000L)+","+(i%2)+",2,1471873024,1906214912,1367344128,21,"+
+                (i==0?"1791,30000000,2104112,38644,840,7":"1802,30100000,3537002,25712,866,18")+",2560,1440,0";
+            var row=parse.Invoke(null,new object[]{line});
+            if(i<3){
+                run.GetField("RequestedLimit",instance).SetValue(row,i==1?120:60);
+                run.GetField("Capture",instance).SetValue(row,2);
+            }
+            history.SetValue(row,i);
+        }
+        var dialog=type.GetMethod("RunDialog",instance);
+        var view=(Window)dialog.Invoke(ui,new object[]{history});
+        ShowOffscreen(view);
+        var left=Find<ComboBox>(view,"RunA");var right=Find<ComboBox>(view,"RunB");
+        var swap=Find<Button>(view,"RunsSwap");var hint=Find<TextBlock>(view,"RunsHint");
+        Check(left.SelectedIndex==2&&right.SelectedIndex==0&&swap.IsEnabled,"pick compatible settings over a different cap");
+        Snapshot("compare",view);
+        var clips=Find<Button>(view,"RunsFocused");
+        Check(clips.IsVisible&&clips.Content.ToString().Contains(en?"Focused clips":"只看前台片段"),"localized clip filter");
+        left.SelectedIndex=1;view.UpdateLayout();
+        Check(hint.Text.Contains(en?"Frame caps differ":"帧率上限不同"),"visible mixed-settings warning");
+        swap.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,swap));
+        Check(left.SelectedIndex==0&&right.SelectedIndex==1,"swap distinct records");
+        view.Width=725;view.Height=493;Snapshot("compare-small",view);
+        clips.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,clips));
+        view.UpdateLayout();
+        Check(left.Items.Count==3&&right.Items.Count==3&&left.SelectedIndex==2&&right.SelectedIndex==0&&
+            clips.Content.ToString().Contains(en?"All records":"查看全部记录"),"filter out legacy clips and preserve automatic matching");
+        Check(Find<TextBlock>(view,"RunsScope").Text.Contains(en?"focused clips":"前台片段"),"scope always visible");
+        Snapshot("compare-clips",view);
+        swap.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,swap));
+        for(int i=0;i<3;i++){
+            clips.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,clips));
+            Check(left.Items.Count==4&&left.SelectedIndex==0&&right.SelectedIndex==1,"restore unfiltered choices");
+            clips.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,clips));
+            Check(left.Items.Count==3&&left.SelectedIndex==0&&right.SelectedIndex==2,"restore focused choices");
+        }
+        clips.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,clips));
+        left.SelectedIndex=1;view.UpdateLayout();
+        Check(!swap.IsEnabled&&hint.Text.Contains(en?"different":"不同"),"duplicate selection has no rating");
+        view.Close();
+        var direct=type.GetMethod("Comparison",instance);
+        view=(Window)direct.Invoke(ui,new object[]{history,history.GetValue(2)});ShowOffscreen(view);
+        left=Find<ComboBox>(view,"RunA");right=Find<ComboBox>(view,"RunB");
+        Check(right.Items.Count==3&&right.SelectedItem==history.GetValue(2)&&left.SelectedItem==history.GetValue(0),
+            "saved clip shortcut starts filtered with its exact row and a matched partner");
+        clips=Find<Button>(view,"RunsFocused");
+        clips.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,clips));view.UpdateLayout();
+        Check(right.Items.Count==4&&right.SelectedItem==history.GetValue(2),"clip still selected in all records");view.Close();
+        var subset=Array.CreateInstance(run,2);
+        subset.SetValue(history.GetValue(3),0);subset.SetValue(history.GetValue(0),1);
+        view=(Window)direct.Invoke(ui,new object[]{subset,history.GetValue(0)});ShowOffscreen(view);
+        Check(Find<ComboBox>(view,"RunA").SelectedItem==history.GetValue(0)&&!Find<ComboBox>(view,"RunB").IsVisible,
+            "one focused clip opens by itself even when an unrelated session exists");view.Close();
+        view=(Window)dialog.Invoke(ui,new object[]{subset});ShowOffscreen(view);
+        clips=Find<Button>(view,"RunsFocused");
+        clips.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,clips));view.UpdateLayout();
+        Check(!Find<ComboBox>(view,"RunB").IsVisible&&!Find<Button>(view,"RunsSwap").IsEnabled&&
+            Find<TextBlock>(view,"RunsHint").Text.Contains(en?"One focused clip":"只有一个前台片段"),"one filtered clip");
+        clips.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,clips));view.UpdateLayout();
+        Check(Find<ComboBox>(view,"RunB").IsVisible&&Find<Button>(view,"RunsSwap").IsEnabled,"unfilter restores comparison");
+        view.Close();
+        var one=Array.CreateInstance(run,1);
+        one.SetValue(history.GetValue(3),0);
+        view=(Window)dialog.Invoke(ui,new object[]{one});ShowOffscreen(view);
+        Check(!Find<Button>(view,"RunsSwap").IsEnabled,"one record never compares with itself");
+        Check(!Find<Button>(view,"RunsFocused").IsVisible,"legacy records do not show a dead filter");
+        Snapshot("compare-single",view);view.Close();
+        view=(Window)dialog.Invoke(ui,new object[]{Array.CreateInstance(run,0)});ShowOffscreen(view);
+        Check(!Find<Button>(view,"RunsExport").IsEnabled,"empty history has no export action");
+        Snapshot("compare-empty",view);view.Close();
+        LiveFixture(asm,type,ui,en);
+    }
     [STAThread]static int Main(string[] args)
     {
         try
@@ -337,6 +620,8 @@ internal static class RenderSmoke
             var home=AppDomain.CurrentDomain.BaseDirectory;
             Check(home.StartsWith(Path.Combine(Environment.CurrentDirectory,"Scratch 临时")+"\\",StringComparison.OrdinalIgnoreCase),"isolated UI");
             var asm=Assembly.LoadFrom(Path.Combine(home,"L4D2Desk.exe"));
+            bool dialogs=args.Length==2&&args[0]=="--dialogs";
+            if(dialogs)asm.GetType("L4D2Desk.Ui").GetMethod("SetCulture",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,null);
             var app=new Application();
             var type=asm.GetType("L4D2Desk.Desktop");
             var ui=Activator.CreateInstance(type,true);
@@ -344,6 +629,12 @@ internal static class RenderSmoke
             window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=-6000;window.Top=0;
             window.ShowActivated=false;window.ShowInTaskbar=false;window.WindowState=WindowState.Normal;
             window.Width=1310;window.Height=842;
+            if(dialogs)
+            {
+                ShowOffscreen(window);
+                try{Dialogs(asm,type,ui,args[1]=="en");}finally{window.Close();}
+                Console.WriteLine("RENDER DIALOGS PASS "+args[1]);return 0;
+            }
             window.Loaded+=delegate{
                 type.GetMethod("Start",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(ui,new object[]{false,null});
             };

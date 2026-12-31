@@ -4,7 +4,7 @@
     -English sets English as the default for a fresh portable folder. Both builds can switch languages.
     -VerifyPortable checks both languages, import routing, release metadata, demo campaigns, embedded files, texture reader and write queues.
     It needs no game data and never deploys or launches the game. Use this switch by itself.
-    -VerifyRender checks a synthetic game directory, six rejected argument combinations, two Vulkan rejection cases and the local D3D9 renderer. It does not launch L4D2.
+    -VerifyRender checks an isolated game directory, argument rejection, D3D9 texture writes, HUD edits and renderer lifecycle. It does not launch L4D2.
     -VerifyRenderLarge adds a 4160 MiB system-texture stress test. A low-memory system will skip the large allocation.
     -VerifyGenerated accepts a JS-MODS directory as input for offline, isolated regression tests.
     -PlatformLibrary can supply the reviewed Windows platform separately during testing.
@@ -98,6 +98,8 @@ function Invoke-DeskVerification([string]$Executable,[string[]]$Arguments,[strin
 
 function Invoke-DeskReaderChecks {
     & (Join-Path $source 'Tests\TextureFixture.ps1') -Native $native -Burst
+    Invoke-DeskVerification (Join-Path $render 'HintChecks32.exe') @() (Join-Path $out 'HintChecks32.log')
+    Invoke-DeskVerification (Join-Path $render 'HintChecks.exe') @() (Join-Path $out 'HintChecks.log')
     Invoke-DeskVerification (Join-Path $render 'TextureReader64.exe') @() (Join-Path $out 'TextureReader.log')
     foreach($bits in 32,64) {
         Invoke-DeskVerification (Join-Path $render "WriteQueue$bits.exe") @() (Join-Path $out "WriteQueue$bits.log")
@@ -236,6 +238,58 @@ try {
             }
             Invoke-DeskReaderChecks
             Invoke-DeskVerification $probe @('--channel-test','-insecure','-windowed','-vulkan') (Join-Path $out 'DeviceTimeout.log')
+            Invoke-DeskVerification $probe @('--replay-test','-insecure','-windowed','-vulkan') (Join-Path $out 'Replay.log')
+            Invoke-DeskVerification $probe @('--warmup-test','-insecure','-windowed','-vulkan','-desk-warmup') (Join-Path $out 'Warmup.log')
+            $hintLog = Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object { $_ -match 'textures queued=' } | Select-Object -Last 1
+            # Up to 14 first uses, then up to 8 reused images after explicit
+            # evictions. Seven of the 15 bound images are rebound by the game.
+            $hintCount = [regex]::Match([string]$hintLog,'textures queued=19 hints=(\d+) bytes=(\d+) .*?stopped=(\d) .*?requeued=(\d+) reused=(\d+)$')
+            if (!$hintCount.Success) { throw "Incomplete texture test counters $hintLog" }
+            $totalHints = [int]$hintCount.Groups[1].Value
+            $reusedHints = [int]$hintCount.Groups[5].Value
+            if ($totalHints -lt $reusedHints -or $totalHints-$reusedHints -gt 14 -or $reusedHints -gt 8 -or
+                [long]$hintCount.Groups[2].Value -ne $totalHints*348160 -or
+                ($hintCount.Groups[3].Value -eq '0' -and [int]$hintCount.Groups[4].Value -ne 30)) {
+                throw "Unexpected texture candidates or stale hints $hintLog"
+            }
+            $geometryLog = Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object { $_ -match 'geometry queued=' } | Select-Object -Last 1
+            $geometry = [regex]::Match([string]$geometryLog,'geometry queued=21 requeued=(\d+) hints=(\d+) bytes=(\d+)$')
+            if (!$geometry.Success -or [int]$geometry.Groups[2].Value -gt 16 -or
+                [long]$geometry.Groups[3].Value -gt 31744 -or
+                ($hintCount.Groups[3].Value -eq '0' -and [int]$geometry.Groups[1].Value -ne 36)) {
+                throw "Unexpected buffer candidates or stale hints $geometryLog"
+            }
+            $programLog = Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') | Where-Object { $_ -match 'programs candidates=' } | Select-Object -Last 1
+            $pool = [regex]::Match([string]$programLog,'programs candidates=(\d+) saved=(\d+) reused=(\d+) bound=(\d+) rejected=(\d+) expired=\d+ pressure=(\d+) blocks=1 peak=(\d+) size=\d+ bytes=(\d+)$')
+            if (!$pool.Success -or [int]$pool.Groups[3].Value -gt [int]$pool.Groups[2].Value -or
+                [int]$pool.Groups[4].Value -gt [int]$pool.Groups[3].Value -or
+                [int]$pool.Groups[7].Value -gt 1536 -or [int]$pool.Groups[8].Value -gt 8MB -or
+                ([int]$pool.Groups[6].Value -eq 0 -and
+                    ([int]$pool.Groups[3].Value -lt 1 -or [int]$pool.Groups[5].Value -lt 2))) {
+                throw "Unexpected released shader counters $programLog"
+            }
+            @($hintLog,$geometryLog,$programLog) | Add-Content -LiteralPath (Join-Path $out 'Warmup.log')
+            # Low-memory and unidentified adapters must pass the same pixel checks on the normal path.
+            $redrawLog = Join-Path $out 'Redraw.log'
+            Invoke-DeskVerification $probe @('--redraw-test','-insecure','-windowed','-vulkan','-desk-warmup') $redrawLog
+            $copies = Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') |
+                Where-Object { $_ -match ' redraw (replays|slots|enabled)=' } | Select-Object -Last 3
+            $copies | Add-Content -LiteralPath $redrawLog -Encoding utf8
+            $finalCopies = [regex]::Match([string]$copies[-1],'redraw enabled=[01] .* live=0 bytes=0 peak=(\d+) scratch=(\d+) misses=0 ')
+            if (!$finalCopies.Success -or [long]$finalCopies.Groups[1].Value -gt 2GB -or
+                [long]$finalCopies.Groups[2].Value -gt 96MB -or
+                !(Select-String -LiteralPath $redrawLog -SimpleMatch 'PASS redraw colors' -Quiet)) {
+                throw "Unexpected redraw pixels, copies or memory bounds. See $redrawLog"
+            }
+            $initialLog=Join-Path $out 'FirstWrites.log'
+            $unplannedLog=Join-Path $out 'FirstWritesDefault.log'
+            Invoke-DeskVerification $probe @('--initial-test','-insecure','-windowed','-vulkan') $unplannedLog
+            Invoke-DeskVerification $probe @('--initial-test','-insecure','-windowed','-vulkan','-desk-warmup') $initialLog
+            if (!(Select-String -LiteralPath $initialLog -Pattern 'PASS first writes, .* fresh=1' -Quiet) -or
+                !(Select-String -LiteralPath $unplannedLog -Pattern 'PASS first writes, .* fresh=0' -Quiet)) {
+                throw 'Initial writes and HUD-region validation did not finish.'
+            }
+            Invoke-DeskVerification $probe @('--lanes-test','-insecure','-windowed','-vulkan') (Join-Path $out 'ReplayOrder.log')
             $streamLog=Join-Path $out 'TextureProbe.log'
             Invoke-DeskVerification $probe @('--stream-test','-insecure','-windowed','-vulkan','-desk-hd') $streamLog
             $clientLog=Get-Content -LiteralPath (Join-Path $render 'DeskRender\client.log') -Raw
@@ -302,6 +356,18 @@ try {
         $launchArgs = @()
         if (-not $VerifyLocal) { $launchArgs += '--clean' }
         Invoke-DeskVerification $test $launchArgs (Join-Path $out 'ReleaseSmoke.log')
+        if ($VerifyRender) {
+            foreach ($language in 'zh-CN','en') {
+                $dialogDir = Join-Path $smoke "Dialogs $language"
+                [IO.Directory]::CreateDirectory($dialogDir) | Out-Null
+                Copy-Item -LiteralPath $app -Destination (Join-Path $dialogDir 'L4D2Desk.exe')
+                if ($language -eq 'en') { Set-Content -LiteralPath (Join-Path $dialogDir 'Language.txt') -Value 'en' -Encoding ascii }
+                $uiTest = Join-Path $dialogDir 'RenderSmoke.exe'
+                & $dotnet $compiler '/nologo' '/noconfig' @refs "/out:$uiTest" (Join-Path $source 'Tests\RenderSmoke.cs')
+                if ($LASTEXITCODE -ne 0) { throw '无法编译渲染对话框测试。' }
+                Invoke-DeskVerification $uiTest @('--dialogs',$language) (Join-Path $out "RenderDialogs-$language.log")
+            }
+        }
         $originals = [ordered]@{
             '0.6.0'='1F00DA5ADC95C7A1421AB5E2F17A0F060C2DBE34662228489CDF86E189A1106B'
             '0.7.0'='32CAC2B42B591F0A1B74E525E081CC678504DB5D9A8D622F43974CDC26423D89'
@@ -317,9 +383,14 @@ try {
             '0.14.2'='A63A271FC71592FB2B1D70FD0D6784DF58270E1560550BCFE5AF818D0B09EA9A'
             '0.14.3'='5500B032C9638EDF56AD5F594C5A29A1EF169A9CFE9E3A3C7C20A344DF561197'
             '0.15.0'='5E91348B345672A0D64F8BC5B918684B72E6192E93520BA4E0C47A1A9DCBD409'
+            '0.15.1'='C4DBF180271EBBF53617FEE814973F10441D1960EEF9DFDC515969FBF60D00B7'
+            '0.15.2'='85660053E816AFA722DDFBAA3FC0C310CE61C9DB32916CE727DE79383EA61B76'
+            '0.15.3'='A234A91714AEC48941CB9A65E13773B07E355A55179F443F739639B2E1EAC0F1'
+            '0.15.4'='B22D3E7D6F6C3CA235BBD6B08933CC4536B47DA9F80BFF3632AADCBA0E37CAE3'
         }
         foreach($release in $originals.Keys) {
-            $previous = Join-Path $root "Final 最终交付\Release 发布版 $release\L4D2Desk.exe"
+            $edition = if ($release -in '0.15.2','0.15.3','0.15.4') { 'Preview 预览版' } else { 'Release 发布版' }
+            $previous = Join-Path $root "Final 最终交付\$edition $release\L4D2Desk.exe"
             if (!(Test-Path -LiteralPath $previous -PathType Leaf) -or (Get-FileHash -LiteralPath $previous).Hash -ne $originals[$release]) {
                 Write-Warning "原始 $release 程序不存在或指纹不符，已跳过该版本的升级验收。"
                 continue

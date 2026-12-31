@@ -1,5 +1,75 @@
 # 版本记录
 
+## 0.15.5 本地预览 · 尚未发布
+
+### 中文
+
+- **换图时少等一轮贴图分配。** 开启 64 位 D3D9 的「场景预热」后，若游戏集中释放贴图且显存充足，渲染器可在空闲时准备相同规格的空位。新贴图完整写入后才可用于绘制。遇到显存压力或持续慢调用就停止准备。
+- **减少首次写入前的复制。** 对支持格式的新静态贴图层，首次完整写入可以跳过回读。局部更新、只读访问及已使用的层仍保留原有数据。预热状态的悬浮提示会显示整局累计少复制了多少数据。
+- **减少小对象分配。** 两种外置后端都复用单次锁定的记录和少量已经清空的索引节点。额外属性只在用到时分配。
+- **减少界面更新的来回等待。** 场景预热可合并同一张界面贴图上的连续小块更新。遇到绘制或其他命令立即停止合并。游戏照常显示 HUD，首次出现时仍可能卡顿。[查看实测与限制](<Docs 文档/RENDERING.md#scene-warmup-0155>)
+
+### English · local preview, unreleased
+
+- **Map changes.** With 64-bit D3D9 Scene warmup enabled, the renderer can reserve matching texture slots during idle gaps after a large batch of releases. It fills every level before drawing. Memory pressure or repeated slow driver calls stop preparation.
+- **First writes.** The renderer skips redundant readback on the first complete write to eligible new texture levels. It preserves existing data on partial edits, read-only access and subsequent locks. The warmup tooltip shows the cumulative bytes skipped.
+- **Allocation overhead.** Both external backends reuse a lock record and a small number of cleared lookup entries. Private data storage is allocated on demand.
+- **HUD.** Scene warmup groups consecutive small edits to a single HUD texture. Drawing and other commands end the group. The HUD still appears on the game's schedule and the first draw may still hitch. [Test results and limitations](<Docs 文档/RENDERING.md#scene-warmup-0155>)
+
+## 0.15.4 本地预览 · 尚未发布
+
+### 中文
+
+- **减少换图后的重复上传。** 在 64 位 D3D9 的启动确认里勾选「场景预热」。若游戏清理资源后反复绘制同一批未变的静态贴图，渲染器可以临时使用副本。游戏要求的清理、绘制和查询照常执行。关闭高清纹理按需加载后才会显示这个选项，默认关闭，仅本局有效。
+- **提前准备首个场景。** 加载画面连续出现空隙时，分批准备贴图和模型。收到新命令就优先处理。预热调用拖慢下一帧时会退让或停止。
+- **查看收益与占用。** 启动页显示换图复用次数。悬停可查看本局着色器复用、贴图副本峰值和回退状态。显存预算不可用时跳过副本。贴图被修改、设备重置或剩余空间不足时放弃相关副本。
+- **区分开局慢帧。** 开发诊断增加首次提交时刻、矩形更新数量和等待时间。首次显示血条和队友信息仍可能卡顿。管理器保留原有确认流程、画质、帧率和 HUD。[实测与限制](<Docs 文档/RENDERING.md#scene-warmup-0154>)
+
+### English · local preview, unreleased
+
+- **Map changes** can reuse copies of unchanged textures across repeated draws in 64-bit D3D9. Turn off HD textures on demand and enable **Scene warmup** for one launch. It remains off by default. Evictions, draws and queries still run.
+- **Loading screens** can use measured idle gaps to prepare textures and meshes. Pending commands have priority. Slow preparation can back off or stop.
+- **The launch page** reports texture reuse. Hover for shader reuse, estimated peak copy size and fallback status. The renderer skips copies without a reliable memory budget and discards affected copies on writes, reset or pressure.
+- **Opt-in diagnostics** distinguish the first batch from rectangle updates. Health bars and teammate panels can still cause a hitch when first shown. The manager leaves confirmation dialogs, quality settings, frame limits and HUD visibility under your control. [Measurements and limits](<Docs 文档/RENDERING.md#scene-warmup-0154>)
+
+## 0.15.3 本地预览 · 尚未发布
+
+### 中文
+
+- **进图时**，两个外置后端都会复用一小块空闲的纹理映射。连续读取同一张贴图的多级表面时可以合并部分往返，密集的小请求可以更快交接。保留原始像素回读、并发锁定隔离和设备重置流程。
+- **首次转向时**，可在 64 位 D3D9 的启动确认里选「场景预热」。本局开启，默认关闭。它利用画面提交后的空隙，提前准备部分静态贴图和模型数据，并在换图时复用完全相同的着色器。关闭高清纹理按需加载后才显示此选项。
+- 启动页分开显示资源预热请求数和着色器实际复用次数。显存紧张或准备工作拖慢后续绘制时，贴图和模型预热会让步，必要时本局自动停止。性能对比会标明两局的预热设置是否相同。
+- 修正 Vulkan 路径读回着色器代码的长度。顶点声明和两类着色器都按实际大小传回，避免把整块缓冲区的容量当作内容大小。
+- 新增按需启用的资源等待和预热统计。详见[测试方法和限制](<Docs 文档/RENDERING.md>)。密集加载、强制清理后立即重画和显示画面的等待仍需分开判断。
+- 用 43 个 MOD、60 FPS 上限复测。交付版 D3D9 的三个首次转向样本中，峰值等待的中位数在关闭和开启预热时分别为 50.05 和 9.85 毫秒。两种后端的集中装入帧合计均缩短，仍有换图等待和开局慢帧。每种完整设置一局，不能保证其他场景相同。
+
+### English · local preview, unreleased
+
+- Both external backends can reuse an idle texture mapping, fetch several mip surfaces together and hand off short bursts of loading commands faster. Initial pixel reads, overlapping locks and device resets keep their existing behavior.
+- **Scene warmup** uses idle gaps after presentation to prepare selected static textures and geometry before they come into view. When a map changes, it can reuse identical shaders on the same device. Choose 64-bit D3D9 and turn off HD textures on demand to see the checkbox in the launch confirmation. It is off by default and applies to one session.
+- The launch page counts resource requests and actual shader reuse separately. Texture and geometry warmup yields under memory pressure or scheduling conflicts and can stop for the session without stopping the game. Run comparisons flag different warmup selections.
+- Corrected shader readback lengths on Vulkan. Vertex declarations and both shader types now report their actual size even if the backend leaves an oversized destination capacity unchanged.
+- Optional frame diagnostics separate resource exchanges, evictions and warmup work. See [test notes and limits](<Docs 文档/RENDERING.md>). An immediate redraw after eviction and time spent presenting a frame can still cause stalls.
+- At 60 FPS with 43 mods, median peak wait on three first turns fell from 50.05 to 9.85 ms when D3D9 scene warmup was enabled. Selected loading frames were shorter on both backends. Each full setup ran once. Some stalls remain during level changes and shortly after the first map starts.
+
+## 0.15.2 本地预览 · 尚未发布
+
+### 中文
+
+- 保留外置 64 位 D3D9 与 Vulkan。游戏开始提交同一帧的后半段时，渲染进程已能处理前面的绘制。保留同步回读、资源次序和完整的大块上传空间。
+- 常规启动确认增加「本局帧率上限」。默认跟随游戏，可选 60、90、120、144 或 165 FPS，不改 Steam 启动项。尸潮用原有的固定上限。找不到可选 Vulkan 组件时，可直接打开该版本的官方发布页。
+- 定时采样默认 30 秒，可选 60 秒。切出游戏时暂停，切回后先等至少 5 秒和新帧。保存后显示慢帧数和占比，点「查看片段」直接对比本次结果。手动采样保留原有行为。
+- 性能对比可只看前台片段，优先选取设置匹配的另一后端。两列分别列出启动上限、慢帧和总数。旧记录仍可查看。选项记录在独立的本机文件里。
+- 前台帧率和处理器性能读数一起持续下降时，管理器显示建议，不打断游戏或调整系统。此提示不能诊断具体硬件故障。
+- [四局九关的条件和结果](<Docs 文档/RENDERING.md>)。在这台测试机的 60 FPS 对照中，两后端的平均同步等待都下降了，最长帧和 P99.9 均上升。不能保证消除偶发卡顿。
+
+### English · local preview, unreleased
+
+- Both external renderers can start replaying a portion of a frame while the game records later draws. Synchronous reads, command order and large uploads are preserved.
+- A per-launch frame cap defaults to the game setting. Optional caps are 60, 90, 120, 144 and 165 FPS. Scripted horde tests retain their fixed cap. The Vulkan setup offers a link to the official package when missing.
+- Timed captures pause outside the game and wait for fresh foreground data before resuming. Use **View clip** after saving, or filter **Compare runs** to focused clips. Desk prefers a matching run on the other backend and reports slow-frame counts and percentages. Older histories still open.
+- Sustained drops in both foreground FPS and the system processor performance reading can trigger a non-blocking hint. No system settings change. In the four capped runs, average synchronization wait fell on both backends while P99.9 and the longest interval increased. See [the test conditions and data](<Docs 文档/RENDERING.md>).
+
 ## [v0.15.1](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.1) · 2026-12-30
 
 **[中文便携包](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/L4D2Desk-0.15.1-win-x64.zip) · [English portable ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/L4D2Desk-0.15.1-win-x64-en.zip)** · [源码 / Source](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/L4D2Desk-0.15.1-source.zip) · [SHA-256](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/SHA256SUMS.txt)

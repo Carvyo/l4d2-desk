@@ -228,6 +228,7 @@ namespace L4D2Desk
             Directory.CreateDirectory(Path.Combine(root,@"left4dead2\scripts"));
             Directory.CreateDirectory(Path.Combine(root,@"left4dead2\ems"));
             var lab=HordeFiles.Prepare(root,plan);
+            ExpectStop(()=>RenderBridge.BuildArgs(false,false,false,true,lab,false,false,60),"scripted horde uses its own FPS cap");
             var native=RenderBridge.BuildArgs(false,false,false,true,lab);
             Test(native.StartsWith("-insecure ",StringComparison.Ordinal)&&!native.Contains("-vulkan")&&native.Contains("+script_execute desk10_"+lab.Id),"native renderer keeps private local horde");
             ExpectStop(()=>RenderBridge.BuildArgs(false,true,false,true,null),"reject mixed render paths");
@@ -267,6 +268,48 @@ namespace L4D2Desk
                 "truncated and inconsistent logical bytes rejected");
             Test(TextureStatus.Parse("11:11:11.111 hd bypass no verified sources\n").Mode==2&&
                 TextureStatus.Parse("11:11:11.111 api=D3D9 frames=5\n").Mode==0,"fallback has a distinct state");
+            var pendingHints="07:12:22.103 warmup images=57 buffers=204 mode=0";
+            var pausedHints="07:12:24.332 warmup images=61 buffers=222 mode=1";
+            var activeHints=WarmupStatus.Parse(pendingHints+"\r\n"+pausedHints);
+            var stopHints=WarmupStatus.Parse(pendingHints+"\n"+pausedHints+"\n");
+            Test(activeHints!=null&&activeHints.Mode==0&&activeHints.Images==57&&activeHints.Buffers==204,
+                "warmup reads a complete record while the renderer is appending");
+            var withShaders=WarmupStatus.Parse(pendingHints+" programs=381\n"+pausedHints+" programs=10");
+            Test(activeHints.Programs==-1&&withShaders!=null&&withShaders.Programs==381&&
+                withShaders.Summary.Contains("381")&&WarmupStatus.Parse(pendingHints+" programs=-1\n")==null&&
+                WarmupStatus.Parse(pendingHints+" programs=1234567891234\n")==null,
+                "only show completed program reuse counts, including older renderer reports");
+            Test(stopHints!=null&&stopHints.Mode==1&&stopHints.Images==61&&stopHints.Buffers==222,
+                "automatic stop supersedes active warmup counters");
+            var views=pendingHints+" programs=90 redraws=738 peakMiB=2048 copies=1";
+            var firstWrites=WarmupStatus.Parse(views+" initial=3 skipped=1048576\r\n");
+            Test(firstWrites!=null&&firstWrites.InitialWrites==3&&firstWrites.SkippedBytes==1048576&&firstWrites.Details.Contains("MiB")&&
+                WarmupStatus.Parse(views+" initial=0 skipped=0\n").InitialWrites==0&&
+                WarmupStatus.Parse(views+" initial=0 skipped=1\n")==null&&
+                WarmupStatus.Parse(views+" initial=1 skipped=16383\n")==null&&
+                WarmupStatus.Parse(views+" initial=1 skipped=16777217\n")==null&&
+                WarmupStatus.Parse(views+" initial=1 skipped=999999999999999999\n")==null&&
+                WarmupStatus.Parse(views+" initial=999999999999 skipped=16384\n")==null&&
+                WarmupStatus.Parse(views+" initial=1 skipped=16384\n").InitialWrites==1&&
+                WarmupStatus.Parse(views+" initial=1 skipped=16777216\n").InitialWrites==1&&
+                WarmupStatus.Parse(views+"\n"+views+" initial=1 skipped=4194").InitialWrites==0,
+                "consistent cumulative transfer totals and old or partial reports");
+            var reuse=WarmupStatus.Parse(views+"\r\n"+pausedHints+" programs=90 redraws=");
+            Test(reuse!=null&&reuse.Redraws==738&&reuse.Programs==90&&reuse.Copies==1&&reuse.PeakMiB==2048&&
+                reuse.Summary.Contains("738")&&reuse.Details.Contains("90")&&reuse.Details.Contains("MiB"),
+                "redraws count only real reuse, ignoring the next incomplete host line");
+            Test(WarmupStatus.Parse(views.Replace("copies=1","copies=2")+"\n").Copies==2&&
+                WarmupStatus.Parse(pendingHints+" programs=0 redraws=0 peakMiB=0 copies=0\n").Copies==0&&
+                WarmupStatus.Parse(views.Replace("2048","2049")+"\n")==null&&
+                WarmupStatus.Parse(views.Replace("copies=1","copies=0")+"\n")==null&&
+                WarmupStatus.Parse(views.Replace("copies=1","copies=3")+"\n")==null&&
+                WarmupStatus.Parse(views.Replace("2048","0")+"\n")==null&&
+                WarmupStatus.Parse(views.Replace("738","-1")+"\n")==null,
+                "redraw status distinguishes release and fallback and rejects inconsistent data");
+            Test(WarmupStatus.Parse(null)==null&&WarmupStatus.Parse(pendingHints)==null&&
+                WarmupStatus.Parse(pendingHints.Replace("mode=0","mode=5")+"\n")==null&&
+                WarmupStatus.Parse(pendingHints.Replace("204","1234567891234")+"\n")==null,
+                "absent, partial or malformed warmup counters never invent a status");
             var status=TextureStatus.Parse(row.Replace("errors=0","errors=2")+"\n");
             status.Merge(hd);
             Test(status.Errors==2&&status.Info(true).Contains("失败"),"an observed texture error stays visible");
@@ -714,21 +757,55 @@ namespace L4D2Desk
                 HasAddress=true,Used=second*100,MaxFree=100000-second,
                 Total=new FrameTotals{Frames=300*second,Us=1000000*second,Wait=200000*second,Syncs=2100*second,
                     Width=1920,Height=1080}};
+            // A timer tick reports focus independently of the slower render samples.
+            Func<RunSampler,long,long,bool> advance=(timer,sec,ms)=>{
+                for(long t=ms-875;t<=ms;t+=125)timer.Focus(true,t);
+                return timer.Advance(snapshot(sec),ms);
+            };
+            Action<RunSampler,long,long> focusFor=(timer,from,to)=>{
+                for(long t=from;t<=to;t+=125)timer.Focus(true,t);
+            };
             var timed=new RunSampler(snapshot(10),30,1234);
-            Test(!timed.Advance(snapshot(14),5234)&&timed.Waiting,"allow user to return to game");
-            var paused=snapshot(16);paused.Performance=null;
-            Test(!timed.Advance(paused,7234)&&timed.Waiting,"no countdown completion while device is stale");
-            Test(!timed.Advance(snapshot(17),8234)&&!timed.Waiting&&timed.Elapsed==0,"begin on a fresh counter after delay");
-            Test(!timed.Advance(snapshot(46),37234)&&timed.Elapsed==29000000,"remain active for configured time");
-            Test(timed.Advance(snapshot(47),38234)&&timed.Elapsed==30000000&&timed.Record.Fps==300&&
-                timed.Record.Peak==4700&&timed.Record.Minimum==99953&&timed.Record.Samples==3,"automatic capture excludes preparation");
-            Test(!timed.Advance(snapshot(49),40234),"automatic save signal is one-shot");
-            var switched=snapshot(57);switched.Host=7;
-            Test(timed.Ended(switched)&&timed.Ended(new RenderSample())&&!timed.Advance(switched,48234),"no cross-session fragments");
+            Test(!timed.Advance(snapshot(21),12234)&&timed.Waiting,"background never starts a timed capture");
+            timed.Focus(true,12500);
+            Test(!timed.Advance(snapshot(22),12500)&&timed.Waiting,"first fresh foreground counters become the baseline");
+            focusFor(timed,12625,16500);
+            Test(!timed.Advance(snapshot(26),16500)&&timed.Waiting,"allow user to return to game");
+            var paused=snapshot(28);paused.Performance=null;
+            focusFor(timed,16625,18500);
+            Test(!timed.Advance(paused,18500)&&timed.Waiting,"no countdown completion while device is stale");
+            Test(!advance(timed,29,19500)&&!timed.Waiting&&timed.Elapsed==0,"begin on a fresh counter after delay");
+            focusFor(timed,19625,47500);
+            Test(!advance(timed,58,48500)&&timed.Elapsed==29000000,"remain active for configured time");
+            Test(advance(timed,59,49500)&&timed.Elapsed==30000000&&timed.Record.Fps==300&&
+                timed.Record.Peak==5900&&timed.Record.Minimum==99941&&timed.Record.Samples==3,"automatic capture excludes preparation");
+            Test(!timed.Advance(snapshot(61),51500)&&timed.Elapsed==30000000,"automatic save signal is one-shot, retry retains original range");
+            var switched=snapshot(65);switched.Host=7;
+            Test(timed.Ended(switched)&&timed.Ended(new RenderSample())&&!timed.Advance(switched,55500),"no cross-session fragments");
             var manual=new RunSampler(snapshot(1),0,0);
+            manual.Focus(false,5000);
             Test(!manual.Advance(snapshot(90),89000)&&manual.Elapsed==89000000,"manual capture does not stop automatically");
             var longer=new RunSampler(snapshot(1),60,0);
-            Test(!longer.Advance(snapshot(6),5000)&&longer.Advance(snapshot(66),65000),"60 second mode");
+            longer.Focus(true,0);longer.Advance(snapshot(1),0);
+            focusFor(longer,125,5000);
+            Test(!longer.Advance(snapshot(6),5000)&&!longer.Waiting,"60 second capture armed");
+            focusFor(longer,5125,25000);longer.Advance(snapshot(26),25000);
+            longer.Focus(false,25125);
+            var idle=snapshot(160);idle.Used=3000000;idle.Total.Stalls=idle.Total.Slow=10;
+            Test(!longer.Advance(idle,159000)&&longer.Waiting&&longer.Elapsed==20000000&&longer.Record.Peak==2600,"focus loss excludes background and preserves prior sample");
+            longer.Focus(true,160000);longer.Advance(snapshot(161),160000);
+            focusFor(longer,160125,164000);
+            Test(!longer.Advance(snapshot(165),164000)&&longer.Waiting,"repeat warmup when resuming");
+            focusFor(longer,164125,165000);longer.Advance(snapshot(166),165000);
+            focusFor(longer,165125,205000);
+            Test(longer.Advance(snapshot(206),205000)&&longer.Elapsed==60000000&&longer.Record.Total.Frames==18000&&
+                longer.Record.Total.Wait==12000000&&longer.Record.Total.Stalls==0&&longer.Record.Total.Syncs==126000&&
+                longer.Record.Peak==20600&&longer.Record.Minimum==99794&&longer.Record.Samples==4,"60 second mode adds confirmed ranges only");
+            var missed=new RunSampler(snapshot(1),30,0);
+            missed.Focus(true,0);missed.Advance(snapshot(1),0);
+            focusFor(missed,125,5000);missed.Advance(snapshot(6),5000);
+            missed.Focus(true,9000);
+            Test(!missed.Advance(snapshot(10),9000)&&missed.Waiting&&missed.Elapsed==0,"unknown foreground after a polling gap requires new baseline");
             Test(!new RenderSample().Tight&&snapshot(1).Tight&&
                 !new RenderSample{HasAddress=true,Used=1L<<30,MaxFree=64L<<20}.Tight&&
                 new RenderSample{HasAddress=true,Used=4000000000,MaxFree=96L<<20}.Tight,"address pressure and unknown samples");
@@ -751,17 +828,162 @@ namespace L4D2Desk
                 RenderRun.Decode(quick.Line()+",2,0")==null&&RenderRun.Decode(quick.Line()+",2,3")==null&&
                 RenderRun.Decode(quick.Line()+",0,1")==null,"strict stack validation in frame comparison records");
             quick.Scene=4;Test(!quick.Valid,"unknown scene rejected");
+            CheckRunContext(work,r);
             var dest=RenderRuns.Location(work);
             Test(File.ReadAllText(dest).IndexOf(work,StringComparison.OrdinalIgnoreCase)<0&&RenderRun.Decode(r.Line()+",3")==null,"numeric record only");
             File.WriteAllText(dest,"unknown");
             ExpectStop(()=>RenderRuns.Add(work,r),"refuse to overwrite non-history data");
             Test(File.ReadAllText(dest)=="unknown","damaged history preserved");
         }
+        static void CheckProcessorHint()
+        {
+            var trend=new ProcessorTrend();
+            long now=1000;
+            int pid=1;
+            Action<int,double> take=(fps,rate)=>{
+                now+=1500;
+                trend.Observe(new RenderSample{
+                    Game=pid,Host=2,Total=new FrameTotals{Us=now*1000},
+                    Performance=new FrameSample{Fps10=fps*10,FrameUs=1000000/fps,Frames=fps*5}
+                },now,rate);
+            };
+            for(int i=0;i<4;i++)take(28,22);
+            Test(!trend.Seen,"no processor warning without a faster baseline in this launch");
+            take(120,162);
+            for(int i=0;i<4;i++){take(29,145);take(90,25);take(31,double.NaN);}
+            Test(!trend.Seen,"require both indicators and a valid processor sample");
+            take(28,22);take(29,23);trend.Break();
+            take(31,20);take(33,21);now+=5000;
+            take(26,22);take(28,23);
+            Test(!trend.Seen,"unobserved intervals and focus changes break a series");
+            pid++;take(32,20);take(34,26);take(33,20);take(32,20);
+            Test(!trend.Seen,"no baseline inherited from another game");
+            take(60,125);take(38,32);take(31,23);take(27,21);
+            Test(trend.Seen,"sustained low FPS and processor readings after a healthy baseline");
+            var missing=new ProcessorTrend();
+            var repeated=new RenderSample{Game=1,Host=2,Total=new FrameTotals{Us=1},
+                Performance=new FrameSample{Fps10=600,FrameUs=16667,Frames=300}};
+            missing.Observe(repeated,1000,152);
+            repeated.Performance=new FrameSample{Fps10=300,FrameUs=33333,Frames=150};
+            for(int i=0;i<8;i++)missing.Observe(repeated,2500+i*1500,20);
+            repeated.Performance.Frames=4;
+            for(int i=0;i<8;i++){repeated.Total.Us+=1500000;missing.Observe(repeated,14500+i*1500,19);}
+            Test(!missing.Seen,"stale and partial windows never trigger a decline");
+        }
+        static void CheckCaps()
+        {
+            foreach(int rate in RenderBridge.FrameLimits)
+            {
+                var args=("desk --desk-render game menu --hd"+RenderBridge.LimitArgument(rate)).Split(' ');
+                Test(RenderBridge.ReadLimit(ref args)==rate&&args.Length==5&&args.Last()=="--hd","specific launch limit round trips "+rate);
+                var quick=RenderBridge.BuildArgs(true,true,true,false,null,true,true,rate);
+                var native=RenderBridge.BuildArgs(false,false,false,true,null,false,false,rate);
+                Test(quick.Contains("-desk-vulkan")&&quick.Contains("-desk-hd")&&quick.Contains(" +map c1m1_hotel")&&
+                    quick.EndsWith(" +quit")&&native.StartsWith("-insecure ")&&!native.Contains("-vulkan"),"stock and Vulkan cap isolation "+rate);
+                string arg=" +fps_max "+rate;
+                Test(rate==0?!quick.Contains("fps_max")&&!native.Contains("fps_max"):
+                    quick.Contains(arg+" +sv_lan 1")&&native.EndsWith(arg)&&!quick.Contains("wait 9000"),"cap is explicit only and menu wait adapts "+rate);
+            }
+            var warm=RenderBridge.BuildArgs(true,false,true,false,null,false,false,60,true);
+            Test(warm.StartsWith("-insecure -windowed -vulkan -novid -desk-warmup +fps_max 60 +sv_lan 1")&&
+                !warm.Contains("-desk-hd")&&!warm.Contains("-desk-vulkan")&&warm.EndsWith(" +quit"),
+                "texture warmup follows the native external route and does not change the cap");
+            Test(!RenderBridge.BuildArgs(false,false,false,false,null).Contains("warmup"),"warmup starts unchecked");
+            ExpectStop(()=>RenderBridge.BuildArgs(false,true,false,false,null,false,false,60,true),"no Vulkan warmup");
+            ExpectStop(()=>RenderBridge.BuildArgs(false,false,false,true,null,false,false,0,true),"no stock warmup");
+            ExpectStop(()=>RenderBridge.BuildArgs(false,false,false,false,null,false,true,120,true),"no competing texture strategies");
+            ExpectStop(()=>RenderBridge.LimitArgument(61),"only rates offered in the list");
+            ExpectStop(()=>RenderBridge.Arguments(false,false,false,-1),"negative rate rejected");
+            foreach(string item in new[]{"--fps=60 +quit","--fps=060","--fps=0","--fps=90.5","--fps=61","--fps="})
+            {
+                var args=new[]{"desk","--desk-render","game","menu",item};
+                ExpectStop(()=>RenderBridge.ReadLimit(ref args),"reject malformed frame cap "+item);
+            }
+        }
+        static void CheckRunContext(string folder,RenderRun source)
+        {
+            var first=RenderRun.Decode(source.Line());
+            Test(!first.Matches(source),"old clips without a cap or source are never rated");
+            var invalid=RenderRun.Decode(first.Line());
+            invalid.RequestedLimit=75;
+            Test(!invalid.Valid,"unlisted caps are never saved as context");
+            invalid.RequestedLimit=60;invalid.Capture=2;invalid.Scene=3;
+            Test(!invalid.Valid,"whole launch cannot claim a foreground clip");
+            first.RequestedLimit=60;first.Capture=2;first.End=first.End.AddSeconds(1);
+            var second=RenderRun.Decode(first.Line());
+            second.RequestedLimit=60;second.Capture=2;second.Vulkan=!first.Vulkan;second.End=first.End.AddSeconds(1);
+            var faster=RenderRun.Decode(source.Line());faster.RequestedLimit=120;faster.Capture=2;
+            Test(!first.Matches(faster)&&first.Matches(second)&&RenderRun.Reference(new[]{first,faster,first,second})==3,"prefer matching cap and opposite backend");
+            var interrupted=RenderRun.Decode(first.Line());interrupted.Scene=0;
+            var reloaded=RenderRun.Decode(first.Line());
+            Test(RenderRun.SavedClip(new[]{interrupted,second,reloaded},first)==reloaded&&
+                RenderRun.SavedClip(new[]{interrupted,second},first)==null&&
+                RenderRun.SavedClip(new[]{first,reloaded},first)==null&&
+                RenderRun.SavedClip(new[]{interrupted},interrupted)==null,"locate a unique saved clip after an entire session is appended");
+            Test(RenderRun.Reference(new[]{faster,first,second},1)==2&&RenderRun.Reference(new[]{second,first},1)==0&&
+                RenderRun.Reference(new[]{faster,first},1)==0&&RenderRun.Reference(new[]{second},-1)==0,"find the best other row for an explicitly selected clip");
+            faster.RequestedLimit=60;faster.Capture=1;
+            Test(!first.Matches(faster),"manual and foreground capture are distinct");
+            faster.Capture=2;faster.Total.Changes=1;
+            Test(!first.Matches(faster),"avoid resolution changes when choosing a reference");
+            RenderRuns.Add(folder,first);RenderRuns.Add(folder,second);
+            var stored=RenderRuns.ReadAll(folder);
+            Test(stored[0].RequestedLimit==60&&stored[1].Capture==2&&stored[0].Matches(stored[1])&&
+                stored[2].RequestedLimit==-1&&stored[2].Capture==0,"context loads by exact record only");
+            var file=RenderRuns.Location(folder);
+            Test(File.ReadAllLines(file).Skip(1).All(s=>RenderRun.Decode(s)!=null),"legacy rows remain readable without context");
+            var context=Path.Combine(Path.GetDirectoryName(file),"render-context.log");
+            Test(File.Exists(context)&&new FileInfo(context).Length<4096,"small bounded launch context");
+            Test(File.ReadLines(context).First()=="L4D2Desk.RunContext/1","retain v1 when no session uses hints");
+            var warm=RenderRun.Decode(first.Line());
+            warm.End=second.End.AddSeconds(1);
+            warm.RequestedLimit=60;warm.Capture=2;warm.Vulkan=false;warm.Texture=default(TextureStatus);
+            warm.Warmup=true;
+            Test(warm.Valid&&!warm.Matches(first),"keep mixed warmup settings unrated");
+            var control=RenderRun.Decode(warm.Line());
+            control.RequestedLimit=60;control.Capture=2;
+            var another=RenderRun.Decode(warm.Line());
+            another.RequestedLimit=60;another.Capture=2;another.Warmup=true;
+            var vkControl=RenderRun.Decode(warm.Line());
+            vkControl.RequestedLimit=60;vkControl.Capture=2;vkControl.Vulkan=true;
+            Test(warm.WarmupPair(control)&&control.WarmupPair(warm)&&!warm.WarmupPair(vkControl)&&
+                !warm.Matches(control)&&!warm.WarmupPair(null)&&!warm.WarmupPair(another),"only one changed option");
+            Test(RenderRun.Reference(new[]{warm,vkControl,another,control})==3&&
+                 RenderRun.Reference(new[]{control,warm,vkControl})==2&&
+                 RenderRun.Reference(new[]{vkControl,warm,control},2)==0,"prefer a meaningful warmup control without losing backend pairs");
+            control.RequestedLimit=120;
+            Test(!warm.WarmupPair(control)&&RenderRun.Reference(new[]{warm,control,another})==2,"never pair a different frame limit as a warmup control");
+            warm.Vulkan=true;Test(!warm.Valid,"a Vulkan row cannot claim warmup");
+            warm.Vulkan=false;warm.Texture.Mode=1;Test(!warm.Valid,"warmup excludes demand paging");
+            warm.Texture=default(TextureStatus);
+            RenderRuns.Add(folder,warm);
+            var marked=RenderRuns.ReadAll(folder);
+            Test(marked[0].Warmup&&!marked[1].Warmup&&marked[1].RequestedLimit==60&&marked[0].Capture==2&&
+                 File.ReadLines(context).First()=="L4D2Desk.RunContext/2"&&marked[0].Line()==warm.Line(),
+                 "v2 companion preserves both preferences without changing the primary records");
+            string savedContext=File.ReadAllText(context);
+            File.WriteAllText(context,savedContext+",2",Encoding.ASCII);
+            Test(RenderRuns.ReadAll(folder).All(x=>!x.Warmup&&x.RequestedLimit<0),"malformed v2 cannot tag a different run");
+            File.WriteAllText(context,savedContext,Encoding.ASCII);
+            byte[] before=File.ReadAllBytes(file);
+            var lines=File.ReadAllLines(file);
+            lines[lines.Length-1]=lines[1];
+            File.WriteAllText(file,string.Join("\n",lines),Encoding.ASCII);
+            var duplicates=RenderRuns.ReadAll(folder);
+            Test(duplicates[0].RequestedLimit<0&&duplicates.Last().RequestedLimit<0&&duplicates[1].RequestedLimit==60,
+                "ambiguous duplicate rows do not inherit one another's context");
+            File.WriteAllBytes(file,before);
+            File.WriteAllText(context,"foreign");
+            Test(RenderRuns.ReadAll(folder).All(v=>v.RequestedLimit<0&&v.Capture==0),"damaged companion loses no primary data");
+            second.End=warm.End.AddSeconds(1);
+            RenderRuns.Add(folder,second);
+            Test(File.ReadAllText(context)=="foreign"&&RenderRuns.ReadAll(folder)[0].End==second.End,"preserve unknown companion while committing primary log");
+        }
         static int Main(string[] args)
         {
             try{
                 Console.OutputEncoding=new UTF8Encoding(false);
-                CheckFinalTotals();
+                CheckFinalTotals();CheckCaps();CheckProcessorHint();
                 const string perf="23:59:59.888 perf n=452 fps10=1804 low10=913 us=5542 p99=9057 sync=1364 swap=260 batches10=169 saved=482 uploads=178\r\n";
                 var metrics=FrameSample.Parse("partial\n"+perf+"00:00:01.500 perf n=81",TimeSpan.FromSeconds(2));
                 Test(metrics!=null&&metrics.Frames==452&&metrics.Fps10==1804&&metrics.Low10==913&&metrics.P99Us==9057&&

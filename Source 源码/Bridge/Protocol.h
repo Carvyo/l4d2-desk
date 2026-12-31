@@ -25,7 +25,12 @@ namespace desk {
 using U = uint32_t;
 using Byte = unsigned char;
 using Wide = uint64_t;
-constexpr U magic=0x44535231, version=9, batchBytes=2*1024*1024, replyBytes=65536;
+constexpr U magic=0x44535231, version=12, batchBytes=2*1024*1024, replyBytes=65536;
+constexpr U laneBytes=batchBytes/2;
+static_assert(laneBytes%64==0 && 2*laneBytes==batchBytes);
+inline Wide ticks(){
+    LARGE_INTEGER now{};QueryPerformanceCounter(&now);return Wide(now.QuadPart);
+}
 constexpr U page=65536, arenaBytes=256*1024*1024, maxObjects=262144;
 constexpr HRESULT bad=D3DERR_INVALIDCALL;
 enum class Op:U {
@@ -87,6 +92,10 @@ struct Meta {
         D3DINDEXBUFFER_DESC index;
     };
 };
+// A request for level one may bring back the remaining levels too.
+// Only freshly published handles may be transferred this way.
+struct LevelTail { U count; Meta surfaces[14]; };
+static_assert(sizeof(LevelTail)<=replyBytes);
 struct Counters {
     Wide calls, draws, presents, upload, readback, peakView, totalObjects, failed, batches;
     U live, mapped, lastOp, lastHR;
@@ -106,14 +115,43 @@ struct alignas(8) Reply {
     alignas(8) Byte data[replyBytes];
     template<class T>T& value(){static_assert(sizeof(T)<=replyBytes);return *reinterpret_cast<T*>(data);}
 };
+// Optional timestamps share the same counter as the presenting process.
+struct ReplayClock { Wide begin,end,swap; };
+struct PreparationClock { Wide images,buffers,work,overlap; };
+// One writer and one listener at a time. The listener can offer a very
+// short handoff during bursts of synchronous texture work. If the writer
+// misses it, the exchange uses the original auto-reset event. Closing the
+// offer and delivering the reply race on the SAME interlocked word.
+struct Handoff {
+    volatile LONG flag; // 0 closed, 1 offered, 2 delivered
+    void open(){InterlockedExchange(&flag,1);}
+    bool post(){return InterlockedCompareExchange(&flag,2,1)==1;}
+    bool take(Wide window){
+        // A relaxed hint only. Only the exchange below consumes a delivery.
+        const auto start=ticks();
+        for(U i=0;i<384&&ReadNoFence(&flag)==1;++i){
+            YieldProcessor();
+            if((i&31)==31&&ticks()-start>=window)break;
+        }
+        return InterlockedExchange(&flag,0)==2;
+    }
+};
 struct alignas(64) Shared {
     U signature,revision,client,batchSize,serial,complete,host,debug;
     Counters metrics;
     Reply result;
     U primary; // last confirmed slot-zero target. No ownership or host pointer.
-    Byte gap[52];
+    U offset,capture,warmup;
+    alignas(8) ReplayClock clock;
+    Wide submitted;
+    Byte gap[8];
     alignas(64) Byte commands[batchBytes];
+    Handoff request,answer;
+    U loading;
+    PreparationClock preparation;
 };
+static_assert(offsetof(Shared,request)==65792+batchBytes&&sizeof(Handoff)==4);
+static_assert(offsetof(Shared,preparation)==65792+batchBytes+16);
 static_assert(sizeof(Packet)==48 && sizeof(Options)==56 && sizeof(DeviceModes)==112 && sizeof(Meta)==56 && sizeof(Counters)==88);
 static_assert(sizeof(D3DCAPS9)==304 && offsetof(Shared,commands)==65792);
 struct Handle {

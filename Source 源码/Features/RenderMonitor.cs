@@ -8,6 +8,64 @@ using System.Text.RegularExpressions;
 
 namespace L4D2Desk
 {
+    // Cumulative PreLoad requests. These counts do not measure GPU residency.
+    internal sealed class WarmupStatus
+    {
+        internal long Images, Buffers, Programs=-1;
+        internal long Redraws, InitialWrites, SkippedBytes;
+        internal int Mode, PeakMiB, Copies=-1;
+        internal string Summary=>Progress+(Redraws>0?"   ·   "+string.Format(Ui.T("换图复用 {0:N0} 次"),Redraws):
+            Programs<0?"":Ui.T("   ·   复用着色器 ")+Programs.ToString("N0"));
+        internal string Details
+        {
+            get
+            {
+                var text=Summary+Ui.T("\n贴图和模型按预热请求计数，是否驻留由驱动决定。");
+                if(InitialWrites>0)
+                    text+="\n"+string.Format(Ui.T("贴图首次写入 {0:N0} 次，累计省去 {1:N1} MiB 回读。"),InitialWrites,SkippedBytes/1048576.0);
+                if(Redraws>0&&Programs>=0)text+="\n"+string.Format(Ui.T("本局复用着色器 {0:N0} 次。"),Programs);
+                if(Copies<0)return text;
+                if(Copies==0)return text+"\n"+Ui.T("本机未启用贴图副本。");
+                if(Copies==2)text+="\n"+Ui.T("已释放贴图副本，优先保证游戏运行。");
+                if(Redraws>0)text+="\n"+Ui.T("同一张贴图在每次清理后首次再次用于绘制时计一次。");
+                else if(Copies==1)text+="\n"+Ui.T("等待换图时出现重复绘制。");
+                if(PeakMiB>0)text+="\n"+string.Format(Ui.T("贴图副本峰值约 {0:N0} MiB，按贴图大小估算。"),PeakMiB);
+                return text;
+            }
+        }
+        string Progress=>Mode==1?Ui.T("贴图和模型预热已自动停止，游戏继续运行。"):
+            Mode==2?Ui.T("显存不足，贴图和模型预热暂缓。"):
+            Mode==3?Ui.T("正在换图，预热只在空闲时进行。"):
+            Mode==4?Ui.T("贴图和模型预热暂缓，优先绘制当前画面。"):
+            Images+Buffers==0?Ui.T("等待空闲时间预热贴图和模型。"):
+            Ui.T("预热贴图 ")+Images.ToString("N0")+Ui.T("   ·   模型缓冲区 ")+Buffers.ToString("N0");
+        internal static WarmupStatus Parse(string text)
+        {
+            if(string.IsNullOrEmpty(text))return null;
+            var m=Regex.Match(text,@"(?m)^(?:[0-9:.]{12} )?warmup images=([0-9]{1,12}) buffers=([0-9]{1,12}) mode=([0-4])(?: programs=([0-9]{1,12})(?: redraws=([0-9]{1,12}) peakMiB=([0-9]{1,4}) copies=([0-2])(?: initial=([0-9]{1,12}) skipped=([0-9]{1,18}))?)?)?\r?\n",RegexOptions.RightToLeft);
+            if(!m.Success)return null;
+            var status=new WarmupStatus {Images=long.Parse(m.Groups[1].Value),
+                Buffers=long.Parse(m.Groups[2].Value),Mode=int.Parse(m.Groups[3].Value),
+                Programs=m.Groups[4].Success?long.Parse(m.Groups[4].Value):-1};
+            if(!m.Groups[7].Success)return status;
+            status.Redraws=long.Parse(m.Groups[5].Value);
+            status.PeakMiB=int.Parse(m.Groups[6].Value);
+            status.Copies=int.Parse(m.Groups[7].Value);
+            if(m.Groups[8].Success)
+            {
+                status.InitialWrites=long.Parse(m.Groups[8].Value);
+                status.SkippedBytes=long.Parse(m.Groups[9].Value);
+                // Avoid multiplying untrusted counters. The renderer counts
+                // whole, tightly packed levels of 16 KiB through 16 MiB.
+                if(status.InitialWrites>status.SkippedBytes/16384||
+                    status.InitialWrites<(status.SkippedBytes+16777215)/16777216)return null;
+            }
+            if(status.PeakMiB>2048||(status.Copies==0&&status.PeakMiB!=0)||
+                (status.Redraws>0&&status.PeakMiB==0))return null;
+            return status;
+        }
+    }
+
     // Host reports logical bytes of absent DXT payload, never physical memory.
     // The compact history prefix is omitted for non-streamed and older sessions.
     internal struct TextureStatus
@@ -138,6 +196,7 @@ namespace L4D2Desk
         internal const long Limit=1L<<32;
         internal int Game, Host, Pool, Stack;
         internal TextureStatus Texture;
+        internal WarmupStatus Warmup;
         bool stackRegion;
         internal long Used, MaxFree, HostPrivate, Frames, Draws, Errors, Transfer, Resources, Created;
         internal bool HasAddress, Vulkan, Standalone, StockLab;
@@ -257,6 +316,7 @@ namespace L4D2Desk
             }
             catch(IOException) { } // Renderer can finish and restore its files while sampling.
             sample.Texture=TextureStatus.Parse(text);
+            if(!sample.Vulkan&&sample.Texture.Mode==0)sample.Warmup=WarmupStatus.Parse(text);
             var match=Regex.Matches(text,@"(?:(?<api>api=Vulkan|api=D3D9) )?frames=(\d+) draws=(\d+) calls=\d+ batches=\d+ live=(\d+) created=(\d+) upload=(\d+) [^\r\n]*?errors=(\d+)\r?\n").Cast<Match>().LastOrDefault();
             if(match!=null)
             {

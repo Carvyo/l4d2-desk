@@ -214,12 +214,12 @@
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FontSize" Value="13"/><Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
-        <StackPanel Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
+        <DockPanel Background="Transparent" VerticalAlignment="Center">
           <Border x:Name="Check" Width="17" Height="17" CornerRadius="4" BorderThickness="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Quiet}" Margin="0,0,8,0">
             <Path x:Name="Tick" Stroke="{DynamicResource GoldInk}" StrokeThickness="1.8" Visibility="Collapsed" Data="M 3,8 L 6.5,11 L 12,4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
           </Border>
           <ContentPresenter VerticalAlignment="Center"/>
-        </StackPanel>
+        </DockPanel>
         <ControlTemplate.Triggers>
           <Trigger Property="IsChecked" Value="True"><Setter TargetName="Check" Property="Background" Value="{DynamicResource Gold}"/><Setter TargetName="Check" Property="BorderBrush" Value="{DynamicResource Gold}"/><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Check" Property="BorderBrush" Value="{DynamicResource Info}"/></Trigger>
@@ -269,7 +269,7 @@
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Ellipse x:Name="UpdateDot" Width="7" Height="7" Fill="{DynamicResource Gold}" Stroke="{DynamicResource Surface}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed"/>
                   </Grid>
-                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.1" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.5" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </StackPanel>
               </Button>
               <Button x:Name="SwitchLanguage" Style="{StaticResource Small}" Padding="6,0" MinWidth="36" Height="30" FontSize="12" Content="English"/>
@@ -1326,7 +1326,7 @@
                       <CheckBox x:Name="RememberRender" Content="记住选择" IsEnabled="False" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="按游戏目录记住渲染方式、大尸潮增强和纹理预取。不会记住刷怪计划、测试或自动启动游戏。"/>
                       <Button x:Name="RenderGuide" Style="{StaticResource Small}" Padding="10,0" Foreground="{DynamicResource Info}" FontSize="13" Content="启动方式对比" ToolTip="比较 Steam、原版对照、64 位 D3D9 和 Vulkan。选择方式不会启动游戏。"/>
                       <TextBlock x:Name="RenderActiveSize" Foreground="{DynamicResource Sub}" FontSize="14" VerticalAlignment="Center" Visibility="Collapsed" Margin="0,0,17,0"/>
-                      <ComboBox x:Name="RenderPeriod" Visibility="Collapsed" Width="118" Margin="0,0,10,0" ToolTip="定时模式先留 5 秒切回游戏，再开始采样。" AutomationProperties.Name="采样时长"/>
+                      <ComboBox x:Name="RenderPeriod" Visibility="Collapsed" Width="118" Margin="0,0,10,0" ToolTip="游戏在前台稳定 5 秒后开始，切出后暂停。手动模式会记录切窗时间。" AutomationProperties.Name="采样时长"/>
                       <Button x:Name="RenderCapture" Visibility="Collapsed" Style="{StaticResource Primary}" Content="开始采样" Padding="18,0" MinHeight="40" MinWidth="142" ToolTip="进入稳定场景后开始，结束采样后可对比两段记录"/>
                     </StackPanel>
                     <Border x:Name="RenderEmblem" DockPanel.Dock="Left" Background="{DynamicResource Warm}" Width="46" Height="46" CornerRadius="12" Margin="0,0,15,0" VerticalAlignment="Center">
@@ -1441,9 +1441,9 @@
                       <TextBlock x:Name="RenderWait" Text="—" Margin="0,2,0,0" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                   </Border>
-                  <Border Grid.Column="5" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="15,0,0,0" ToolTip="每帧等待渲染端返回结果的平均次数">
+                  <Border Grid.Column="5" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="15,0,0,0" ToolTip="每帧送往渲染器的平均批次数。提前送出的批次可以与游戏并行，次数多不一定等得久。">
                     <StackPanel>
-                      <TextBlock Text="每帧同步" Style="{StaticResource Subtle}" Foreground="{DynamicResource Quiet}"/>
+                      <TextBlock Text="每帧提交批次" Style="{StaticResource Subtle}" Foreground="{DynamicResource Quiet}"/>
                       <TextBlock x:Name="RenderBatches" Text="—" Margin="0,2,0,0" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                   </Border>
@@ -1578,10 +1578,14 @@
                   <Button x:Name="RenderMore" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="8,0,0,0" ToolTip="渲染自检、贴图排查、性能对比和使用说明" AutomationProperties.Name="诊断工具">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="诊断工具"/><TextBlock x:Name="RenderMoreIcon" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11" Margin="7,1,0,0"/></StackPanel>
                   </Button>
+                  <Button x:Name="RenderClip" Content="查看片段" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="6,0,0,0" Foreground="{DynamicResource Info}" Visibility="Collapsed"/>
                   <Button x:Name="RenderTrace" Content="稳定性记录" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="6,0,0,0" ToolTip="查看最近 90 秒采样、异常退出和本地崩溃记录"/>
                   <Button x:Name="RenderHorde" Content="尸潮控制" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="6,0,0,0" IsEnabled="False" ToolTip="本地守护、分批尸潮与阶梯压测"/>
                   <Button x:Name="RenderRecover" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="还原原版组件" Visibility="Collapsed" Margin="8,0"/>
-                  <Button x:Name="RenderPackage" Content="选择组件包" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="6,0" Foreground="{DynamicResource Info}" ToolTip="选择 DXVK 官方发布包 dxvk-3.2.1.tar.gz" Visibility="Collapsed"/>
+                  <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button x:Name="RenderPackage" Content="选择组件包" Style="{StaticResource Small}" Margin="6,0" Foreground="{DynamicResource Info}" ToolTip="选择 DXVK 官方发布包 dxvk-3.2.1.tar.gz" Visibility="Collapsed"/>
+                    <Button x:Name="RenderRelease" Content="官方发布页 ↗" Style="{StaticResource Small}" Margin="6,1,6,0" Foreground="{DynamicResource Info}" Visibility="Collapsed" ToolTip="在浏览器中打开 DXVK 3.2.1 官方发布页"/>
+                  </StackPanel>
                   <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" x:Name="RenderMark" FontSize="18" Foreground="{DynamicResource Positive}" Margin="0,0,12,0"/>
                   <StackPanel VerticalAlignment="Center" Margin="0,0,5,0">
                     <TextBlock x:Name="RenderState" Text="正在检查游戏目录" FontWeight="SemiBold" TextWrapping="Wrap"/>

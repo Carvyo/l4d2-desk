@@ -1,5 +1,8 @@
 #include "TextureDemand.h"
 #include "Backend.h"
+#include "SceneWarmup.h"
+#include "ReleasedShaders.h"
+#include "RedrawCopies.h"
 #include <psapi.h>
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 extern "C" { __declspec(dllexport) DWORD NvOptimusEnablement=1; __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance=1; }
@@ -14,6 +17,22 @@ struct Input {
     }
     template<class T>const T* optional()const{return n?get<T>():nullptr;}
 };
+// GetFunction implementations may leave the capacity unchanged when the
+// destination is non-null. Ask first, then copy exactly that many items.
+// Keep both calls on the device thread and in the same IPC transaction.
+template<class T,class Read> static HRESULT readExact(Reply& reply,Read get){
+    UINT needed=0;
+    reply.v[0]=0;
+    HRESULT hr=get(nullptr,&needed);
+    if(FAILED(hr))return hr;
+    if(!needed||needed>replyBytes/sizeof(T))return bad;
+    UINT copied=needed;
+    hr=get(reinterpret_cast<T*>(reply.data),&copied);
+    if(FAILED(hr))return hr;
+    if(copied!=needed)return bad;
+    reply.v[0]=needed;
+    return hr;
+}
 class Renderer {
     Shared& wire;
     Reply& out;
@@ -22,6 +41,9 @@ class Renderer {
     Backend& backend;
     Objects objects;
     Transfers transfer;
+    SceneWarmup hints{objects};
+    ReleasedShaders programs;
+    RedrawCopies redraw{objects};
     std::unique_ptr<hd::Demand> demand;
     bool bypass=false;
     IDirect3D9* root=nullptr;
@@ -57,11 +79,12 @@ class Renderer {
         log.say("%s %ux%u fmt=%u depth=%u ms=%u quality=%u swap=%u interval=%u flags=%x behavior=%x",
            reset?"reset":"create",pp.BackBufferWidth,pp.BackBufferHeight,p.format,p.depthFormat,p.ms,p.quality,p.swap,p.interval,p.flags,flags);
         const auto requested=pp;
+        D3DADAPTER_IDENTIFIER9 adapter{};
         HRESULT hr;
+        if(reset&&hints.enabled){programs.flush();redraw.reset();hints.reset();}
         if(reset&&demand)demand->clearReserve();
         if(reset)hr=d->Reset(&pp);
         else{
-            D3DADAPTER_IDENTIFIER9 adapter{};
             root->GetAdapterIdentifier(a[0],0,&adapter);
             log.say("adapter=%u %s",a[0],adapter.Description);
             if(a[1]!=D3DDEVTYPE_HAL && a[1]!=D3DDEVTYPE_REF)return bad;
@@ -73,6 +96,7 @@ class Renderer {
             }
         }
         if(SUCCEEDED(hr)){
+            if(!reset&&hints.enabled&&a[1]==D3DDEVTYPE_HAL)redraw.select(adapter);
             target=window;
             // Don't store the Reset IN/OUT block as the active swap chain.
             // Release the temporary COM reference before returning to the client.
@@ -102,8 +126,10 @@ class Renderer {
         }
         log.say("device hr=%08lx",hr);return hr;
     }
-    template<class T,class Fn> HRESULT give(Kind kind,Fn f){
+    template<class T,class Fn> HRESULT give(Kind kind,Fn f,bool allocating=false){
         T* ptr=nullptr;HRESULT hr=f(&ptr);
+        if(allocating&&hints.enabled&&!ptr&&redraw.reclaim(hr))
+            hr=f(&ptr);
         if(FAILED(hr)){if(ptr)ptr->Release();return hr;}
         return objects.publish(ptr,kind,out.obj);
     }
@@ -115,12 +141,48 @@ class Renderer {
         if(!owned(dest))return D3DERR_DEVICELOST;
         auto src=a[0]?&r.a:nullptr;
         auto dst=a[1]?&r.b:nullptr;
+        auto begin=wire.capture?ticks():0;
         HRESULT hr=a[3]?chain(a[3])->Present(src,dst,dest,nullptr,a[4]):d->Present(src,dst,dest,nullptr);
+        if(wire.capture)wire.clock.swap+=ticks()-begin;
+        if(FAILED(hr)&&hints.enabled){programs.flush();redraw.reset();}
         if(SUCCEEDED(hr)){
             ++stats.presents;
             if(demand)demand->present(stats.presents);
+            if(hints.enabled){
+                programs.tick(stats.presents);
+                redraw.present(stats.presents,stats.draws,hr==D3D_OK&&!a[3]&&!transfer.busy());
+                hints.present(hr==D3D_OK&&!a[3]&&!transfer.busy(),stats.presents);
+                if(wire.capture)wire.preparation=hints.clock();
+            }
         }
         if(stats.presents==1||GetTickCount()-lastReport>=3000)report();
+        return hr;
+    }
+    void remainingLevels(Resource& image){
+        auto& tail=out.value<LevelTail>();
+        tail.count=0;
+        const auto& m=image.info;
+        if(demand||m.surface.Pool!=D3DPOOL_MANAGED||m.surface.Usage||
+           stats.live>maxObjects-1024||m.levels>2+_countof(tail.surfaces))return;
+        for(U n=2;n<m.levels;n++){
+            IDirect3DSurface9* surfaceLevel=nullptr;
+            auto hr=image.as<IDirect3DTexture9>()->GetSurfaceLevel(n,&surfaceLevel);
+            if(FAILED(hr)||!surfaceLevel){if(surfaceLevel)surfaceLevel->Release();break;}
+            auto before=stats.totalObjects;
+            auto& item=tail.surfaces[tail.count];
+            // publish consumes the reference, even on a duplicate or error.
+            try{hr=objects.publish(surfaceLevel,Kind::Surface,item);}
+            catch(const std::bad_alloc&){break;}
+            if(FAILED(hr)||stats.totalObjects==before)break;
+            if(hints.enabled)hints.child(m.id,n,item.id);
+            ++tail.count;
+        }
+    }
+    template<class T,class Fn> HRESULT create(Kind kind,Fn f){
+        return give<T>(kind,f,true);
+    }
+    static HRESULT transition(HRESULT hr,bool& active,bool on){
+        if(SUCCEEDED(hr))active=on;
         return hr;
     }
     HRESULT resources(Op op,const Args& a,Input in){
@@ -128,30 +190,37 @@ class Renderer {
         case Op::Release:
             if(wire.primary==a[0])wire.primary=0;
             if(demand)demand->release(a[0]);
+            if(hints.enabled){programs.release(objects,d,a[0]);redraw.release(a[0]);}
             transfer.forget(a[0]);objects.remove(a[0]);return S_OK;
         case Op::Swap:return give<IDirect3DSwapChain9>(Kind::Chain,[&](auto p){return d->GetSwapChain(a[0],p);});
         case Op::Back:return give<IDirect3DSurface9>(Kind::Surface,[&](auto p){
             return a[3]?chain(a[3])->GetBackBuffer(a[1],D3DBACKBUFFER_TYPE(a[2]),p):d->GetBackBuffer(a[0],a[1],D3DBACKBUFFER_TYPE(a[2]),p);});
         case Op::Front:return a[2]?chain(a[2])->GetFrontBufferData(surface(a[1])):d->GetFrontBufferData(a[0],surface(a[1]));
         case Op::MakeTex:{
-            auto hr=give<IDirect3DTexture9>(Kind::Tex,[&](auto p){
+            auto hr=create<IDirect3DTexture9>(Kind::Tex,[&](auto p){
                 return d->CreateTexture(a[0],a[1],a[2],a[3],D3DFORMAT(a[4]),D3DPOOL(a[5]),p,nullptr);});
             if(demand&&SUCCEEDED(hr)&&out.obj.id)demand->created(out.obj);
+            if(hints.enabled&&SUCCEEDED(hr)&&out.obj.id){hints.created(out.obj);redraw.made(out.obj);}
             return hr;
         }
-        case Op::MakeCube:return give<IDirect3DCubeTexture9>(Kind::Cube,[&](auto p){
+        case Op::MakeCube:return create<IDirect3DCubeTexture9>(Kind::Cube,[&](auto p){
             return d->CreateCubeTexture(a[0],a[1],a[2],D3DFORMAT(a[3]),D3DPOOL(a[4]),p,nullptr);});
-        case Op::MakeVolume:return give<IDirect3DVolumeTexture9>(Kind::VolumeTex,[&](auto p){
+        case Op::MakeVolume:return create<IDirect3DVolumeTexture9>(Kind::VolumeTex,[&](auto p){
             return d->CreateVolumeTexture(a[0],a[1],a[2],a[3],a[4],D3DFORMAT(a[5]),D3DPOOL(a[6]),p,nullptr);});
-        case Op::MakeVB:return give<IDirect3DVertexBuffer9>(Kind::Vertex,[&](auto p){
-            return d->CreateVertexBuffer(a[0],a[1],a[2],D3DPOOL(a[3]),p,nullptr);});
-        case Op::MakeIB:return give<IDirect3DIndexBuffer9>(Kind::Index,[&](auto p){
-            return d->CreateIndexBuffer(a[0],a[1],D3DFORMAT(a[2]),D3DPOOL(a[3]),p,nullptr);});
-        case Op::MakeRT:return give<IDirect3DSurface9>(Kind::Surface,[&](auto p){
+        case Op::MakeVB:case Op::MakeIB:{
+            auto hr=op==Op::MakeVB?
+                create<IDirect3DVertexBuffer9>(Kind::Vertex,[&](auto p){
+                    return d->CreateVertexBuffer(a[0],a[1],a[2],D3DPOOL(a[3]),p,nullptr);}):
+                create<IDirect3DIndexBuffer9>(Kind::Index,[&](auto p){
+                    return d->CreateIndexBuffer(a[0],a[1],D3DFORMAT(a[2]),D3DPOOL(a[3]),p,nullptr);});
+            if(hints.enabled&&SUCCEEDED(hr)&&out.obj.id)hints.buffer(out.obj);
+            return hr;
+        }
+        case Op::MakeRT:return create<IDirect3DSurface9>(Kind::Surface,[&](auto p){
             return d->CreateRenderTarget(a[0],a[1],D3DFORMAT(a[2]),D3DMULTISAMPLE_TYPE(a[3]),a[4],BOOL(a[5]),p,nullptr);});
-        case Op::MakeDS:return give<IDirect3DSurface9>(Kind::Surface,[&](auto p){
+        case Op::MakeDS:return create<IDirect3DSurface9>(Kind::Surface,[&](auto p){
             return d->CreateDepthStencilSurface(a[0],a[1],D3DFORMAT(a[2]),D3DMULTISAMPLE_TYPE(a[3]),a[4],BOOL(a[5]),p,nullptr);});
-        case Op::MakePlain:return give<IDirect3DSurface9>(Kind::Surface,[&](auto p){
+        case Op::MakePlain:return create<IDirect3DSurface9>(Kind::Surface,[&](auto p){
             return d->CreateOffscreenPlainSurface(a[0],a[1],D3DFORMAT(a[2]),D3DPOOL(a[3]),p,nullptr);});
         case Op::MakeDecl:
             if(!in.n||in.n>65*sizeof(D3DVERTEXELEMENT9)||in.n%sizeof(D3DVERTEXELEMENT9))return bad;
@@ -160,24 +229,30 @@ class Renderer {
         case Op::MakeVS:case Op::MakePS:{
             auto code=in.get<DWORD>(in.n/4);
             if(in.n<8||code[in.n/4-1]!=D3DSIO_END)return bad;
+            if(hints.enabled){
+                if(op==Op::MakeVS)return programs.make<IDirect3DVertexShader9>(objects,d,code,in.n,out.obj);
+                return programs.make<IDirect3DPixelShader9>(objects,d,code,in.n,out.obj);
+            }
             if(op==Op::MakeVS)return give<IDirect3DVertexShader9>(Kind::VS,[&](auto p){return d->CreateVertexShader(code,p);});
             return give<IDirect3DPixelShader9>(Kind::PS,[&](auto p){return d->CreatePixelShader(code,p);});
         }
         case Op::ReadShader:{
-            auto& obj=objects.require(a[0]);auto& n=out.v[0];n=replyBytes;
-            if(obj.info.kind==Kind::VS)return obj.as<IDirect3DVertexShader9>()->GetFunction(out.data,&n);
-            if(obj.info.kind==Kind::PS)return obj.as<IDirect3DPixelShader9>()->GetFunction(out.data,&n);
-            return bad;
+            auto& obj=objects.require(a[0]);
+            return readExact<Byte>(out,[&](Byte* p,UINT* n){
+                if(obj.info.kind==Kind::VS)return obj.as<IDirect3DVertexShader9>()->GetFunction(p,n);
+                if(obj.info.kind==Kind::PS)return obj.as<IDirect3DPixelShader9>()->GetFunction(p,n);
+                return bad;
+            });
         }
         case Op::ReadDecl:{
-            auto& n=out.v[0];n=replyBytes/sizeof(D3DVERTEXELEMENT9);
-            return objects.get<IDirect3DVertexDeclaration9>(a[0],Kind::Decl)->GetDeclaration((D3DVERTEXELEMENT9*)out.data,&n);
+            auto decl=objects.get<IDirect3DVertexDeclaration9>(a[0],Kind::Decl);
+            return readExact<D3DVERTEXELEMENT9>(out,[&](auto p,UINT* n){return decl->GetDeclaration(p,n);});
         }
         case Op::MakeQuery:if(a[1])return d->CreateQuery(D3DQUERYTYPE(a[0]),nullptr);
             return give<IDirect3DQuery9>(Kind::Query,[&](auto p){return d->CreateQuery(D3DQUERYTYPE(a[0]),p);});
         case Op::MakeState:return give<IDirect3DStateBlock9>(Kind::Block,[&](auto p){return d->CreateStateBlock(D3DSTATEBLOCKTYPE(a[0]),p);});
-        case Op::BeginState:return d->BeginStateBlock();
-        case Op::EndState:return give<IDirect3DStateBlock9>(Kind::Block,[&](auto p){return d->EndStateBlock(p);});
+        case Op::BeginState:return transition(d->BeginStateBlock(),hints.recording,true);
+        case Op::EndState:return give<IDirect3DStateBlock9>(Kind::Block,[&](auto p){return transition(d->EndStateBlock(p),hints.recording,false);});
         case Op::Apply:return objects.get<IDirect3DStateBlock9>(a[0],Kind::Block)->Apply();
         case Op::Capture:return objects.get<IDirect3DStateBlock9>(a[0],Kind::Block)->Capture();
         case Op::Level:{
@@ -191,18 +266,26 @@ class Renderer {
                 auto hr=give<IDirect3DSurface9>(Kind::Surface,[&](auto p){
                     return r.as<IDirect3DTexture9>()->GetSurfaceLevel(a[1],p);});
                 if(demand&&SUCCEEDED(hr))demand->child(a[0],a[1],out.obj.id);
+                if(hints.enabled&&SUCCEEDED(hr))hints.child(a[0],a[1],out.obj.id);
+                if(SUCCEEDED(hr)&&a[3]&&a[1]==1)remainingLevels(r);
                 return hr;
             }
             return bad;
         }
         case Op::Lock:{
             if(demand)demand->access(a[0],d,false);
-            auto hr=transfer.lock(a,in.ptr,in.n,out);
+            bool full=false;
+            auto hr=transfer.lock(a,in.ptr,in.n,out,full);
             if(demand&&SUCCEEDED(hr))demand->upload(a,true);
+            if(hints.enabled&&SUCCEEDED(hr))hints.lock(a,out.value<LockInfo>().bytes,full);
             return hr;
         }
         case Op::Unlock:{
             auto hr=transfer.unlock(a);
+            if(hints.enabled){
+                hints.unlock(a,hr);
+                if(hr==D3D_OK)redraw.uploaded(d,a[0]);
+            }
             if(demand){
                 if(SUCCEEDED(hr))demand->upload(a,false);
                 else demand->access(a[0],d,true);
@@ -213,8 +296,12 @@ class Renderer {
             auto& r=objects.require(a[0]);
             auto copy=[&](auto p)->HRESULT {
                 void* ptr=nullptr;
-                HRESULT hr=p->Lock(a[1],in.n,&ptr,a[2]);if(FAILED(hr))return hr;
-                memcpy(ptr,in.ptr,in.n);stats.upload+=in.n;return p->Unlock();
+                HRESULT hr=p->Lock(a[1],in.n,&ptr,a[2]);
+                if(SUCCEEDED(hr)){
+                    memcpy(ptr,in.ptr,in.n);stats.upload+=in.n;hr=p->Unlock();
+                }
+                if(hints.enabled)hints.upload(r,a,in.n,hr);
+                return hr;
             };
             if(!in.n)return bad;
             if(r.info.kind==Kind::Vertex && Wide(a[1])+in.n<=r.info.vertex.Size)return copy(r.as<IDirect3DVertexBuffer9>());
@@ -261,13 +348,27 @@ class Renderer {
         default:return bad;
         }
     }
+    template<class Draw> HRESULT submit(bool indexed,Draw f){
+        ++stats.draws;
+        if(redraw.any()&&!hints.recording&&hints.scene)return redraw.draw(d,indexed,f);
+        return f();
+    }
     HRESULT execute(const Packet& packet,Input in){
+        transfer.beforeDevice();
         auto op=packet.op;auto& a=packet.args;
         if(op==Op::Init||op==Op::Reset||op==Op::Apply||op==Op::BeginState||op==Op::EndState||op==Op::Present)
             wire.primary=0;
         if(op==Op::Init)return init(a,*in.get<Options>(),false);
         if(op==Op::Quit){stopping=true;return S_OK;}
         if(!d)return D3DERR_DEVICELOST;
+        if(hints.enabled&&op<=Op::Fill){
+            if(op>=Op::MakeState&&op<=Op::Apply){programs.state();redraw.forget();}
+            if(op>=Op::Priority&&op<=Op::Dirty)hints.ignore(a[0]);
+            else if(op==Op::SurfaceUpdate||op==Op::Stretch||op==Op::CopyRT){
+                hints.ignore(a[0]);hints.ignore(a[1]);
+            }else if(op==Op::Fill)hints.ignore(a[0]);
+            else if(op==Op::Front)hints.ignore(a[1]);
+        }
         if(demand){
             if(op>=Op::MakeState&&op<=Op::Apply)demand->stateBlock();
             // Any external mutations, managed-resource priority/LOD, explicit
@@ -287,7 +388,14 @@ class Renderer {
         case Op::Display:return d->GetDisplayMode(a[0],&out.value<D3DDISPLAYMODE>());
         case Op::Raster:return d->GetRasterStatus(a[0],&out.value<D3DRASTER_STATUS>());
         case Op::Available:out.v[0]=d->GetAvailableTextureMem();return S_OK;
-        case Op::Evict:return d->EvictManagedResources();
+        case Op::Evict:{
+            auto hr=d->EvictManagedResources();
+            if(hints.enabled){
+                if(hr==D3D_OK){redraw.evicted();hints.evicted();}
+                else{redraw.reset();hints.cancel();}
+            }
+            return hr;
+        }
         case Op::Cursor:return d->SetCursorProperties(a[0],a[1],surface(a[2]));
         case Op::Show:out.v[0]=d->ShowCursor(a[0]);return S_OK;
         case Op::Move:d->SetCursorPosition(int(a[0]),int(a[1]),a[2]);return S_OK;
@@ -316,8 +424,8 @@ class Renderer {
         }
         case Op::DS:return d->SetDepthStencilSurface(surface(a[0]));
         case Op::GetDS:return give<IDirect3DSurface9>(Kind::Surface,[&](auto p){return d->GetDepthStencilSurface(p);});
-        case Op::Begin:return d->BeginScene();
-        case Op::End:return d->EndScene();
+        case Op::Begin:return transition(d->BeginScene(),hints.scene,true);
+        case Op::End:return transition(d->EndScene(),hints.scene,false);
         case Op::Clear:return d->Clear(a[0],a[0]?in.get<D3DRECT>(a[0]):nullptr,a[1],a[2],real(a[3]),a[4]);
         case Op::Transform:return d->SetTransform(D3DTRANSFORMSTATETYPE(a[0]),in.get<D3DMATRIX>());
         case Op::GetTransform:return d->GetTransform(D3DTRANSFORMSTATETYPE(a[0]),&out.value<D3DMATRIX>());
@@ -336,7 +444,12 @@ class Renderer {
         case Op::GetState:return d->GetRenderState(D3DRENDERSTATETYPE(a[0]),&dw);
         case Op::Clip:return d->SetClipStatus(in.get<D3DCLIPSTATUS9>());
         case Op::GetClip:return d->GetClipStatus(&out.value<D3DCLIPSTATUS9>());
-        case Op::Texture:return demand?demand->bind(d,a[0],a[1]):d->SetTexture(a[0],objects.tex(a[1]));
+        case Op::Texture:{
+            if(demand)return demand->bind(d,a[0],a[1]);
+            auto hr=d->SetTexture(a[0],objects.tex(a[1],true));
+            if(hints.enabled&&!hints.recording&&hr==D3D_OK)redraw.bound(a[0],a[1]);
+            return hr;
+        }
         case Op::GetTexture:{
             IDirect3DBaseTexture9* t=nullptr;auto hr=d->GetTexture(a[0],&t);
             return FAILED(hr)?hr:objects.publish(t,Objects::textureKind(t),out.obj);
@@ -352,36 +465,39 @@ class Renderer {
         case Op::GetCurrentPalette:return d->GetCurrentTexturePalette(&out.value<UINT>());
         case Op::Scissor:return d->SetScissorRect(in.get<RECT>());
         case Op::GetScissor:return d->GetScissorRect(&out.value<RECT>());
-        case Op::SW:return d->SetSoftwareVertexProcessing(a[0]);
+        case Op::SW:
+            if(hints.enabled)programs.flush();
+            return d->SetSoftwareVertexProcessing(a[0]);
         case Op::GetSW:out.v[0]=d->GetSoftwareVertexProcessing();return S_OK;
         case Op::NPatch:return d->SetNPatchMode(real(a[0]));
         case Op::GetNPatch:out.v[0]=bits(d->GetNPatchMode());return S_OK;
-        case Op::Draw:++stats.draws;return d->DrawPrimitive(D3DPRIMITIVETYPE(a[0]),a[1],a[2]);
-        case Op::Indexed:++stats.draws;return d->DrawIndexedPrimitive(D3DPRIMITIVETYPE(a[0]),INT(a[1]),a[2],a[3],a[4],a[5]);
+        case Op::Draw:return submit(false,[&](){return d->DrawPrimitive(D3DPRIMITIVETYPE(a[0]),a[1],a[2]);});
+        case Op::Indexed:return submit(true,[&](){return d->DrawIndexedPrimitive(D3DPRIMITIVETYPE(a[0]),INT(a[1]),a[2],a[3],a[4],a[5]);});
         case Op::UP:
             if(Wide(vertices(D3DPRIMITIVETYPE(a[0]),a[1]))*a[2]!=in.n||!in.n)return bad;
-            ++stats.draws;return d->DrawPrimitiveUP(D3DPRIMITIVETYPE(a[0]),a[1],in.ptr,a[2]);
+            return submit(false,[&](){return d->DrawPrimitiveUP(D3DPRIMITIVETYPE(a[0]),a[1],in.ptr,a[2]);});
         case Op::IndexedUP:{
             U n=vertices(D3DPRIMITIVETYPE(a[0]),a[3])*(a[4]==D3DFMT_INDEX16?2:4);
             if(!n||a[1]+Wide(a[2])>batchBytes || aligned(n)+(a[1]+Wide(a[2]))*a[5]!=in.n)return bad;
-            ++stats.draws;
-            return d->DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE(a[0]),a[1],a[2],a[3],in.ptr,D3DFORMAT(a[4]),in.ptr+aligned(n),a[5]);
+            return submit(false,[&](){return d->DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE(a[0]),a[1],a[2],a[3],in.ptr,D3DFORMAT(a[4]),in.ptr+aligned(n),a[5]);});
         }
-        case Op::Process:return d->ProcessVertices(a[0],a[1],a[2],objects.get<IDirect3DVertexBuffer9>(a[3],Kind::Vertex),
+        case Op::Process:
+            if(hints.enabled)hints.ignore(a[3]);
+            return d->ProcessVertices(a[0],a[1],a[2],objects.get<IDirect3DVertexBuffer9>(a[3],Kind::Vertex),
             objects.get<IDirect3DVertexDeclaration9>(a[4],Kind::Decl,true),a[5]);
         case Op::Decl:return d->SetVertexDeclaration(objects.get<IDirect3DVertexDeclaration9>(a[0],Kind::Decl,true));
         case Op::GetDecl:return give<IDirect3DVertexDeclaration9>(Kind::Decl,[&](auto p){return d->GetVertexDeclaration(p);});
         case Op::FVF:return d->SetFVF(a[0]);
         case Op::GetFVF:return d->GetFVF(&dw);
-        case Op::VS:return d->SetVertexShader(objects.get<IDirect3DVertexShader9>(a[0],Kind::VS,true));
+        case Op::VS:if(hints.enabled)programs.bound(a[0]);return d->SetVertexShader(objects.get<IDirect3DVertexShader9>(a[0],Kind::VS,true));
         case Op::GetVS:return give<IDirect3DVertexShader9>(Kind::VS,[&](auto p){return d->GetVertexShader(p);});
-        case Op::PS:return d->SetPixelShader(objects.get<IDirect3DPixelShader9>(a[0],Kind::PS,true));
+        case Op::PS:if(hints.enabled)programs.bound(a[0]);return d->SetPixelShader(objects.get<IDirect3DPixelShader9>(a[0],Kind::PS,true));
         case Op::GetPS:return give<IDirect3DPixelShader9>(Kind::PS,[&](auto p){return d->GetPixelShader(p);});
-        case Op::Stream:return d->SetStreamSource(a[0],objects.get<IDirect3DVertexBuffer9>(a[1],Kind::Vertex,true),a[2],a[3]);
+        case Op::Stream:return d->SetStreamSource(a[0],objects.get<IDirect3DVertexBuffer9>(a[1],Kind::Vertex,true,hints.enabled),a[2],a[3]);
         case Op::GetStream:return give<IDirect3DVertexBuffer9>(Kind::Vertex,[&](auto p){return d->GetStreamSource(a[0],p,&out.v[0],&out.v[1]);});
         case Op::Frequency:return d->SetStreamSourceFreq(a[0],a[1]);
         case Op::GetFrequency:return d->GetStreamSourceFreq(a[0],&out.value<UINT>());
-        case Op::Indices:return d->SetIndices(objects.get<IDirect3DIndexBuffer9>(a[0],Kind::Index,true));
+        case Op::Indices:return d->SetIndices(objects.get<IDirect3DIndexBuffer9>(a[0],Kind::Index,true,hints.enabled));
         case Op::GetIndices:return give<IDirect3DIndexBuffer9>(Kind::Index,[&](auto p){return d->GetIndices(p);});
         case Op::Stats:out.value<Counters>()=stats;return S_OK;
         default:break;
@@ -406,6 +522,9 @@ class Renderer {
     }
     void report(){
         lastReport=GetTickCount();
+        if(hints.enabled){programs.report(log);redraw.report(log);}
+        hints.report(log,programs.hits(),redraw.redraws(),redraw.peakMiB(),redraw.mode(),
+            transfer.initialWrites(),transfer.initialBytes());
         if(demand)demand->report();
         else if(bypass)log.say("hd bypass regular textures");
         if(wire.debug)log.say("queries normal=%llu flush=%llu occlusion=%llu ready=%llu",ordinary,forced,occlusion,available);
@@ -416,6 +535,7 @@ class Renderer {
     }
 public:
     Renderer(Shared& s,void* arena,Log& l,Backend& api):wire(s),out(s.result),stats(s.metrics),log(l),backend(api),objects(stats),transfer(arena,objects,l,s.debug>1){}
+    void enableHints(){hints.enabled=true;}
     void enableDemand(){
         try{
             auto hd=std::make_unique<hd::Demand>(objects,log);
@@ -425,24 +545,27 @@ public:
         bypass=!demand;
     }
     bool batch(){
-        U n=wire.batchSize;
-        if(n>batchBytes||n==0)return false;
+        const U offset=wire.offset,n=wire.batchSize;
+        if((offset!=0&&offset!=laneBytes)||!n||n>batchBytes-offset)return false;
+        const auto commands=wire.commands+offset;
+        if(wire.capture)wire.clock={ticks(),0,0};
         ++stats.batches;
-        if(demand)demand->begin(wire.commands,n);
+        if(hints.enabled)hints.beginBatch(wire.submitted);
+        if(demand)demand->begin(commands,n);
         for(U at=0;at<n;){
             if(n-at<sizeof(Packet))return false;
-            Packet p;memcpy(&p,wire.commands+at,sizeof(p));at+=sizeof(Packet);
+            Packet p;memcpy(&p,commands+at,sizeof(p));at+=sizeof(Packet);
             U code=U(p.op);
             if(code>=U(Op::Count)||p.bytes>n-at||aligned(p.bytes)>n-at)return false;
-            Input in{wire.commands+at,p.bytes};at+=aligned(p.bytes);
-            stats.lastOp=code;++stats.calls;auto times=++counts[code];
-            if(wire.debug && times==1)log.say("first op=%u arg=%x,%x,%x bytes=%u",code,p.args[0],p.args[1],p.args[2],in.n);
+            Input in{commands+at,p.bytes};at+=aligned(p.bytes);
+            stats.lastOp=code;++stats.calls;
+            if(wire.debug && ++counts[code]==1)log.say("first op=%u arg=%x,%x,%x bytes=%u",code,p.args[0],p.args[1],p.args[2],in.n);
             out.obj.id=0;
             try{out.hr=execute(p,in);}
             catch(HRESULT hr){out.hr=hr;}
             catch(const std::bad_alloc&){out.hr=E_OUTOFMEMORY;}
             stats.lastHR=out.hr;
-            if(FAILED(out.hr))wire.primary=0;
+            if(FAILED(out.hr)){wire.primary=0;if(hints.enabled)redraw.failed(out.hr);}
             if(FAILED(out.hr)&&out.hr!=D3DERR_NOTFOUND&&out.hr!=D3DERR_WASSTILLDRAWING){
                 ++stats.failed;
                 if(++failed[code]<=6)log.say("failed op=%u hr=%08lx args=%x,%x,%x,%x,%x,%x,%x size=%u",
@@ -450,14 +573,28 @@ public:
             }
             if(stopping)break;
         }
+        if(hints.enabled)hints.endBatch(!wire.loading&&stats.lastOp==U(Op::Result)&&
+            !transfer.busy()&&out.hr==D3D_OK);
+        if(wire.capture)wire.clock.end=ticks();
         wire.complete=wire.serial;return true;
     }
-    void idle(){if(demand&&!stopping)demand->idle(d);}
+    void idle(){
+        if(stopping)return;
+        if(demand)demand->idle(d);
+        else if(hints.enabled)hints.acknowledged();
+    }
     bool running()const{return !stopping;}
+    bool waitingForGap()const{return hints.waitingForGap();}
+    void grace(){hints.timeout();}
+    bool canHint()const{
+        return hints.work()||(d&&hints.enabled&&!hints.recording&&!transfer.busy()&&redraw.canPrepare());
+    }
+    void hint(){if(hints.work())hints.idle(d);else redraw.prepareSlot(d);}
     ~Renderer(){
+        transfer.beforeDevice();
         log.finish();
         if(demand)demand->finish();
-        report();demand.reset();transfer.clear();objects.clear();if(d)d->Release();if(root)root->Release();if(helper)DestroyWindow(helper);
+        redraw.reset();report();programs.flush();demand.reset();transfer.clear();objects.clear();if(d)d->Release();if(root)root->Release();if(helper)DestroyWindow(helper);
         if(stopping)log.confirm(GetCurrentProcessId());
         log.say("closed");
     }
@@ -487,18 +624,36 @@ int serve(int argc,wchar_t** argv){
     if(!api.select(useVk,log))return 10;
     Renderer render(wire,pool.p,log,api);
     if(useHd)render.enableDemand();
+    else if(!useVk&&wire.warmup==1)render.enableHints();
     log.background();
     if(!SetEvent(h[3]))return 6;
     // Per-device cancellation outranks a stale batch, even if the client
     // process remains alive and starts another renderer.
     HANDLE events[]={h[5],h[4],h[2]};
+    LARGE_INTEGER hz{};QueryPerformanceFrequency(&hz);
+    const auto window=Wide(hz.QuadPart)/100000;
+    bool ready=false;
     while(render.running()){
-        DWORD r=MsgWaitForMultipleObjectsEx(3,events,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+        DWORD r=ready?WAIT_OBJECT_0+2:MsgWaitForMultipleObjectsEx(3,events,render.canHint()?0:render.waitingForGap()?1:INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
         if(r==WAIT_OBJECT_0||r==WAIT_OBJECT_0+1)break;
         if(r==WAIT_OBJECT_0+2){
-            if(!render.batch()||!SetEvent(h[3]))return 7;
-            if(WaitForSingleObject(h[5],0)!=WAIT_OBJECT_0)render.idle();
-        }else if(r!=WAIT_OBJECT_0+3)return 8;
+            if(ready){
+                auto state=WaitForMultipleObjects(2,events,FALSE,0);
+                if(state==WAIT_OBJECT_0||state==WAIT_OBJECT_0+1)break;
+                if(state!=WAIT_TIMEOUT)return 8;
+            }
+            ready=false;
+            if(!render.batch())return 7;
+            bool quick=wire.loading!=0;
+            // Offered before the answer. Never read the shared header after
+            // publishing the answer until the next request is acquired.
+            if(quick)wire.request.open();
+            if((!quick||!wire.answer.post())&&!SetEvent(h[3]))return 7;
+            if(quick)ready=wire.request.take(window);
+            else if(WaitForSingleObject(h[5],0)!=WAIT_OBJECT_0)render.idle();
+        }else if(r==WAIT_TIMEOUT&&render.waitingForGap())render.grace();
+        else if(r==WAIT_TIMEOUT&&render.canHint())render.hint();
+        else if(r!=WAIT_OBJECT_0+3)return 8;
         MSG m;while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){TranslateMessage(&m);DispatchMessageW(&m);}
     }
     return 0;

@@ -13,10 +13,14 @@ namespace L4D2Desk
         int pulsePid,pulseStep;
         DateTime pulseChanged;
 
-        bool ConfirmLaunch(bool stock,HordePlan plan,bool hotel,bool quick,string archive,bool crowd)
+        bool ConfirmLaunch(bool stock,HordePlan plan,bool hotel,bool quick,string archive,bool crowd,out int limit,out bool warmup)
         {
             var dialog=LaunchReview(stock,plan,hotel,quick,archive!=null,crowd);
-            return dialog.ShowDialog()==true;
+            var option=LogicalTreeHelper.FindLogicalNode(dialog,"LaunchWarmup") as CheckBox;
+            bool approved=dialog.ShowDialog()==true;
+            warmup=approved&&option?.IsChecked==true;
+            limit=approved&&plan==null&&dialog.Tag is int?(int)dialog.Tag:0;
+            return approved;
         }
         internal Window LaunchReview(bool stock,HordePlan plan,bool hotel,bool quick,bool vulkan,bool crowd)
         {
@@ -40,11 +44,53 @@ namespace L4D2Desk
             var place=plan!=null?plan.Start.Title:hotel?Ui.T("死亡中心 · 旅馆"):Ui.T("游戏主菜单");
             var summary=ReviewText(place+(plan!=null?Ui.T("   ·   同场预算 ")+plan.Cap+Ui.T(" 只"):"")+
                 (quick||plan?.Mode==3?Ui.T("   ·   测试后自动退出"):"")+(vulkan?Ui.T("   ·   启动前自检"):""),"Sub",14);
-            summary.Margin=new Thickness(0,7,0,16);list.Children.Add(summary);
-            var caution=MetricBand(ReviewText(Ui.T("本局使用窗口模式，仅限未启用 VAC 的服务器。如需进入受 VAC 保护的服务器，请先退出游戏，等待原版组件还原后，再通过 Steam 正常启动。"),"Accent",13),"Warm");
-            caution.Padding=new Thickness(13,11,13,11);list.Children.Add(caution);
+            summary.Margin=new Thickness(0,5,0,12);list.Children.Add(summary);
+            var caution=MetricBand(ReviewText(Ui.T("本局以窗口模式运行，仅限未启用 VAC 的服务器。进入受 VAC 保护的服务器前，请退出游戏，等原版文件还原后再通过 Steam 启动。"),"Accent",13),"Warm");
+            caution.Padding=new Thickness(13,9,13,9);list.Children.Add(caution);
+            if(plan==null)
+            {
+                var block=MetricBand(new DockPanel(),"Base");
+                block.Margin=new Thickness(0,11,0,0);
+                block.Padding=new Thickness(13,9,13,9);
+                var area=(DockPanel)block.Child;
+                var limits=RenderBridge.FrameLimits;
+                var choice=Place(area,new ComboBox{Name="LaunchFrameLimit",Width=141,VerticalAlignment=VerticalAlignment.Center,
+                    Margin=new Thickness(14,0,0,0),ItemsSource=limits.Select(n=>n==0?Ui.T("跟随游戏"):n+" FPS").ToArray(),
+                    SelectedIndex=0},Dock.Right);
+                AutomationProperties.SetName(choice,Ui.T("本局帧率上限"));
+                var explain=new StackPanel();
+                explain.Children.Add(MetricText(Ui.T("本局帧率上限"),"Ink",14,true));
+                var hint=ReviewText(Ui.T("帧率反复骤降时，可以先试 60 FPS。"),"Sub",12.5);
+                hint.Margin=new Thickness(0,3,0,0);
+                explain.Children.Add(hint);area.Children.Add(explain);
+                dialog.Tag=0;
+                choice.SelectionChanged+=delegate{
+                    int selected=choice.SelectedIndex;
+                    play.IsEnabled=selected>=0&&selected<limits.Count;
+                    dialog.Tag=play.IsEnabled?limits[selected]:0;
+                    hint.Text=selected<=0?Ui.T("帧率反复骤降时，可以先试 60 FPS。"):Ui.T("仅这次启动使用，不改 Steam 启动项。");
+                };
+                list.Children.Add(block);
+            }
+            if(!stock&&!vulkan&&!UseTexture)
+            {
+                var content=new StackPanel();
+                content.Children.Add(MetricText(Ui.T("场景预热   ·   仅本局"),"Ink",14,true));
+                var detail=ReviewText(Ui.T("加载时准备贴图和模型，换图时减少重复上传。可能多占内存和显存。"),"Sub",12.5);
+                detail.Name="LaunchWarmDetail";
+                detail.Margin=new Thickness(0,3,0,0);
+                content.Children.Add(detail);
+                var toggle=new CheckBox{Name="LaunchWarmup",IsChecked=false,Content=content,
+                    VerticalContentAlignment=VerticalAlignment.Center,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+                AutomationProperties.SetName(toggle,Ui.T("场景预热   ·   仅本局"));
+                AutomationProperties.SetHelpText(toggle,detail.Text);
+                var band=MetricBand(toggle,"Base");
+                band.Margin=new Thickness(0,9,0,0);
+                band.Padding=new Thickness(13,9,13,9);
+                list.Children.Add(band);
+            }
             Action<string,string> row=(title,text)=>{
-                var label=MetricText(title,"Ink",14,true);label.Margin=new Thickness(0,15,0,4);list.Children.Add(label);
+                var label=MetricText(title,"Ink",14,true);label.Margin=new Thickness(0,12,0,4);list.Children.Add(label);
                 list.Children.Add(ReviewText(text,"Sub",13));
             };
             if(plan!=null)row(Ui.T("尸潮规则"),(plan.Mode==1?Ui.T("调低过高的导演上限，不刷怪、不清场。换图后守护结束。"):
@@ -54,12 +100,23 @@ namespace L4D2Desk
             bool rememberTexture=ChoicesSaved&&!stock&&UseTexture;
             if(crowd)row(rememberBoost?Ui.T("大尸潮增强   ·   已记住"):Ui.T("大尸潮增强   ·   仅本局"),Ui.T("骨骼池扩至 4 MiB，默认线程栈扩至 2 MiB。")+Ui.Gap+
                 (plan?.Dense==true?Ui.T("确认两项生效后才运行脚本。"):plan==null?Ui.T("不改变刷怪量。"):"")+Ui.Gap+Ui.T("高负载仍可能卡顿或崩溃。"));
-            if(!stock&&UseTexture)row(rememberTexture?Ui.T("高清纹理按需加载   ·   已记住"):Ui.T("高清纹理按需加载   ·   仅本局"),Ui.T("首屏加载后再回收闲置贴图。后台预取下一批原图，错过时同步补读，仍可能短暂停顿。不匹配的贴图照常加载。"));
+            if(!stock&&UseTexture)
+            {
+                row(rememberTexture?Ui.T("高清纹理按需加载   ·   已记住"):Ui.T("高清纹理按需加载   ·   仅本局"),
+                    Ui.T("首屏加载后再回收闲置贴图。后台预取下一批原图，错过时同步补读，仍可能短暂停顿。不匹配的贴图照常加载。"));
+                if(!vulkan)
+                {
+                    var note=ReviewText(Ui.T("想试场景预热？请返回关闭「高清纹理按需加载」。"),"Sub",12.5);
+                    note.Name="WarmupUnavailable";
+                    note.Margin=new Thickness(0,2,0,0);
+                    list.Children.Add(note);
+                }
+            }
             if(crowd||!stock)
             {
                 var files=stock?"left4dead2.exe":crowd?Ui.T(@"left4dead2.exe 和 bin\dxvk_d3d9.dll"):@"bin\dxvk_d3d9.dll";
                 row(Ui.T("退出后自动还原"),Ui.T("临时替换 ")+files+Ui.T(@"，原件保存在 bin\DeskRender。")+
-                    (crowd?Ui.Gap+Ui.T("客户端另用临时副本。"):"")+Ui.Gap+Ui.T("异常中断后可在启动页手动还原。")+
+                    (crowd?Ui.Gap+Ui.T("客户端另用临时副本。"):"")+Ui.Gap+Ui.T("中断后可在启动页还原。")+
                     (rememberBoost||rememberTexture?Ui.Gap+Ui.T("已记住的选项下次仍会勾选，临时游戏文件照常还原。"):""));
             }
             return dialog;

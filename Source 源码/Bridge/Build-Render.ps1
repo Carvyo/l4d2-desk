@@ -33,6 +33,8 @@ if($Target -in 'All','Client'){ Invoke-NativeBuild x86 'Client.cpp' 'dxvk_d3d9.d
 if($Target -in 'All','Probe'){ Invoke-NativeBuild x86 'Probe.cpp' 'DeskProbe32.exe' '/SUBSYSTEM:CONSOLE /LARGEADDRESSAWARE d3dcompiler.lib' }
 if($IncludeTestProvider){
     Invoke-NativeBuild x64 '..\Tests\RejectedProvider.cpp' 'RejectedProvider.dll' '/DLL /IMPLIB:negative.lib'
+    Invoke-NativeBuild x86 '..\Tests\HintChecks.cpp' 'HintChecks32.exe' '/SUBSYSTEM:CONSOLE'
+    Invoke-NativeBuild x64 '..\Tests\HintChecks.cpp' 'HintChecks.exe' '/SUBSYSTEM:CONSOLE'
     Invoke-NativeBuild x64 '..\Tests\TextureReader.cpp' 'TextureReader64.exe' '/SUBSYSTEM:CONSOLE'
     Invoke-NativeBuild x86 '..\Tests\WriteQueue.cpp' 'WriteQueue32.exe' '/SUBSYSTEM:CONSOLE'
     Invoke-NativeBuild x64 '..\Tests\WriteQueue.cpp' 'WriteQueue64.exe' '/SUBSYSTEM:CONSOLE'

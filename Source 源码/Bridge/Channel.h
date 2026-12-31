@@ -1,6 +1,7 @@
 #pragma once
 #include "Protocol.h"
 #include "FrameMetrics.h"
+#include <bitset>
 #include "RenderState.h"
 #include <shellapi.h>
 #include <processthreadsapi.h>
@@ -28,11 +29,29 @@ class Channel {
     Handle command,answer,shared,arena,child,cancel;
     Mapping view;
     Shared* wire=nullptr;
-    U used=0;
+    static constexpr U chunkDraws=96;
+    U used=0,offset=0,untilKick=chunkDraws;
+    bool pending=false;
+    Wide returned=0,kickCost=0;
     bool broken=false;
     StateShadow states;
     CooperativeStatus deviceTest;
     Wide failures=0;
+    Wide lastLoad=0,openings=0,immediate=0,fastAnswers=0;
+    U streak=0,dry=0,backoff=0;
+    bool burst=false;
+    bool multi=false;
+    // Only a burst of at least nine short resource exchanges qualifies.
+    // Never spin on Present, draws, queries or an outstanding replay lane.
+    bool loading(Op reason,Wide start){
+        if(backoff){--backoff;return false;}
+        if(!multi||used>4096||(reason!=Op::Level&&reason!=Op::Lock&&reason!=Op::MakeTex&&reason!=Op::MakeCube)){
+            streak=0;return false;
+        }
+        if(start-lastLoad>timing.hz/5000)streak=0;
+        if(streak<8){++streak;return false;}
+        return true;
+    }
     struct Poll { U id=0,value=0;bool ready=false; };
     // Non-owning, direct mapped slots. A collision only costs a cache hit.
     std::array<Poll,128> polls{};
@@ -77,33 +96,102 @@ class Channel {
         log.say("connection stopped wait=%lu exit=%lu serial=%u complete=%u",r,code,wire->serial,wire->complete);
         return disconnect();
     }
-    bool flush(Op reason=Op::Count){
-        if(broken||!wire)return false;
-        if(!used)return true;
-        wire->batchSize=used;used=0;++wire->serial;
-        auto start=ticks();
-        if(!SetEvent(command))return disconnect();
-        if(!wait(12000))return false;
-        auto end=ticks();
-        timing.sync(reason,end-start);
+    // One producer under gate, one device thread, one outstanding command.
+    // After publishing a prefix, only the other lane belongs to the producer.
+    // A handoff or the original event returns the single result. Open the
+    // answer slot before sending, and consume it before the next command.
+    // Never poll a plain serial or overwrite a header while outstanding.
+    bool publish(Wide start,bool quick=false){
+        if(timing.activity&&!timing.detail.sent)timing.detail.sent=start;
+        wire->submitted=start;
+        wire->offset=offset;wire->batchSize=used;++wire->serial;
+        used=0;untilKick=chunkDraws;
+        wire->loading=U(quick);
+        if(quick){wire->answer.open();++openings;}
+        const bool delivered=burst&&wire->request.post();
+        if(delivered)++immediate;
+        burst=quick;
+        return delivered||SetEvent(command)||disconnect();
+    }
+    bool observe(bool partial){
         const bool error=wire->metrics.failed!=failures || FAILED(wire->result.hr);
         failures=wire->metrics.failed;
-        confirmed=error?0:wire->primary;
-        if(error){deviceTest.clear();states.clear();}
-        if(error||reason==Op::Reset||reason==Op::Init)polls.fill({});
+        if(error){
+            confirmed=0;deviceTest.clear();states.clear();polls.fill({});
+        }else if(!partial){
+            // A queued RT change in the other lane must survive an old answer.
+            confirmed=wire->primary;
+        }
+        return !error;
+    }
+    bool collect(bool poll){
+        if(!pending)return true;
+        const auto start=ticks();
+        if(poll){
+            const auto status=WaitForSingleObject(answer,0);
+            if(status==WAIT_TIMEOUT)return true; // keep recording in this lane
+            if(status!=WAIT_OBJECT_0||wire->complete!=wire->serial)return disconnect();
+        }else if(!wait(12000))return false;
+        auto blocked=kickCost+(ticks()-start);
+        timing.sync(Op::Count,blocked);
+        if(wire->capture)timing.detail.batch(wire->clock,Op::Count,blocked,returned,start);
+        pending=false;
+        observe(true);
+        return true;
+    }
+    bool kick(){
+        // Never split a single packet. Big one-shot uploads still have the
+        // original 2 MiB available, and small scenes keep the single exchange.
+        if(used>laneBytes){untilKick=chunkDraws;return true;}
+        if(!collect(true))return false;
+        if(pending){untilKick=chunkDraws/4;return true;}
+        const auto start=ticks();
+        if(!publish(start))return false;
+        offset=laneBytes-offset;
+        returned=ticks();kickCost=returned-start;pending=true;
+        return true;
+    }
+    bool flush(Op reason=Op::Count){
+        if(broken||!wire||!collect(false))return false;
+        if(!used){offset=0;return true;}
+        auto start=ticks();
+        bool quick=loading(reason,start);
+        if(!publish(start,quick))return false;
+        if(quick&&wire->answer.take(timing.hz/100000)){
+            if(wire->complete!=wire->serial)return disconnect();
+            ++fastAnswers;dry=0;
+        }else{
+            if(quick&&++dry>=32){
+                dry=streak=0;
+                backoff=256;
+            }
+            if(!wait(12000))return false;
+        }
+        auto end=ticks();
+        lastLoad=end;
+        offset=0;
+        timing.sync(reason,end-start);
+        if(wire->capture){
+            timing.detail.batch(wire->clock,reason,end-start,0,0);
+            if(timing.activity&&reason==Op::Present&&SUCCEEDED(wire->result.hr))
+                timing.progress(wire->metrics,wire->preparation,openings,fastAnswers);
+        }
+        const bool ok=observe(false);
+        if(reason==Op::Reset||reason==Op::Init)polls.fill({});
         else if(reason==Op::Present)for(auto& slot:polls)if(slot.ready)slot={};
         if(reason==Op::Present||reason==Op::Reset||reason==Op::Init)deviceTest.clear();
-        if(reason==Op::Test && !error && wire->result.hr==D3D_OK)deviceTest.success=end;
+        if(reason==Op::Test && ok && wire->result.hr==D3D_OK)deviceTest.success=end;
         states.transition(reason,wire->result.hr);
         if(reason==Op::Present&&SUCCEEDED(wire->result.hr))timing.finish(log,end);
         if(reason==Op::Reset&&SUCCEEDED(wire->result.hr)){timing.reset();log.resetPerf();}
         return true;
     }
-    bool push(Op op,Args a,const void* bytes,U size){
+    bool push(Op op,const Args& a,const void* bytes,U size){
         if(broken||!wire||size>batchBytes-sizeof(Packet)||(size&&!bytes))return false;
         U span=sizeof(Packet)+aligned(size);
-        if(used+span>batchBytes && !flush())return false;
-        auto w=wire->commands+used;
+        // Both a pending prefix and a nonzero write offset constrain the lane.
+        if(used+span>((pending||offset)?laneBytes:batchBytes)&&!flush())return false;
+        auto w=wire->commands+offset+used;
         Packet p{op,size,a};
         memcpy(w,&p,sizeof(p));if(size)memcpy(w+sizeof(p),bytes,size);
         used+=span;return true;
@@ -111,6 +199,20 @@ class Channel {
 public:
     using Guard=std::unique_lock<std::recursive_mutex>;
     Guard hold(){return Guard(gate);}
+    // Only the single, still-unpublished Unlock for this exact view may
+    // be folded into its successor. Never cross a draw, query or handoff.
+    bool lastUnlock(U id)const{
+        if(broken||!wire||pending||offset||used!=sizeof(Packet))return false;
+        Packet p;
+        memcpy(&p,wire->commands,sizeof(p));
+        return p.op==Op::Unlock&&!p.bytes&&p.args[0]==id&&!p.args[1]&&!p.args[2]&&!p.args[3];
+    }
+    bool reopen(U id){
+        if(!lastUnlock(id))return false;
+        used=0;
+        return true;
+    }
+    bool preloadActive()const{return wire&&wire->warmup;}
     HANDLE arenaHandle() const{return arena.h;}
     Log log;
     FrameMetrics timing;
@@ -139,7 +241,14 @@ public:
         wire->debug=option(L"-desk-maps")?2:(option(L"-desk-trace")?1:0);
         trace=wire->debug>1;
         timing.trace=wire->debug!=0;
-        if(option(L"-desk-frames"))timing.record(dir);
+        if(option(L"-desk-frames"))timing.record(dir,option(L"-desk-replay"),option(L"-desk-activity"));
+        wire->capture=timing.extended;
+        // No spinning for HD streaming, small CPU sets or diagnostic tracing.
+        DWORD_PTR affinity=0,system=0;
+        multi=!option(L"-desk-hd")&&!wire->debug&&
+            GetProcessAffinityMask(GetCurrentProcess(),&affinity,&system)&&
+            std::bitset<sizeof(DWORD_PTR)*8>(affinity).count()>=4;
+        wire->warmup=option(L"-desk-warmup")&&!option(L"-desk-vulkan")&&!option(L"-desk-hd");
         Attributes attrs;
         if(!attrs.init(handles,sizeof(handles)))return false;
         std::wstring line=L"\""+path+L"\" --desk-child";
@@ -163,8 +272,9 @@ public:
         log.background(timing.file.h!=nullptr);
         return true;
     }
-    HRESULT post(Op op,Args args={},const void* bytes=nullptr,U size=0){
-        auto lk=hold();
+protected:
+    // Called with gate held, including through Session's resource bindings.
+    HRESULT queue(Op op,const Args& args,const void* bytes=nullptr,U size=0){
         if(broken||!wire)return D3DERR_DEVICELOST;
         if(op==Op::Release||op==Op::Issue){
             auto& slot=polls[args[0]%polls.size()];
@@ -173,9 +283,14 @@ public:
         if(states.redundant(op,args)){++timing.skipped;return D3D_OK;}
         if(push(op,args,bytes,size)){
             if((op==Op::RT&&!args[0])||op==Op::Apply||(op==Op::Release&&args[0]==confirmed))confirmed=0;
+            if((op==Op::Indexed||op==Op::Draw)&&--untilKick==0&&!kick())return D3DERR_DEVICELOST;
             return D3D_OK;
         }
         states.clear();deviceTest.clear();return D3DERR_DEVICELOST;
+    }
+public:
+    HRESULT post(Op op,Args args={},const void* bytes=nullptr,U size=0){
+        auto lk=hold();return queue(op,args,bytes,size);
     }
     HRESULT ask(Op op,Args args={},const void* bytes=nullptr,U size=0){
         auto lk=hold();
@@ -187,7 +302,7 @@ public:
     }
     HRESULT issue(U id,U flags,U type){
         auto lk=hold();
-        auto hr=post(Op::Issue,{id,flags});
+        auto hr=queue(Op::Issue,{id,flags});
         if(hr==D3D_OK&&type==D3DQUERYTYPE_OCCLUSION&&flags==D3DISSUE_END)
             polls[id%polls.size()]={id,0,false};
         return hr;
@@ -200,13 +315,13 @@ public:
             memcpy(data,&slot.value,sizeof(U));slot={};
             ++timing.skipped;++combined;return S_OK;
         }
-        U pending[pollLimit],n=0;
+        U peers[pollLimit],n=0;
         for(auto& row:polls)if(row.id&&row.id!=id&&!row.ready){
-            pending[n++]=row.id;
+            peers[n++]=row.id;
             if(n==pollLimit)break;
         }
         const auto before=failures;
-        auto hr=ask(Op::Result,{id,sizeof(U),0},pending,n*sizeof(U));
+        auto hr=ask(Op::Result,{id,sizeof(U),0},peers,n*sizeof(U));
         if(hr!=S_OK)return hr;
         auto& batch=reply().value<PollReply>();
         memcpy(data,&batch.value,sizeof(U));
@@ -236,9 +351,12 @@ public:
         auto lk=hold();return SUCCEEDED(ask(op,args))?reply().v[0]:fallback;
     }
 #ifdef DESK_CHANNEL_PROBE
+    bool sendProbe(){return !pending&&used&&used<=laneBytes&&kick()&&pending;}
+    bool takeProbe(){return pending&&collect(false);}
     bool timeoutProbe(){return !wait(25)&&WaitForSingleObject(child,0)==WAIT_OBJECT_0;}
 #endif
     ~Channel(){
+        if(openings)log.say("handoff offers=%llu requests=%llu answers=%llu",openings,immediate,fastAnswers);
         log.finish();
         // Flush the last partial trace block directly after the writer released the file.
         timing.drain(&log);

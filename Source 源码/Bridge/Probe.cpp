@@ -41,6 +41,21 @@ void localChecks(){
     for(U i=0;i<10000;++i)f->finish(quiet,now+=500);
     t=f->collect(now);
     VERIFY(t.count==FrameMetrics::capacity && t.slowCount==82 && t.slowTotal==41000);
+    Counters activity{};
+    activity.upload=20;activity.totalObjects=40;activity.readback=30;
+    f->progress(activity,{2,3,17,4},20,19);
+    activity.upload+=12;activity.totalObjects+=3;activity.readback+=6;
+    f->progress(activity,{2,5,19,5},60,25);
+    VERIFY(f->diff.upload==12&&f->diff.readback==6&&f->diff.objects==3);
+    VERIFY(f->diff.offered==40&&f->diff.answers==6&&f->diff.prep.images==0&&
+        f->diff.prep.buffers==2&&f->diff.prep.work==2&&f->diff.prep.overlap==1);
+    f->detail.batch({300,340,0},Op::MakeTex,55,0,0);
+    f->detail.batch({355,360,0},Op::Level,21,0,0);
+    f->detail.batch({380,400,0},Op::Evict,26,0,0);
+    f->detail.batch({410,415,0},Op::Present,11,0,0);
+    VERIFY(f->detail.loading==76&&f->detail.evict==26);
+    f->clear();
+    VERIFY(!f->detail.loading&&!f->detail.evict);
     CooperativeStatus status{};
     VERIFY(!status.fresh(200,1000000));
     status.success=100;
@@ -242,12 +257,39 @@ struct Bench {
         ComPtr<IDirect3DVertexShader9> vert;ComPtr<IDirect3DPixelShader9> pix;
         TRY(dev->CreateVertexShader((DWORD*)vs->GetBufferPointer(),&vert));
         TRY(dev->CreatePixelShader((DWORD*)ps->GetBufferPointer(),&pix));
-        UINT size=0;TRY(pix->GetFunction(nullptr,&size));VERIFY(size>0);
+        auto readCode=[&](auto* shader,ID3DBlob* input){
+            UINT n=0;
+            TRY(shader->GetFunction(nullptr,&n));
+            VERIFY(n==input->GetBufferSize()&&n>0);
+            std::vector<Byte> code(n+16,0xa5);
+            if(bridge){
+                UINT shortSize=n-1;
+                VERIFY(shader->GetFunction(code.data(),&shortSize)==D3DERR_MOREDATA&&shortSize==n);
+                VERIFY(std::all_of(code.begin(),code.end(),[](Byte b){return b==0xa5;}));
+            }
+            for(UINT limit:{n,n+16}){
+                TRY(shader->GetFunction(code.data(),&limit));
+                VERIFY(limit==n&&!memcmp(code.data(),input->GetBufferPointer(),n));
+                VERIFY(std::all_of(code.begin()+n,code.end(),[](Byte b){return b==0xa5;}));
+            }
+        };
+        readCode(vert.Get(),vs.Get());
+        readCode(pix.Get(),ps.Get());
         ComPtr<IDirect3DVertexDeclaration9> layout;
         D3DVERTEXELEMENT9 elems[]={{0,0,D3DDECLTYPE_FLOAT2,0,D3DDECLUSAGE_POSITION,0},
             {0,8,D3DDECLTYPE_FLOAT2,0,D3DDECLUSAGE_TEXCOORD,0},D3DDECL_END()};
         TRY(dev->CreateVertexDeclaration(elems,&layout));
         UINT cnt=0;TRY(layout->GetDeclaration(nullptr,&cnt));VERIFY(cnt==3);
+        D3DVERTEXELEMENT9 layoutCopy[4]{};
+        if(bridge){
+            UINT shortSize=2;
+            VERIFY(layout->GetDeclaration(layoutCopy,&shortSize)==D3DERR_MOREDATA&&shortSize==cnt);
+        }
+        layoutCopy[3].Offset=0x1234;
+        UINT capacity=_countof(layoutCopy);
+        TRY(layout->GetDeclaration(layoutCopy,&capacity));
+        VERIFY(capacity==cnt&&!memcmp(layoutCopy,elems,sizeof(elems))&&layoutCopy[3].Offset==0x1234);
+        puts("PASS exact shader bytecode and declaration lengths");
         ComPtr<IDirect3DTexture9> tex;
         TRY(dev->CreateTexture(32,32,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&tex,nullptr));
         D3DLOCKED_RECT lock{};
@@ -433,6 +475,10 @@ struct Bench {
         VERIFY(dev.Reset()==0);root.Reset();
     }
 };
+#include "../Tests/ReplayProbe.h"
+#include "../Tests/ProgramIdentity.h"
+#include "../Tests/RedrawProbe.h"
+#include "../Tests/FirstWrites.h"
 int wmain(int argc,wchar_t** argv){
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
     setvbuf(stdout,nullptr,_IONBF,0);
@@ -447,7 +493,37 @@ int wmain(int argc,wchar_t** argv){
         }
         HWND w=CreateWindowW(L"STATIC",L"L4D2 Desk test",WS_POPUP,0,0,320,240,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
         VERIFY(w);
-        if(argc>1&&!wcscmp(argv[1],L"--channel-test")){
+        if(argc>1&&!wcscmp(argv[1],L"--initial-test")){
+            Bench trial{};trial.start(factory(D3D_SDK_VERSION),w,info);
+            firstWrites(trial,option(L"-desk-warmup")&&!option(L"-desk-vulkan")&&!option(L"-desk-hd"));
+            trial.draw();trial.close();
+            DestroyWindow(w);FreeLibrary(lib);return 0;
+        }
+        if(argc>1&&!wcscmp(argv[1],L"--redraw-test")){
+            Bench trial{};
+            trial.start(factory(D3D_SDK_VERSION),w,info);
+            testRedraw(trial);
+            trial.close();
+            DestroyWindow(w);FreeLibrary(lib);return 0;
+        }
+        if(argc>1&&!wcscmp(argv[1],L"--warmup-test")){
+            Bench trial{};
+            trial.start(factory(D3D_SDK_VERSION),w,info);
+            testProgramIdentity(trial);
+            testWarmup(trial);
+            trial.draw();trial.close();
+            DestroyWindow(w);FreeLibrary(lib);return 0;
+        }
+        if(argc>1&&!wcscmp(argv[1],L"--replay-test")){
+            Bench trial{};
+            trial.start(factory(D3D_SDK_VERSION),w,info);
+            replayCheck(trial);
+            testViews(trial);testLevelTail(trial);testLoadBursts(trial);
+            trial.resetCheck();trial.close();
+            DestroyWindow(w);FreeLibrary(lib);return 0;
+        }
+        const bool lanes=argc>1&&!wcscmp(argv[1],L"--lanes-test");
+        if(lanes||(argc>1&&!wcscmp(argv[1],L"--channel-test"))){
             // Keep two real devices and a back-buffer reference alive during
             // cancellation. A parent-process-only shutdown would leak the first
             // device, a process-wide shutdown would also kill the second one.
@@ -462,6 +538,10 @@ int wmain(int argc,wchar_t** argv){
             TRY(device->ask(Op::Back,{0,0,D3DBACKBUFFER_TYPE_MONO}));
             const auto back=device->reply().obj;
             VERIFY(back.id&&back.implicitChain&&back.surface.Width==active.w&&back.surface.Height==active.h&&U(back.surface.Format)==active.format);
+            if(lanes){
+                orderCheck(*device,back);
+                device.reset();DestroyWindow(w);FreeLibrary(lib);return 0;
+            }
             Bench peer{};
             peer.start(factory(D3D_SDK_VERSION),w,info);
             Counters before{};DWORD peerPid=0;

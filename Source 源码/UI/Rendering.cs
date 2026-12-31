@@ -23,6 +23,12 @@ namespace L4D2Desk
         bool renderWorker,renderProbe,renderRecover,renderPolling,renderPrevious,renderFailed;
         string renderNote="",renderNoteDetail="",renderCheckIssue="";
         string vulkanArchive;
+        int launchLimit=-1;
+        bool launchWarmup;
+        ProcessorWatch processorWatch;
+        static string ProcessorAdvice(int limit)=>limit==60?
+            Ui.T("前台掉帧时，Windows 处理器性能读数也持续偏低。请检查供电和散热。"):
+            Ui.T("前台掉帧时，Windows 处理器性能读数也持续偏低。下次可试 60 FPS，并检查供电和散热。");
         int renderGeneration,renderOwner,lastPid;
         int BeginRenderTask()=>renderOwner=++renderGeneration;
         bool FinishRenderTask(int epoch,string path)
@@ -162,6 +168,7 @@ namespace L4D2Desk
                 SaveChoices();DrawBackendTitle();RefreshRender();
             };
             Fill("RenderPeriod",Ui.T("手动结束"),Ui.T("定时 30 秒"),Ui.T("定时 60 秒"));
+            Box("RenderPeriod").SelectedIndex=1;
             Box("RenderBackend").SelectionChanged+=delegate{
                 if(loadingChoices||renderWorker||renderProbe||renderRecover)return;
                 if(UseStock)Get<CheckBox>("RenderTexture").IsChecked=false;
@@ -172,7 +179,7 @@ namespace L4D2Desk
                 ClearPlot();DrawRender(new RenderSample());
                 Button("RenderCheck").Visibility=Show(!IsNative(observed));
                 renderNote=renderNoteDetail="";renderFailed=false;
-                Button("RenderPackage").Visibility=Show(UseVulkan);
+                ArchiveControls(UseVulkan&&Button("RenderPackage").IsEnabled,null);
                 if(UseStock&&Button("RenderStart").IsEnabled)
                     RenderStatus(Ui.T("原版对照已就绪"),Ui.T("使用游戏自带的 D3D9，记录地址空间和异常退出，不替换渲染文件。"));
                 RefreshRender();
@@ -184,15 +191,22 @@ namespace L4D2Desk
             Button("RenderHorde").Click+=delegate{if(Ready)Attempt(OpenHorde);};
             Button("RenderTrace").Click+=delegate{if(Ready)OpenTrace();};
             Button("RenderTextures").Click+=delegate{if(Ready)Attempt(OpenTextures);};
-            Button("RenderCompare").Click+=delegate{if(Ready)Attempt(OpenRuns);};
+            Button("RenderCompare").Click+=delegate{if(Ready)Attempt(()=>OpenRuns(null));};
+            Button("RenderClip").Click+=delegate{if(Ready&&lastClip!=null)Attempt(()=>OpenRuns(lastClip));};
             Button("RenderCapture").Click+=delegate{if(Ready)Attempt(MarkRun);};
             Button("RenderInfo").Click+=delegate{Help();};
             Button("RenderPackage").Click+=delegate{ChooseArchive();};
+            Button("RenderRelease").Click+=delegate{
+                // Only a deliberate click opens this fixed upstream page.
+                // The browser handles downloads. The package still needs verification.
+                Attempt(()=>Process.Start(new ProcessStartInfo(VulkanPackage.Release){UseShellExecute=true}));
+            };
             Button("RenderStart").Click+=delegate{LaunchRender();};
             Button("RenderRecover").Click+=delegate{RestoreRenderer();};
             Button("RenderCheck").Click+=delegate{ProbeRenderer();};
             Get<Grid>("RenderPlot").SizeChanged+=delegate{PaintHistory();};
-            Window.Closed+=delegate{renderTimer.Stop();};
+            captureFocus.Tick+=delegate{CheckCaptureFocus();};
+            Window.Closed+=delegate{renderTimer.Stop();captureFocus.Stop();processorWatch?.Dispose();};
             renderTimer.Tick+=delegate{
                 if(closed)return;
                 if(page=="Render"||renderWorker||renderPrevious)RefreshRender();
@@ -211,14 +225,35 @@ namespace L4D2Desk
             vulkanArchive=dialog.FileName;
             renderNote=renderNoteDetail="";renderFailed=false;RefreshRender();
         }
-        string SelectedArchive=>vulkanArchive??VulkanPackage.Default;
+        static string LocatedArchive(string selected)
+        {
+            var path=selected??VulkanPackage.Default;
+            return File.Exists(path)?path:null;
+        }
+        void ArchiveControls(bool visible,string located)
+        {
+            Button("RenderPackage").Visibility=Show(visible);
+            Button("RenderPackage").Content=located==null?Ui.T("选择组件包"):Ui.T("更换组件包");
+            Button("RenderRelease").Visibility=Show(visible&&located==null);
+        }
+        void ArchiveStatus(string located)
+        {
+            bool found=located!=null;
+            RenderStatus(found?Ui.T("Vulkan · 启动前将自动自检"):Ui.T("Vulkan 需要官方 DXVK 组件"),
+                found?Ui.T("已定位 ")+Path.GetFileName(located)+Ui.T("。校验通过后才会临时加载。"):
+                Ui.T("请选择 ")+VulkanPackage.Name+Ui.T("，无需解压。没有组件包时可从官方发布页获取。"),!found);
+        }
         bool ResolveBackend(out string archive)
         {
             archive=null;
             if(!UseVulkan)return true;
-            if(!File.Exists(SelectedArchive))ChooseArchive();
-            if(!File.Exists(SelectedArchive))return false;
-            archive=SelectedArchive;return true;
+            archive=LocatedArchive(vulkanArchive);
+            if(archive==null)
+            {
+                ChooseArchive();
+                archive=LocatedArchive(vulkanArchive);
+            }
+            return archive!=null;
         }
         bool UseStock=>Box("RenderBackend").SelectedIndex==2;
         string BackendName=>UseStock?Ui.T("原版 D3D9"):UseVulkan?Ui.T("64 位 Vulkan"):Ui.T("64 位 D3D9");
@@ -237,6 +272,14 @@ namespace L4D2Desk
                 Text("RenderIntro").Text=plan!=null?plan.Label+"   ·   "+plan.Start.Title+Ui.T("   ·   同场预算 ")+plan.Cap:
                     external?Ui.T("仅观察当前游戏的地址空间。"):IsNative(current)?Ui.T("保留原版渲染，记录游戏地址空间。"):
                     current.Paired?Ui.T("图形资源由独立进程处理。"):Ui.T("正在等待独立渲染进程。");
+                if(current.Paired&&!current.Vulkan&&current.Texture.Mode==0&&current.Warmup!=null)
+                {
+                    string status=current.Warmup.Summary;
+                    var intro=Text("RenderIntro");
+                    // Preserve the script name, map and limits in a horde session.
+                    if(plan==null)intro.Text=status;
+                    intro.ToolTip=current.Warmup.Details;
+                }
                 if(current.Paired&&current.Texture.Mode!=0)
                 {
                     var hd=current.Texture;
@@ -268,7 +311,8 @@ namespace L4D2Desk
         void UpdatePlayLabel()
         {
             Text("RenderPlayLabel").Text=renderWorker?Ui.T("本局记录中"):QuickTest?Ui.T("开始旅馆快测"):UseStock?Ui.T("启动原版对照"):Ui.T("启动游戏");
-            Button("RenderStart").ToolTip=QuickTest?Ui.T("先等工坊加载，再进旅馆。快测结束后游戏自动退出。"):UseStock?Ui.T("在本机启动原版 D3D9 并记录地址空间"):Ui.T("仅这次运行开启，退出后自动还原");
+            Button("RenderStart").ToolTip=(QuickTest?Ui.T("先等工坊加载，再进旅馆。快测结束后游戏自动退出。"):UseStock?Ui.T("在本机启动原版 D3D9 并记录地址空间"):Ui.T("仅这次运行开启，退出后自动还原"))+
+                "\n"+Ui.T("下一步可选择本局帧率上限。");
         }
         bool UseVulkan=>Box("RenderBackend").SelectedIndex==1;
         void AdaptRender(bool narrow,bool compact)
@@ -332,6 +376,7 @@ namespace L4D2Desk
         void ClearPlot()
         {
             sampler=null;observed=null;preferFrames=false;
+            DisplayClip(null);
             Text("RenderActiveSize").Visibility=Box("RenderPeriod").Visibility=Button("RenderCapture").Visibility=Visibility.Collapsed;
             Button("RenderStart").Visibility=Box("RenderBackend").Visibility=Box("RenderMap").Visibility=Visibility.Visible;
             lastPid=0;renderMax=0;renderHistory.Clear();lastRender=null;
@@ -413,7 +458,7 @@ namespace L4D2Desk
             DrawBackendTitle();DrawHordeStrip(sample);DrawProcessLabels(sample);
             Get<StackPanel>("RenderStats").Visibility=Show(Window.ActualHeight>=672&&!IsNative(sample));
         }
-        void RenderButtons(bool start,bool probe,bool recover)
+        void RenderButtons(bool start,bool probe,bool recover,string located=null)
         {
             bool idle=Ready&&!renderWorker&&!renderRecover&&!renderProbe;
             Button("RenderHorde").IsEnabled=Button("RenderStart").IsEnabled=Box("RenderMap").IsEnabled=start&&idle;
@@ -423,12 +468,13 @@ namespace L4D2Desk
             Get<CheckBox>("RenderPool").IsEnabled=probe&&idle;
             Get<CheckBox>("RememberRender").IsEnabled=probe&&idle;
             Get<CheckBox>("RenderTexture").IsEnabled=probe&&idle&&!UseStock;
-            Button("RenderPackage").Visibility=Show(UseVulkan&&probe&&idle);
+            ArchiveControls(UseVulkan&&probe&&idle,located);
             Button("RenderPackage").IsEnabled=probe&&idle;
             Button("RenderCheck").IsEnabled=probe&&idle;
             Button("RenderCheck").Content=renderProbe?Ui.T("自检中…"):Ui.T("渲染自检");
             Button("RenderRecover").Visibility=Show(recover);
             Button("RenderRecover").IsEnabled=idle&&recover;
+            ClipShortcut();
             UpdatePlayLabel();
             UpdateStockLaunch();
         }
@@ -442,11 +488,14 @@ namespace L4D2Desk
                 var bridge=new RenderBridge(data.Root);
                 bool pending=bridge.Pending;
                 bool check=DateTime.UtcNow>=renderNextCheck || pending!=renderPrevious;
+                var selected=vulkanArchive;
+                bool wantsVulkan=UseVulkan;
                 var state=await Task.Run(()=>{
                     var now=RenderSample.Read(bridge);
                     bool busy=now.Running||RenderBridge.Busy;
                     string issue=check&&!busy&&!pending?bridge.Check():null;
                     return new{Sample=now,Busy=busy,Steam=RenderBridge.InUse("steam"),Issue=issue,
+                        Archive=wantsVulkan&&!pending&&!busy?LocatedArchive(selected):null,
                         Script=FlightBook.LiveScriptProblem(bridge.Root,now)};
                 });
                 if(closed||!Ready||renderGeneration!=epoch||!Library.Ignore.Equals(data.Root,bridge.Root))return;
@@ -454,12 +503,15 @@ namespace L4D2Desk
                 if(state.Issue!=null){renderCheckIssue=state.Issue;renderNextCheck=DateTime.UtcNow.AddSeconds(12);}
                 renderPrevious=pending;
                 DrawRender(sample);
+                if(processorWatch!=null&&renderOwner==epoch)
+                    _=processorWatch.Sample(sample,InFront(sample.Game),renderClock.ElapsedMilliseconds);
                 string tag=sample.Tight?Ui.T("紧张"):sample.Horde!=null?(sample.Horde.Warning?Ui.T("注意"):Ui.T("尸潮")):
                     sampler!=null?Ui.T("采样"):sample.Paired?(Ui.English?"Running":"运行"):pending&&!renderWorker?Ui.T("查看"):"";
                 SetRenderTag(tag,sample.Tight);
                 bool valid=Library.Ignore.Equals(data.Root,detected)&&data.LockReason==""&&!state.Busy&&!pending&&state.Steam&&renderCheckIssue=="";
                 bool restore=pending&&!state.Busy&&!renderWorker;
-                RenderButtons(valid,!pending&&!state.Busy,restore);
+                var located=wantsVulkan==UseVulkan&&selected==vulkanArchive?state.Archive:null;
+                RenderButtons(valid,!pending&&!state.Busy,restore,located);
                 if((renderProbe||renderRecover||renderWorker) && renderOwner!=epoch)
                     RenderStatus(Ui.T("正在等待上一次操作结束"),Ui.T("完成后会重新检查当前目录。"));
                 else if(renderProbe)RenderStatus(Ui.T("正在自检"),Ui.T("比较原生和跨进程渲染画面，并检查 256 MiB 测试纹理的写入和回读。"));
@@ -471,7 +523,11 @@ namespace L4D2Desk
                     else if(sample.Pool==1||sample.Stack==1)RenderStatus(Ui.T("正在核对大尸潮增强"),Ui.T("等待确认扩容组件。720 和 780 档会在核对通过后开始。"),true);
                     else if(sample.Plan!=null)DrawHordeStatus(sample);
                     else if(!sample.Paired&&(sample.StockLab||renderWorker&&UseStock))RenderStatus(Ui.T("原版对照中"),Ui.T("记录 32 位地址空间，游戏退出后可在「稳定性记录」中查看。原版没有桥接帧率数据。"));
+                    else if(sample.Paired&&sampler?.Waiting==true)CaptureNotice();
+                    else if(sample.Paired&&processorWatch?.Seen==true)
+                        RenderStatus(Ui.T("本局曾持续掉帧"),ProcessorAdvice(launchLimit),true);
                     else if(sample.Paired&&renderWorker&&QuickTest)RenderStatus(Ui.T("旅馆快测中"),Ui.T("保持游戏在前台。测试结束时游戏会自动退出并还原原版组件。"));
+                    else if(sample.Paired&&lastClip!=null&&sampler==null)ClipStatus();
                     else if(sample.Paired)RenderStatus((sample.Vulkan?"Vulkan":"Direct3D 9")+Ui.T(" 渲染中"),sample.Performance==null?Ui.T("正在收集帧时间。退出游戏后自动还原。"):Ui.T("性能数据取最近 5 秒。退出游戏后自动还原，关闭管理器不影响还原。"));
                     else if(renderWorker||pending)RenderStatus(Ui.T("等待独立渲染进程"),Ui.T("游戏已启动，暂未检测到渲染进程。若一直无变化，请退出游戏并检查组件。"),true);
                     else RenderStatus(Ui.T("正在观察当前游戏"),Ui.T("仅查看地址空间。切换渲染方式前请先退出游戏。"));
@@ -485,20 +541,12 @@ namespace L4D2Desk
                 else if(!state.Steam)RenderStatus(Ui.T("请先登录 Steam"),Ui.T("检测到 Steam 后会自动更新。也可以先运行自检。"),true);
                 else if(renderNote!="")RenderStatus(renderNote,renderNoteDetail,renderFailed);
                 else if(ExpandPool&&!QuickTest&&!UseVulkan)RenderStatus(Ui.T("已选大尸潮增强"),Ui.T("仅本局使用临时副本，不主动刷怪或限制数量。"));
-                else if(QuickTest&&(!UseVulkan||File.Exists(SelectedArchive)))
+                else if(QuickTest&&(!UseVulkan||located!=null))
                 {
-                    if(UseVulkan)Button("RenderPackage").Content=Ui.T("更换组件包");
                     RenderStatus(Ui.T("单次快测 · 游戏会自动退出"),Ui.T("先在主菜单等待工坊加载，再进入旅馆。测试时请保持游戏在前台。"));
                 }
                 else if(UseStock)RenderStatus(Ui.T("原版对照已就绪"),Ui.T("使用游戏自带的 D3D9，记录地址空间和异常退出，不替换渲染文件。"));
-                else if(UseVulkan)
-                {
-                    bool found=File.Exists(SelectedArchive);
-                    Button("RenderPackage").Content=found?Ui.T("更换组件包"):Ui.T("选择组件包");
-                    RenderStatus(found?Ui.T("Vulkan · 启动前将自动自检"):Ui.T("Vulkan 需要官方 DXVK 组件"),
-                        found?Ui.T("已定位 ")+Path.GetFileName(SelectedArchive)+Ui.T("。校验通过后才会临时加载。"):
-                        Ui.T("请选择 ")+VulkanPackage.Name+Ui.T("，无需解压。使用说明中有官方下载地址。"));
-                }
+                else if(UseVulkan)ArchiveStatus(located);
                 else RenderStatus(Ui.T("原版组件已核对"),Ui.T("进入受 VAC 保护的服务器前，请退出游戏，等原版组件还原后再通过 Steam 启动。"));
             }
             catch(Exception ex){if(!closed&&SameRoot&&epoch==renderGeneration){RenderButtons(false,false,false);RenderStatus(Ui.T("暂时无法读取运行状态"),ex.GetBaseException().Message,true);}}
@@ -509,12 +557,12 @@ namespace L4D2Desk
             renderNote=title;renderNoteDetail=description;renderFailed=problem;renderNextCheck=DateTime.MinValue;
             if(!closed){Tell(title);RenderStatus(title,description,problem);UpdateStockLaunch();RefreshRender();}
         }
-        internal static int RenderChild(string root,bool hotel,bool quick,string archive,out string explanation,bool stock=false,HordePlan plan=null,bool crowd=false,bool texture=false)
+        internal static int RenderChild(string root,bool hotel,bool quick,string archive,out string explanation,bool stock=false,HordePlan plan=null,bool crowd=false,bool texture=false,int limit=0,bool warmup=false)
         {
             var app=Assembly.GetExecutingAssembly().Location;
             if(archive!=null)SafeFiles.Regular(archive);
             var psi=new ProcessStartInfo(app,"--desk-render \""+root+"\" "+(plan!=null?plan.Key:quick?"quick":hotel?"hotel":"menu")+
-                (stock?" --stock":archive==null?"":" --vulkan \""+archive+"\"")+(crowd?" --large-horde":"")+(texture?" --hd":"")){
+                (stock?" --stock":archive==null?"":" --vulkan \""+archive+"\"")+(crowd?" --large-horde":"")+(texture?" --hd":"")+(warmup?" --warmup":"")+RenderBridge.LimitArgument(limit)){
                 WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory,CreateNoWindow=true,UseShellExecute=false,RedirectStandardError=true};
             using(var worker=Process.Start(psi))return RenderBridge.WaitForWorker(worker,out explanation);
         }
@@ -533,16 +581,21 @@ namespace L4D2Desk
             string archive;
             if(!ResolveBackend(out archive))return;
             bool crowd=ExpandPool||plan?.Dense==true,texture=UseTexture;
-            if(!ConfirmLaunch(stock,plan,hotel,quick,archive,crowd))return;
+            int limit;bool warmup;
+            if(!ConfirmLaunch(stock,plan,hotel,quick,archive,crowd,out limit,out warmup))return;
+            launchWarmup=warmup;
+            launchLimit=plan==null?limit:120;
+            var watch=processorWatch=stock||plan!=null?null:new ProcessorWatch();
             renderWorker=true;int epoch=BeginRenderTask();ClearPlot();RenderButtons(false,false,false);
             RenderStatus(Ui.T("正在准备渲染组件"),Ui.T("正在校验安装目录和原版文件。"));
             string reason="";int result=-1;
-            try{result=await Task.Run(()=>RenderChild(path,hotel,quick,archive,out reason,stock,plan,crowd,texture));}
+            try{result=await Task.Run(()=>RenderChild(path,hotel,quick,archive,out reason,stock,plan,crowd,texture,limit,warmup));}
             catch(Exception ex){reason=ex.GetBaseException().Message;}
-            finally{renderWorker=false;}
+            finally{watch?.Dispose();processorWatch=null;renderWorker=false;launchLimit=-1;launchWarmup=false;}
             if(!FinishRenderTask(epoch,path))return;
             ResetRunChoices(result);
-            if(result==0&&crowd)RenderNote(Ui.T("已还原原版文件"),Ui.T("在「稳定性记录」查看本局骨骼池、线程栈和内存记录。"));
+            if(result==0&&watch?.Seen==true)RenderNote(Ui.T("已还原并保存记录 · 本局曾持续掉帧"),ProcessorAdvice(limit),true);
+            else if(result==0&&crowd)RenderNote(Ui.T("已还原原版文件"),Ui.T("在「稳定性记录」查看本局骨骼池、线程栈和内存记录。"));
             else if(result==RenderBridge.ScriptFailed)RenderNote(Ui.T("尸潮脚本准备失败"),reason==""?Ui.T("请在「稳定性记录」核对安装或锁定状态。"):reason,true);
             else if(result==10)RenderNote(Ui.T("工坊清单待核对"),Ui.T("未确认全部已启用的工坊条目。本局保留在「稳定性记录」，不参与自动对照。请检查工坊下载与附加内容。"),true);
             else if(result==8)RenderNote(Ui.T("未确认全部增强组件"),Ui.T("临时文件已还原。请检查本局记录和游戏版本。"),true);

@@ -1,11 +1,34 @@
 #pragma once
 #include "Protocol.h"
+#include "LockSlots.h"
+#include "FirstPages.h"
 #include <bitset>
 #include <map>
 namespace desk {
+// A warmup plan lives with the host object. A level holds only the ID
+// and level number of its parent for tracking LockRect through a surface.
+struct WarmupPlan {
+    U parent=0,level=0,bytes=0,pending=0,locked=0;
+    U filled=0;
+    bool hinted=false,seen=false,bound=false,refill=false,mirrored=false;
+    // The game can clear video memory *after* uploading an entire level
+    // yet before showing its first frame. Keep only recently filled,
+    // untouched static images eligible across that gap.
+    bool onEvict(Kind kind,U frame){
+        hinted=false;
+        if(!bytes||pending||locked)return false;
+        if(kind==Kind::Tex){
+            if(!seen&&frame-filled>120)return false;
+            refill=true;
+        }else if(kind!=Kind::Vertex&&kind!=Kind::Index)return false;
+        bound=false;
+        return true;
+    }
+};
 struct Resource {
     IUnknown* ptr=nullptr;
     Meta info{};
+    WarmupPlan plan{};
     template<class T>T* as()const{return static_cast<T*>(ptr);}
 };
 class Objects {
@@ -14,7 +37,38 @@ class Objects {
     U seq=0;
 public:
     Counters& stats;
+    Wide hinted=0;
+    bool dirtyViews=false;
+    void discard(Resource& r){
+        if(r.plan.mirrored)dirtyViews=true;
+        if(r.plan.hinted)hinted-=r.plan.bytes;
+        r.plan={};
+    }
+    void clearHints(){
+        for(auto& item:items)item.second.plan={};
+        hinted=0;
+    }
+    static bool buffer(Kind kind){return kind==Kind::Vertex||kind==Kind::Index;}
+    void used(Resource& r){
+        auto& p=r.plan;
+        if(p.pending)discard(r);
+        else if(p.bytes&&!p.bound){
+            if(p.hinted){hinted-=p.bytes;p.hinted=false;}
+            p.bound=p.seen=true;
+        }
+    }
+    template<class F> void evicted(U frame,F offer){
+        for(auto& item:items){
+            auto& p=item.second.plan;
+            auto kind=item.second.info.kind;
+            if(p.onEvict(kind,frame))offer(item.first,kind);
+        }
+        hinted=0;
+    }
     explicit Objects(Counters& counters):stats(counters){}
+    Resource* find(U id){
+        auto i=items.find(id);return i==items.end()?nullptr:&i->second;
+    }
     Resource& lookup(U id){
         auto i=items.find(id);if(i==items.end())throw bad;
         return i->second;
@@ -34,16 +88,22 @@ public:
         if(!tex||r.ptr||r.info.kind!=Kind::Tex||!identity.emplace(tex,id).second)throw bad;
         r.ptr=tex;
     }
-    template<class T>T* get(U id,Kind kind,bool optional=false){
+    template<class T>T* get(U id,Kind kind,bool optional=false,bool binding=false){
         if(optional&&id==0)return nullptr;
         auto& obj=require(id);
         if(obj.info.kind!=kind)throw bad;
+        if(binding)used(obj);
         return obj.as<T>();
     }
-    IDirect3DBaseTexture9* tex(U id){
+    IDirect3DBaseTexture9* tex(U id,bool binding=false){
         if(!id)return nullptr;
         auto& obj=require(id);
         if(obj.info.kind<Kind::Tex||obj.info.kind>Kind::VolumeTex)throw bad;
+        // A bind, update or explicit change takes priority over a queued hint.
+        auto& p=obj.plan;
+        if(p.bytes||p.pending){
+            if(binding)used(obj);else discard(obj);
+        }
         return obj.as<IDirect3DBaseTexture9>();
     }
     IDirect3DResource9* resource(U id){
@@ -97,12 +157,18 @@ public:
         }
         if(FAILED(hr)){ptr->Release();return hr;}
         if(kind>=Kind::Tex && kind<=Kind::VolumeTex)m.levels=r.as<IDirect3DBaseTexture9>()->GetLevelCount();
-        items.emplace(m.id,r);identity.emplace(ptr,m.id);out=m;
+        try{
+            items.emplace(m.id,r);
+            try{identity.emplace(ptr,m.id);}
+            catch(...){items.erase(m.id);throw;}
+        }catch(...){ptr->Release();throw;}
+        out=m;
         ++stats.totalObjects;++stats.live;
         return hr;
     }
     void remove(U id){
-        auto p=lookup(id).ptr;if(p){identity.erase(p);p->Release();}items.erase(id);--stats.live;
+        auto& r=lookup(id);auto p=r.ptr;if(r.plan.hinted)discard(r);
+        if(p){identity.erase(p);p->Release();}items.erase(id);--stats.live;
     }
     void clear(){
         for(auto& item:items)if(item.second.ptr)item.second.ptr->Release();
@@ -136,7 +202,7 @@ inline Layout pixels(D3DFORMAT fmt,U w,U h){
     }
 }
 
-// Only open views exist in the client. The host keeps the actual devices, surfaces and texture lifetimes.
+// Only the host owns actual devices, surfaces and texture lifetimes.
 class Transfers {
     struct Slot {
         IDirect3DVertexBuffer9* vb=nullptr;
@@ -156,13 +222,15 @@ class Transfers {
         }
         ~Slot(){close();}
     };
-    using Key=std::array<U,3>;
-    std::map<Key,Slot> pending;
+    LockSlots<Slot> pending;
+    FirstPages prime;
     std::bitset<arenaBytes/page> pages;
+    U committed=0;
     Byte* base;
     Objects& objects;
     Log& log;
     bool trace;
+    Wide firstLevels=0,avoidedBytes=0;
     static U blocks(U size){return (size+page-1)/page;}
     U alloc(U bytes){
         if(!bytes||bytes>arenaBytes)throw E_OUTOFMEMORY;
@@ -171,7 +239,12 @@ class Transfers {
             run=pages[k]?0:run+1;
             if(run==n){
                 U start=k+1-n;
-                if(!VirtualAlloc(base+start*page,n*page,MEM_COMMIT,PAGE_READWRITE))throw E_OUTOFMEMORY;
+                // SEC_RESERVE pages remain committed across unlocks and resets
+                // until this arena is unmapped. First fit extends a contiguous prefix.
+                if(k>=committed){
+                    if(!VirtualAlloc(base+committed*page,(k+1-committed)*page,MEM_COMMIT,PAGE_READWRITE))throw E_OUTOFMEMORY;
+                    committed=k+1;
+                }
                 for(U j=start;j<=k;++j)pages.set(j);
                 auto& stats=objects.stats;stats.mapped+=bytes;stats.peakView=std::max(stats.peakView,Wide(stats.mapped));
                 return start*page;
@@ -182,6 +255,26 @@ class Transfers {
     void release(Slot& s) {
         for(U j=0;j<blocks(s.view.bytes);j++)pages.reset(s.view.start/page+j);
         objects.stats.mapped-=s.view.bytes;
+    }
+    // Only the dedicated preloader arms pending bits, at managed 2D
+    // texture creation. The surface and the texture share a single plan.
+    // All previously observed levels must preserve their actual bytes.
+    bool firstWrite(const Resource& item,U level,U flags)const{
+        if(flags&~U(D3DLOCK_NOSYSLOCK))return false;
+        const Resource* r=&item;
+        if(item.info.kind==Kind::Surface){
+            if(!item.plan.parent)return false;
+            r=objects.find(item.plan.parent);level=item.plan.level;
+        }
+        if(!r||r->info.kind!=Kind::Tex||level>=16||
+           r->info.surface.Pool!=D3DPOOL_MANAGED||r->info.surface.Usage)return false;
+        const U bit=1u<<level;
+        if(!(r->plan.pending&bit)||(r->plan.locked&bit))return false;
+        switch(r->info.surface.Format){
+        case D3DFMT_DXT1:case D3DFMT_DXT3:case D3DFMT_DXT5:
+        case D3DFMT_A8R8G8B8:case D3DFMT_X8R8G8B8:return true;
+        default:return false;
+        }
     }
     void transfer(Slot& s,bool toGpu){
         Byte* data=base+s.view.start;
@@ -195,13 +288,14 @@ class Transfers {
         auto& stats=objects.stats;(toGpu?stats.upload:stats.readback)+=Wide(s.row)*s.rows*s.depth;
     }
     static void check(HRESULT hr){if(FAILED(hr))throw hr;}
-    void acquire(Slot& s,const Args& a,const Byte* data,U len){
+    void acquire(Slot& s,const Args& a,const Byte* data,U len,bool& full){
         Resource& r=objects.require(a[0]);auto kind=r.info.kind;
         U level=a[1],face=a[2],flags=a[3];s.flags=flags;
         if(kind==Kind::Vertex||kind==Kind::Index){
             U amount=kind==Kind::Vertex?r.info.vertex.Size:r.info.index.Size;
             if(a[4]>=amount || a[5]>amount-a[4])throw bad;
             s.row=a[5]?a[5]:amount-a[4];s.gpuPitch=s.row;
+            full=!a[4]&&s.row==amount;
             void* ptr=nullptr;
             if(kind==Kind::Vertex){s.vb=r.as<IDirect3DVertexBuffer9>();check(s.vb->Lock(a[4],s.row,&ptr,flags));}
             else{s.ib=r.as<IDirect3DIndexBuffer9>();check(s.ib->Lock(a[4],s.row,&ptr,flags));}
@@ -229,6 +323,7 @@ class Transfers {
             D3DSURFACE_DESC desc{};check(s.surface->GetDesc(&desc));
             if(rect&&(rect->left<0||rect->top<0||rect->left>=rect->right||rect->top>=rect->bottom||
                 U(rect->right)>desc.Width||U(rect->bottom)>desc.Height))throw bad;
+            full=!rect||(!rect->left&&!rect->top&&U(rect->right)==desc.Width&&U(rect->bottom)==desc.Height);
             auto layout=pixels(desc.Format,rect?rect->right-rect->left:desc.Width,rect?rect->bottom-rect->top:desc.Height);
             s.row=layout.columns*layout.unit;s.rows=layout.rows;
             D3DLOCKED_RECT v{};check(s.surface->LockRect(&v,rect,flags));
@@ -248,29 +343,46 @@ class Transfers {
                 rect?rect->left:0,rect?rect->top:0,rect?rect->right:0,rect?rect->bottom:0);
         }
         bool writeOnly=(s.vb && (r.info.vertex.Usage&D3DUSAGE_WRITEONLY)) || (s.ib && (r.info.index.Usage&D3DUSAGE_WRITEONLY));
-        if(!(flags&(D3DLOCK_DISCARD|D3DLOCK_NOOVERWRITE))&&!writeOnly)transfer(s,false);
+        if(!(flags&(D3DLOCK_DISCARD|D3DLOCK_NOOVERWRITE))&&!writeOnly){
+            if(full&&s.surface&&s.view.bytes>=16384&&s.view.bytes<=16u*1024*1024&&firstWrite(r,level,flags)){
+                // A new level has no application data. Initialize every byte,
+                // including row padding. Never expose a previous arena user.
+                if(s.row==s.gpuPitch&&s.row==s.view.pitch)prime.submit(s.ptr,s.view.bytes);
+                memset(base+s.view.start,0,s.view.bytes);
+                ++firstLevels;
+                avoidedBytes+=Wide(s.row)*s.rows*s.depth;
+            }else transfer(s,false);
+        }
     }
 public:
     Transfers(void* ptr,Objects& registry,Log& l,bool detailed):base((Byte*)ptr),objects(registry),log(l),trace(detailed){}
-    HRESULT lock(const Args& a,const Byte* data,U len,Reply& reply){
-        Key key{a[0],a[1],a[2]};
-        auto [it,ok]=pending.try_emplace(key);
-        if(!ok)return bad;
+    HRESULT lock(const Args& a,const Byte* data,U len,Reply& reply,bool& full){
+        LockKey key{a[0],a[1],a[2]};
+        auto entry=pending.insert(key);
+        if(!entry)return bad;
         try{
-            acquire(it->second,a,data,len);reply.value<LockInfo>()=it->second.view;return S_OK;
-        }catch(...){pending.erase(it);throw;}
+            acquire(*entry,a,data,len,full);reply.value<LockInfo>()=entry->view;return S_OK;
+        }catch(...){prime.finish(entry->ptr);pending.erase(key);throw;}
     }
     HRESULT unlock(const Args& a){
-        auto it=pending.find({a[0],a[1],a[2]});if(it==pending.end())return bad;
-        auto& s=it->second;
+        LockKey key{a[0],a[1],a[2]};
+        auto entry=pending.find(key);if(!entry)return bad;
+        auto& s=*entry;
+        prime.finish(s.ptr);
         if(!(s.flags&D3DLOCK_READONLY)&&!a[3])transfer(s,true);
-        release(s);auto hr=s.close();pending.erase(it);return hr;
+        release(s);auto hr=s.close();pending.erase(key);return hr;
     }
     void forget(U id){
-        for(auto it=pending.lower_bound({id,0,0});it!=pending.end()&&it->first[0]==id;){
-            release(it->second);it=pending.erase(it);
-        }
+        pending.forget({id,0,0},[&](Slot& s){prime.finish(s.ptr);release(s);});
     }
-    void clear(){pending.clear();pages.reset();objects.stats.mapped=0;}
+    // Cumulative payload that transfer(slot,false) would have returned,
+    // including every new level, never a resident memory estimate.
+    Wide initialWrites()const{return firstLevels;}
+    Wide initialBytes()const{return avoidedBytes;}
+    // Join before any subsequent device command, even Reset or an
+    // unrelated resource operation while this view is still locked.
+    void beforeDevice(){prime.finish();}
+    bool busy()const{return !pending.empty();}
+    void clear(){prime.finish();pending.clear();pages.reset();objects.stats.mapped=0;}
 };
 } // namespace desk

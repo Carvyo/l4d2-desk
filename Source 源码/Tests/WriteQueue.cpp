@@ -314,6 +314,22 @@ void formats(){
     CHECK(rows(contents(log.file))==expected+"writer ok host=1234\n");
     CHECK(contents(frame->file)=="10100,10000,500,300,2,2,3,1000000\r\n50000,20000,80,80,1,0,0,1000000\r\n");
 }
+void replayFormat(){
+    auto f=std::make_unique<FrameMetrics>();
+    f->file.reset(temporary());f->hz=1000000;f->extended=true;
+    Log log;
+    f->finish(log,100);
+    f->sync(Op::Count,80);f->sync(Op::Result,20);f->sync(Op::Present,100);
+    f->detail.batch({110,840,0},Op::Count,80,150,770);
+    f->detail.batch({850,860,0},Op::Result,20,0,0);
+    f->detail.batch({890,970,70},Op::Present,100,0,0);
+    f->detail.events=2;f->detail.pending=1;
+    f->finish(log,1100);
+    f->sync(Op::Present,60);f->finish(log,2100);
+    f->drain();
+    CHECK(contents(f->file)=="1100,1000,200,100,3,0,0,1000000,1,80,820,70,620,20,2,1\r\n"
+                             "2100,1000,60,60,1,0,0,1000000,0,0,0,0,0,0,0,0\r\n");
+}
 void immediateClose(){
     // Exercise the empty-to-nonempty transition without producer sleeps.
     Memory dest;
@@ -407,7 +423,7 @@ int main(){
     directAndErrors();splitFailure();
     wrap(false);wrap(true);
     overload(true);overload(false);
-    formats();immediateClose();
+    formats();replayFormat();immediateClose();
     queueEdges();boundaryTests();fallbackCases();
     {
         Log log;

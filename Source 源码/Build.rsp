@@ -82,6 +82,7 @@
 "Source 源码\Features\RenderBridge.cs"
 "Source 源码\Features\VulkanPackage.cs"
 "Source 源码\Features\RenderMonitor.cs"
+"Source 源码\Features\ProcessorWatch.cs"
 "Source 源码\Features\RenderRuns.cs"
 "Source 源码\Features\HordePlan.cs"
 "Source 源码\Features\CrowdPool.cs"

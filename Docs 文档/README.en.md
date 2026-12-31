@@ -12,6 +12,8 @@ High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 
 
 > **Use external rendering only on servers with VAC disabled.** Before joining a VAC-protected server, exit the game to stop external rendering, wait for the original files to be restored, then launch the game normally through Steam.
 
+**Local preview 0.15.5** · If a map change stalls, select **64-bit D3D9**, turn off **HD textures on demand** and check **Scene warmup** at launch. For this session only, the renderer uses idle time to reserve texture space and skips redundant copies on first writes. Hover over the warmup status to see how much readback it skipped. Health bars and teammate panels can still hitch when they first appear. [Setup and measurements](RENDERING.md#scene-warmup-0155)
+
 You can also use the manager on its own to browse campaigns inside VPKs, check SourceMod dependencies and roll back supported file changes.
 
 <picture>

@@ -1,4 +1,4 @@
-L4D2 Desk 0.15.1    ·    Left 4 Dead 2 manager    ·    Windows x64
+L4D2 Desk 0.15.5    ·    Left 4 Dead 2 manager    ·    Windows x64
 
 【Getting started】
 Extract the portable package to a permanent, writable folder outside the game folder. Double-click L4D2Desk.exe. You need 64-bit Windows and .NET Framework 4.8 or a compatible version. The app is unsigned, so check where you downloaded it from.
@@ -91,6 +91,8 @@ Stock baseline    Keep the game’s own D3D9 renderer. Use this to investigate c
 The game itself stays 32-bit in all three modes. One drop-down selects the renderer. The next selects where to start. For regular play, choose Main menu and select your custom campaign in the game.
 
 To reuse these settings, check Remember on Launch & render. Desk saves the renderer, Horde boost and HD textures on demand separately for each game folder. Clear Remember to forget them. Maps, spawn plans and tests are excluded. Each launch still requires confirmation.
+
+Both external renderers can start drawing part of a frame while the game prepares the rest. This happens automatically and keeps your existing quality and sync settings. Game logic, level loading and GPU waits can still cause stutters.
 
 Both external renderers save performance statistics in the background automatically. A busy disk can delay the live display. If the buffer fills, the manager skips some samples and tries to log how many it skipped. Frame counts and frame times continue to accumulate in memory.
 
@@ -222,19 +224,34 @@ Compare runs
 
 A normal exit after a regular 64-bit rendering session launched from the manager automatically saves a full-run record. Average FPS uses the total time between successful frame presentations. Menu time and loading stalls count once presentation begins. Intervals across a device reset are excluded.
 
-After entering a map, click Start capture, follow the same route for at least 30 seconds and click Stop capture. You can also choose 30 seconds or 60 seconds. Timed capture gives you five seconds to return to the game, then starts the timer and saves automatically. You can cancel during the countdown.
+The frame cap in the launch confirmation defaults to Game setting. If the frame rate repeatedly drops at a high cap, try 60 FPS and use the same cap when switching backends. This applies to one regular launch or Hotel test and leaves Steam launch options untouched. Horde scripts keep their 120 FPS cap. In-game settings or mods can still change the actual rate.
 
-Capture boundaries use the latest counters read by the manager, so a segment may run one or two seconds longer than requested. Opening menus or pausing can affect the result. Keep the manager window open and stop the capture before closing it.
+If the picture freezes after a map change or on the first turn, choose 64-bit D3D9 in Launch & render, turn off HD textures on demand, then check Scene warmup when you launch. It is off by default, lasts one session and is unavailable with Vulkan or the stock renderer.
+The renderer prepares textures and meshes in idle gaps and can reuse identical shaders on the same device. When the game repeatedly evicts and redraws resources on a map change, it can draw from unchanged texture copies to avoid repeat uploads. The first appearance of health bars and teammate panels may still hitch.
+If the game releases many textures at once, the renderer can use idle time to reserve matching space for the first map change. Only fully updated textures are used for drawing. It also groups consecutive edits to the same HUD texture. The game still decides when health bars and teammate panels appear.
+Texture copies require a supported dedicated GPU with enough free memory. The renderer holds up to 2 GiB of image data and releases copies under pressure. This limit counts image sizes. Actual memory usage depends on the driver. Leave Scene warmup unchecked on your next launch to return to the usual behavior.
+Hover over the warmup status during a game for shader reuse and peak texture copy size. Each texture reused for drawing counts once per eviction. The texture and mesh warmup numbers count requests. The driver decides what stays resident.
+Skipped readback counts bytes the renderer avoided copying on the first complete write to new texture levels. It accumulates over the session and can exceed GPU memory capacity. Compare map load times and slow frames to judge the effect.
+Compare fresh runs with the same mods, map, quality settings and frame cap. Follow the same route and check both the first turn and the seconds before it. Repeating the turn in the same run can make the effect look larger.
+
+If a smooth run slows down for several consecutive readings while Windows also reports low system-wide processor performance, Desk shows a hint for this session. Try 60 FPS and check power and cooling. This reading is relative to nominal performance and can exceed 100%. CPU utilization is a different measure. The hint cannot establish the cause. Desk checks only while open and while its regular external-renderer or Hotel launch is in the foreground. Missing counters are skipped. Processor readings are never saved in run history.
+
+Click View clip after a capture is saved. This shortcut keeps the clip selected even when the game exits and a full run is added. After switching folders or starting a new session, find older clips under Tools → Compare runs.
+When the list contains both timed captures and other records, click Focused clips to compare timed captures alone. All records restores the previous selections. Export all always exports the complete list.
+
+For gameplay, enter a map, choose 30 seconds (default) or 60 seconds, click Start capture and switch back to the game. Recording starts after five seconds in front with fresh frames. Switching away pauses the timer. Return to the game for five seconds to resume. You can cancel before recording, save early once at least one second is recorded or let it save automatically.
+
+Manual capture includes time spent switching windows. Both modes use the latest counters and can run one or two seconds over the target. Focus checks may miss very brief switches. Menus, pausing and loading can affect results. Keep Desk open until the clip is saved.
 
 After Hotel and horde runs, the manager checks Workshop entries enabled before launch. If the list is missing entries or cannot be verified, the run is marked Check Workshop. Only stability readings are retained. The manager skips automatic matching and excludes the full run from Compare runs. It leaves the list intact and lets the game continue. The list records enabled items. It cannot confirm that every material or model loaded. Older records and maps you choose yourself after a Main menu start skip this check.
 
-In Compare runs, choose records A and B. Compare the percentage of slow frames, peak address use and the smallest observed value of Largest free block. Keep the scene, resolution, graphics settings, mods and frame cap identical. Hotel start identifies only the starting point. Memory is sampled about every 1.5 seconds, so brief peaks may be missed.
+Compare runs prefers matching settings across different backends. When no such pair is available, Desk looks for two 64-bit D3D9 runs with only Scene warmup changed in the recorded settings. Check the map, route and mods yourself. Mismatched settings disable the better/worse colors. Check the number and share of frames above 33.33 ms, peak address use and the smallest observed value of Largest free block. Early batches can run in parallel. Check wait time alongside the batch count. Keep the scene, resolution, graphics settings, mods and frame cap identical. Hotel start identifies only the starting point. Memory is sampled about every 1.5 seconds, so brief peaks may be missed.
 
-For each game folder, the latest 30 records are stored in render-runs.log under L4D2Desk-Data. They contain times and measurements and omit images, chat and account details. You can export a CSV.
+For each game folder, the latest 30 records are stored in render-runs.log under L4D2Desk-Data. A companion file, render-context.log, links the launch cap and capture mode to a fingerprint of each record. Older records lack this context. Neither file includes images, chat or account details. You can export a CSV.
 
 Optional Vulkan backend
 
-DXVK is optional. The release package omits it and the manager does not download it. To try Vulkan, download the original dxvk-3.2.1.tar.gz release archive from the page below. Keep it compressed.
+DXVK is optional. The release package omits it and the manager does not download it. If the archive is missing when you select Vulkan, click Official release ↗ to open the page below in your browser. Download the original dxvk-3.2.1.tar.gz archive and keep it compressed.
 
 https://github.com/doitsujin/dxvk/releases/tag/v3.2.1
 

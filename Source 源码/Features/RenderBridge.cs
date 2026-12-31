@@ -289,15 +289,41 @@ namespace L4D2Desk
             if(flight.Incomplete)return 7;
             return flight.Errors>0?RenderWarnings:0;
         }
-        internal static string Arguments(bool hotel,bool vulkan=false,bool quick=false)
+        internal static readonly System.Collections.ObjectModel.ReadOnlyCollection<int> FrameLimits=
+            Array.AsReadOnly(new[]{0,60,90,120,144,165});
+        internal static string LimitArgument(int limit)
+        {
+            Assert(FrameLimits.Contains(limit),Ui.T("帧率上限不在可选范围内。"));
+            return limit==0?"":" --fps="+limit.ToString(CultureInfo.InvariantCulture);
+        }
+        internal static int ReadLimit(ref string[] args)
+        {
+            if(args.Length<5||!args.Last().StartsWith("--fps=",StringComparison.Ordinal))return 0;
+            foreach(int rate in FrameLimits)
+            {
+                if(rate==0||LimitArgument(rate).Substring(1)!=args.Last())continue;
+                args=args.Take(args.Length-1).ToArray();
+                return rate;
+            }
+            throw new InvalidDataException(Ui.T("帧率上限不在可选范围内。"));
+        }
+        static string HotelWait(int rate)
+        {
+            // Default runs retain their original wait. A lower explicit cap
+            // must not turn a 9000-iteration wait into minutes at the menu.
+            if(rate==0)return " +wait 9000";
+            string step=" +wait "+(rate*20).ToString(CultureInfo.InvariantCulture);
+            return step+step;
+        }
+        internal static string Arguments(bool hotel,bool vulkan=false,bool quick=false,int limit=0)
         {
             Assert(!quick||hotel,Ui.T("快测只支持本地旅馆地图。"));
             // This is an explicit, fixed in-engine run. Never send a close signal
             // from the manager or pass through arbitrary commands or config files.
-            // The hotel normally uses the user's own frame cap. Give the menu
-            // time to mount Workshop items before +map without changing that cap.
+            Assert(FrameLimits.Contains(limit),Ui.T("帧率上限不在可选范围内。"));
             return "-insecure -windowed -vulkan -novid"+(vulkan?" -desk-vulkan":"")+
-                (hotel?" +sv_lan 1 +wait 9000 +map c1m1_hotel":"")+(quick?" +wait 9000 +quit":"");
+                (limit>0?" +fps_max "+limit.ToString(CultureInfo.InvariantCulture):"")+
+                (hotel?" +sv_lan 1"+HotelWait(limit)+" +map c1m1_hotel":"")+(quick?HotelWait(limit)+" +quit":"");
         }
         // A separate copy of the manager acts as a session guardian. It outlives the WPF window.
         static FileStream Pin(string path,byte[] expected)
@@ -311,19 +337,24 @@ namespace L4D2Desk
             }
             catch{file.Dispose();throw;}
         }
-        internal static string BuildArgs(bool hotel,bool vulkan,bool quick,bool stock,HordeFiles lab,bool crowd=false,bool texture=false)
+        internal static string BuildArgs(bool hotel,bool vulkan,bool quick,bool stock,HordeFiles lab,bool crowd=false,bool texture=false,int limit=0,bool warmup=false)
         {
+            Assert(!warmup||(!stock&&!vulkan&&!texture),Ui.T("场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。"));
             Assert(!stock||(!vulkan&&!texture),Ui.T("原版对照不能选用外置渲染或按需加载。"));
             Assert(lab==null||(!quick&&!hotel),Ui.T("尸潮不能与旅馆模式同时运行。"));
-            var args=Arguments(hotel,vulkan,quick);
+            Assert(lab==null||limit==0,Ui.T("尸潮脚本使用固定的 120 FPS 上限。"));
+            var args=Arguments(hotel,vulkan,quick,limit);
             if(stock)args=args.Replace(" -vulkan","");
             if(texture)args=args.Replace(" -novid"," -novid -desk-hd");
+            if(warmup)args=args.Replace(" -novid"," -novid -desk-warmup");
             if(crowd&&!hotel&&lab==null)args+=" +sv_lan 1";
             if(lab!=null)args+=" +fps_max 120"+lab.Plan.Commands(lab.Id);
             return args;
         }
-        internal int Run(bool hotel,string archive=null,bool quick=false,bool stock=false,HordePlan plan=null,bool crowd=false,bool expandStack=false,bool texture=false)
+        internal int Run(bool hotel,string archive=null,bool quick=false,bool stock=false,HordePlan plan=null,bool crowd=false,bool expandStack=false,bool texture=false,int limit=0,bool warmup=false)
         {
+            Assert(!warmup||(!stock&&archive==null&&!texture),Ui.T("场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。"));
+            Assert(FrameLimits.Contains(limit)&&(limit==0||plan==null),Ui.T("启动参数不正确。"));
             Assert(Library.Ignore.Equals(Root,DeskIndex.Locate()),Ui.T("请使用 Steam 登记的游戏目录。"));
             Assert(InUse("steam"),Ui.T("请先打开 Steam 并登录。"));
             Assert(!stock||(archive==null&&!texture),Ui.T("原版对照不加载外部渲染或按需纹理。"));
@@ -331,7 +362,7 @@ namespace L4D2Desk
             var vk=archive==null?null:VulkanPackage.Load(archive);
             if(vk!=null)ProbeVulkan(Root,vk);
             int result=0;
-            var record=new RenderRun {Vulkan=vk!=null,Scene=quick?3:hotel?1:0};
+            var record=new RenderRun {Vulkan=vk!=null,Scene=quick?3:hotel?1:0,RequestedLimit=limit,Warmup=warmup};
             crowd=crowd||expandStack||plan?.Dense==true;
             var flight=new Flight {Backend=stock?0:vk!=null?2:1,Scene=record.Scene,Plan=plan,Pool=crowd?1:0,Stack=expandStack?1:0};
             if(texture){flight.Texture.Mode=1;record.Texture.Mode=1;}
@@ -343,7 +374,7 @@ namespace L4D2Desk
                 var lab=plan==null?null:HordeFiles.Prepare(Root,plan);
                 var pool=crowd?CrowdPool.Prepare(Root):null;
                 var stack=expandStack?new GameStack(Root):null;
-                string args=BuildArgs(hotel,vk!=null,quick,stock,lab,crowd,texture);
+                string args=BuildArgs(hotel,vk!=null,quick,stock,lab,crowd,texture,limit,warmup);
                 bool deployed=!stock||lab!=null||pool!=null;
                 if(deployed)Deploy(vk,lab,stock,pool,stack);
                 else {string problem=Check();Assert(problem=="",problem);}
@@ -599,6 +630,9 @@ namespace L4D2Desk
         {
             try
             {
+                int limit=ReadLimit(ref argv);
+                bool warmup=argv.Length>=5&&argv.Last()=="--warmup";
+                if(warmup)argv=argv.Take(argv.Length-1).ToArray();
                 bool texture=argv.Length>=5&&argv.Last()=="--hd";
                 if(texture)argv=argv.Take(argv.Length-1).ToArray();
                 bool expanded=argv.Length>=5&&argv.Last()=="--large-horde";
@@ -606,12 +640,13 @@ namespace L4D2Desk
                 if(crowd)argv=argv.Take(argv.Length-1).ToArray();
                 bool stock=argv.Length==5&&argv[4]=="--stock";
                 Assert((argv.Length==4||stock||(argv.Length==6&&argv[4]=="--vulkan"))&&argv[1]=="--desk-render",Ui.T("启动参数不正确。"));
+                Assert(!warmup||(argv.Length==4&&!texture),Ui.T("场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。"));
                 Assert(!stock||!texture,Ui.T("原版对照不支持纹理按需加载。"));
                 string key=argv[3];
                 bool lab=key!=null&&key.StartsWith("horde-",StringComparison.Ordinal);
                 Assert(lab||key=="menu"||key=="hotel"||key=="quick",Ui.T("启动参数不正确。"));
                 var plan=lab?HordePlan.Decode(key):null;
-                return new RenderBridge(argv[2]).Run(key=="hotel"||key=="quick",argv.Length==6?argv[5]:null,key=="quick",stock,plan,crowd,expanded,texture);
+                return new RenderBridge(argv[2]).Run(key=="hotel"||key=="quick",argv.Length==6?argv[5]:null,key=="quick",stock,plan,crowd,expanded,texture,limit,warmup);
             }
             catch(Exception e)
             {

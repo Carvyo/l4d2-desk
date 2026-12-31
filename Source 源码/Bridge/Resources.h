@@ -1,5 +1,6 @@
 #pragma once
 #include "Channel.h"
+#include "LockSlots.h"
 #include <map>
 namespace desk {
 template<class T> HRESULT retain(T* p,T** output){
@@ -8,15 +9,107 @@ template<class T> HRESULT retain(T* p,T** output){
     if(p)p->AddRef();
     return S_OK;
 }
+struct View {
+    Mapping map;
+    U reusable=0;
+    struct Atlas { U id=0,flags=0,run=0,pitch=0,bytes=0; } atlas;
+};
 struct Session:Channel {
     IDirect3DDevice9* device;
     D3DPRESENT_PARAMETERS present{};
     UploadPool streaming;
+    // On scene loads the host reuses the first arena pages for most
+    // subresources. Retain at most one unlocked mapping until the next
+    // Present or Reset. A live lock always owns its own view.
+    View spare;
+    LockSlots<View> views;
+    DWORD memoryCheck=0;
+    bool space=false;
+    bool roomForView(){
+        DWORD now=GetTickCount();
+        if(!memoryCheck||now-memoryCheck>=1000){
+            MEMORYSTATUSEX state{sizeof(state)};
+            space=GlobalMemoryStatusEx(&state)&&state.ullAvailVirtual>256u*1024*1024;
+            memoryCheck=now;
+        }
+        return space;
+    }
+    void trimView(){
+        if(spare.map.p){UnmapViewOfFile(spare.map.p);spare.map.p=nullptr;spare.reusable=0;spare.atlas={};}
+    }
+    bool acquire(View& lockView,const LockInfo& info,bool image){
+        if(!info.bytes || Wide(info.start)+info.bytes>arenaBytes)return false;
+        if(image && !info.start && info.bytes<=16u*1024*1024 && roomForView()){
+            if(info.bytes<=spare.reusable){
+                std::swap(lockView.map.p,spare.map.p);
+                std::swap(lockView.reusable,spare.reusable);
+                return true;
+            }
+            lockView.reusable=info.bytes;
+        }
+        // Drop the previous reservation before asking 32-bit Windows for a
+        // larger or unrelated view, including concurrent and buffer locks.
+        trimView();
+        return lockView.map.map(arenaHandle(),info.bytes,info.start);
+    }
+    void recycle(View& lockView){
+        if(lockView.reusable){
+            std::swap(lockView.map.p,spare.map.p);
+            std::swap(lockView.reusable,spare.reusable);
+        }
+    }
+    // Keep the caller's rectangle and pitch semantics. Only promote a
+    // sustained, uninterrupted run on the same small managed surface.
+    // At most one larger view per frame. A submitted Unlock ends the run.
+    Wide atlasMaps=0,atlasSaved=0;
+    bool promoted=false;
+    bool tile(View& atlasView,const Meta& m,U flags,const RECT& rect){
+        if(!preloadActive())return false;
+        if(m.kind!=Kind::Surface&&(m.kind!=Kind::Tex||m.levels!=1))return false;
+        const auto& s=m.surface;
+        if(s.Pool!=D3DPOOL_MANAGED||s.Usage||s.Width!=256||s.Height!=256||
+            (s.Format!=D3DFMT_A8R8G8B8&&s.Format!=D3DFMT_X8R8G8B8)||
+            (flags&~U(D3DLOCK_NOSYSLOCK))||rect.left<0||rect.top<0||
+            rect.right<=rect.left||rect.bottom<=rect.top||U(rect.right)>s.Width||U(rect.bottom)>s.Height||
+            rect.right-rect.left>64||rect.bottom-rect.top>64)return false;
+        auto& last=spare.atlas;
+        const U payload=4*U(rect.right-rect.left)*U(rect.bottom-rect.top);
+        atlasView.atlas={m.id,flags,1,0,payload};
+        if(m.id!=last.id||last.flags!=flags||!spare.map.p||!lastUnlock(m.id))return false;
+        atlasView.atlas.run=std::min(32u,last.run+1);
+        atlasView.atlas.bytes=std::min(16384u,last.bytes+payload);
+        // A full 256 KiB staging view does not pay off for tiny edits.
+        if(atlasView.atlas.run<32||atlasView.atlas.bytes<16384)return false;
+        if(last.pitch==s.Width*4&&last.pitch*s.Height<=spare.reusable&&reopen(m.id)){
+            atlasView.atlas.pitch=last.pitch;
+            std::swap(atlasView.map.p,spare.map.p);
+            std::swap(atlasView.reusable,spare.reusable);
+            ++atlasSaved;
+            return true;
+        }
+        if(promoted||!roomForView())return false;
+        promoted=true;
+        return true;
+    }
+    ~Session(){
+        if(atlasMaps)log.say("atlas full=%llu joined=%llu",atlasMaps,atlasSaved);
+    }
     // Source repeatedly requests, binds and drops level zero of a small set of
     // 2D render textures. Lease the host handle only while its parent lives.
     // No COM wrapper, client-side allocation or parent AddRef in this cache.
     struct Level { U parent=0;Meta meta{}; };
     std::array<Level,64> levels{};
+    // Only one outstanding tail per device. The client owns each unclaimed
+    // host ID until the actual GetSurfaceLevel transfers it to a wrapper.
+    LevelTail tail{};
+    U tailParent=0;
+    void clearTail(){
+        for(U i=0;i<tail.count;i++){
+            U subId=tail.surfaces[i].id;
+            if(subId&&!ids.count(subId))post(Op::Release,{subId});
+        }
+        tail.count=tailParent=0;
+    }
     Level* lease(U handle){
         for(auto& row:levels)if(row.meta.id==handle&&handle)return &row;
         return nullptr;
@@ -28,6 +121,7 @@ struct Session:Channel {
     void clearLevels(){for(auto& row:levels)evict(row);}
     void drop(U handle,Kind kind){
         if(kind==Kind::Tex){
+            if(tailParent==handle)clearTail();
             auto& row=levels[handle%levels.size()];
             if(row.parent==handle)evict(row);
         }
@@ -35,13 +129,56 @@ struct Session:Channel {
     }
     std::unordered_map<U,IUnknown*> ids;
     std::unordered_map<IUnknown*,U> refs;
+    // Recycle up to 64 pairs of detached map nodes per device. Neither node
+    // keeps a pointer, an object ID or an extra COM reference.
+    struct Pair {
+        decltype(ids)::node_type id;
+        decltype(refs)::node_type ref;
+    };
+    std::array<Pair,64> idle{};
+    size_t freeCount=0;
+    void remember(U id,IUnknown* p){
+        Pair cached;
+        if(freeCount)cached=std::move(idle[--freeCount]);
+        if(cached.id){
+            cached.id.key()=cached.ref.mapped()=id;
+            cached.ref.key()=cached.id.mapped()=p;
+        }
+        if(!(cached.id?ids.insert(std::move(cached.id)).inserted:ids.emplace(id,p).second))throw bad;
+        try{
+            if(!(cached.ref?refs.insert(std::move(cached.ref)).inserted:refs.emplace(p,id).second))throw bad;
+        }catch(...){ids.erase(id);throw;}
+    }
+    void forget(U id,IUnknown* p){
+        if(freeCount==idle.size()){refs.erase(p);ids.erase(id);return;}
+        auto& row=idle[freeCount];
+        row.id=ids.extract(id);
+        row.ref=refs.extract(p);
+        if(!row.id||!row.ref){row={};return;}
+        row.id.key()=row.ref.mapped()=0;
+        row.ref.key()=row.id.mapped()=nullptr;
+        ++freeCount;
+    }
     explicit Session(IDirect3DDevice9* dev):device(dev){}
-    U id(IUnknown* p){
+private:
+    U lookup(IUnknown* p)const{
         if(!p)return 0;
-        auto lk=hold();
         auto f=refs.find(p);return f!=refs.end()?f->second:UINT32_MAX;
     }
+public:
+    U id(IUnknown* p){
+        if(!p)return 0;
+        auto lk=hold();return lookup(p);
+    }
+    HRESULT bind(Op op,IUnknown* p){
+        auto lk=hold();return queue(op,{lookup(p)});
+    }
+    HRESULT bind(Op op,U slot,IUnknown* p,U off=0,U stride=0){
+        auto lk=hold();return queue(op,{slot,lookup(p),off,stride});
+    }
     HRESULT show(const RECT* a,const RECT* b,HWND dest,U chain=0,DWORD flags=0){
+        auto lk=hold();
+        trimView();clearTail();promoted=false;
         PairRect rects{};if(a)rects.a=*a;if(b)rects.b=*b;
         return ask(Op::Present,{a!=nullptr,b!=nullptr,hwndId(dest),chain,flags},&rects,sizeof(rects));
     }
@@ -63,11 +200,27 @@ struct Session:Channel {
             auto cached=lease(bound);
             if(cached){m=cached->meta;++timing.skipped;}
         }
+        if(retainLevel && tailParent==args[0] && args[1]>=2 && args[1]-2<tail.count){
+            auto& slot=tail.surfaces[args[1]-2];
+            if(slot.id){m=slot;slot.id=0;++timing.skipped;}
+        }
         if(level && row.parent==args[0] && row.meta.id){
             m=row.meta;++timing.skipped;
         }else if(!m.id){
+            // Wait for observed sequential access; a level-zero-only lookup
+            // (including a render target) never asks for speculative surfaces.
+            const bool bulk=retainLevel && op==Op::Level && args[1]==1 && row.parent==args[0] &&
+                row.meta.surface.Pool==D3DPOOL_MANAGED && !row.meta.surface.Usage;
+            if(bulk){clearTail();args.words[3]=1;}
             hr=ask(op,args,data,len);if(FAILED(hr))return hr;
             m=reply().obj;
+            if(bulk){
+                auto& extra=reply().value<LevelTail>();
+                if(extra.count && extra.count<=_countof(tail.surfaces)){
+                    tailParent=args[0];tail.count=extra.count;
+                    std::copy_n(extra.surfaces,tail.count,tail.surfaces);
+                }
+            }
         }
         if(!m.id)return hr;
         auto it=ids.find(m.id);
@@ -99,7 +252,8 @@ struct Session:Channel {
             if(!ptr){if(!cached)post(Op::Release,{m.id});return bad;}
             if(level&&!cached){evict(row);row={args[0],m};}
             *output=static_cast<T*>(ptr);return hr;
-        }catch(const std::bad_alloc&){if(!cached)post(Op::Release,{m.id});return E_OUTOFMEMORY;}
+        }catch(HRESULT code){if(!cached)post(Op::Release,{m.id});return code;}
+        catch(const std::bad_alloc&){if(!cached)post(Op::Release,{m.id});return E_OUTOFMEMORY;}
     }
 };
 struct GuidLess { bool operator()(const GUID& a,const GUID& b)const{return memcmp(&a,&b,sizeof(GUID))<0;} };
@@ -108,7 +262,6 @@ struct HiddenData {
     IUnknown* object=nullptr;
     ~HiddenData(){if(object)object->Release();}
 };
-struct View { Mapping map; };
 struct StreamLock {
     UploadPool::Buffer staging;
     U n=0,offset=0,flags=0;
@@ -127,8 +280,9 @@ class Remote final:public Interface {
     ULONG refs=1;
     U priority=0,lod=0;
     D3DTEXTUREFILTERTYPE filter=D3DTEXF_LINEAR;
-    std::map<GUID,HiddenData,GuidLess> attributes;
-    std::map<Wide,View> locks;
+    using ExtraData=std::map<GUID,HiddenData,GuidLess>;
+    std::unique_ptr<ExtraData> attributes;
+    U activeLocks=0;
     // Streaming buffers have one lock at offset zero in the subresource map.
     // Keep its staging metadata inline to avoid a heap node per draw upload.
     struct Empty {};
@@ -139,9 +293,9 @@ class Remote final:public Interface {
         if(!address)return bad;
         *address=nullptr;
         auto lk=s.hold();
-        Wide key=(Wide(face)<<32)|level;
+        const LockKey key{id,level,face};
         if constexpr(buffer){
-            if(stream.staging.bytes||!locks.empty())return bad;
+            if(stream.staging.bytes||activeLocks!=0)return bad;
             U size=m.kind==Kind::Vertex?m.vertex.Size:m.index.Size;
             U usage=m.kind==Kind::Vertex?m.vertex.Usage:m.index.Usage;
             if(offset>=size || length>size-offset)return bad;
@@ -153,19 +307,47 @@ class Remote final:public Interface {
                 *address=stream.staging.bytes.get();return S_OK;
             }
         }
-        auto result=locks.try_emplace(key);
-        if(!result.second)return bad;
-        auto& v=result.first->second;
-        auto hr=s.ask(Op::Lock,{id,level,face,flags,offset,length},region,bytes);
-        if(FAILED(hr)){locks.erase(key);return hr;}
-        auto info=s.reply().value<LockInfo>();
-        if(!info.bytes||Wide(info.start)+info.bytes>arenaBytes||!v.map.map(s.arenaHandle(),info.bytes,info.start)){
-            s.ask(Op::Unlock,{id,level,face,1});locks.erase(key);return E_OUTOFMEMORY;
-        }
+        View* acquired;
+        try{acquired=s.views.insert(key);}catch(const std::bad_alloc&){return E_OUTOFMEMORY;}
+        if(!acquired)return bad;
+        auto& v=*acquired;
+        const bool measure=s.timing.activity&&region&&bytes==sizeof(RECT)&&
+            (m.kind==Kind::Tex||m.kind==Kind::Surface);
+        const auto started=measure?ticks():0;
+        const auto rect=!buffer&&!face&&!level&&region&&bytes==sizeof(RECT)?static_cast<const RECT*>(region):nullptr;
+        bool whole=rect&&s.tile(v,m,flags,*rect);
+        LockInfo info{};
+        if(!v.atlas.pitch){
+            auto hr=s.ask(Op::Lock,{id,level,face,flags,offset,length},whole?nullptr:region,whole?0:bytes);
+            if(whole&&(hr==E_OUTOFMEMORY||hr==D3DERR_OUTOFVIDEOMEMORY)){
+                v.atlas={};whole=false;
+                hr=s.ask(Op::Lock,{id,level,face,flags,offset,length},region,bytes);
+            }
+            if(FAILED(hr)){s.views.erase(key);return hr;}
+            info=s.reply().value<LockInfo>();
+            if(whole&&(info.pitch!=m.surface.Width*4||info.bytes!=info.pitch*m.surface.Height||
+                       !s.acquire(v,info,true))){
+                // The original smaller region may still fit a fragmented
+                // address space. Cancel the unexposed lock before retrying.
+                auto cancel=s.ask(Op::Unlock,{id,level,face,1});
+                if(FAILED(cancel)){s.views.erase(key);return cancel;}
+                v.reusable=0;v.atlas={};whole=false;
+                hr=s.ask(Op::Lock,{id,level,face,flags,offset,length},region,bytes);
+                if(FAILED(hr)){s.views.erase(key);return hr;}
+                info=s.reply().value<LockInfo>();
+            }
+            if(!whole&&!s.acquire(v,info,!buffer)){
+                s.ask(Op::Unlock,{id,level,face,1});s.views.erase(key);return E_OUTOFMEMORY;
+            }
+            if(whole){v.atlas.pitch=info.pitch;++s.atlasMaps;}
+        }else info.pitch=v.atlas.pitch;
         if(s.trace && m.kind==Kind::Surface&&m.surface.Format==D3DFMT_A16B16G16R16)s.log.say("wide lock id=%u parent=%u bytes=%u",id,s.id(owner),info.bytes);
+        if(measure)s.timing.detail.region(started,ticks(),whole?U(rect->right-rect->left)*U(rect->bottom-rect->top)*4:info.bytes);
         // A level can be released and reacquired through its parent while still mapped.
+        ++activeLocks;
         if(owner)++refs;
-        *address=v.map.p;if(pitch)*pitch=info.pitch;if(slice)*slice=info.slice;return S_OK;
+        *address=whole?static_cast<Byte*>(v.map.p)+rect->top*info.pitch+rect->left*4:v.map.p;
+        if(pitch)*pitch=info.pitch;if(slice)*slice=info.slice;return S_OK;
     }
     HRESULT unlock(U level,U face=0){
         auto lk=s.hold();
@@ -176,10 +358,16 @@ class Remote final:public Interface {
                 s.streaming.recycle(std::move(stream.staging));return hr;
             }
         }
-        auto it=locks.find((Wide(face)<<32)|level);
-        if(it==locks.end())return bad;
+        const LockKey key{id,level,face};
+        auto view=s.views.find(key);
+        if(!view)return bad;
         auto hr=s.post(Op::Unlock,{id,level,face});
-        locks.erase(it);
+        if(SUCCEEDED(hr)){
+            s.spare.atlas=view->reusable?view->atlas:View::Atlas{};
+            s.recycle(*view);
+        }
+        s.views.erase(key);
+        --activeLocks;
         if(owner){lk.unlock();Release();}
         return hr;
     }
@@ -193,8 +381,7 @@ class Remote final:public Interface {
     }
 public:
     Remote(Session& session,const Meta& meta,IUnknown* parent):s(session),m(meta),id(meta.id),owner(parent){
-        s.ids.emplace(id,this);
-        try{s.refs.emplace(this,id);}catch(...){s.ids.erase(id);throw;}
+        s.remember(id,this);
         s.device->AddRef();if(owner)owner->AddRef();
     }
     HR QueryInterface(REFIID iid,void** out)override{
@@ -210,11 +397,14 @@ public:
     RET(ULONG) Release()override{
         {
             auto lk=s.hold();
-            if(s.trace && owner && !locks.empty() && refs==2)s.log.say("surface kept through lock id=%u parent=%u",id,s.id(owner));
+            if(s.trace && owner && activeLocks!=0 && refs==2)s.log.say("surface kept through lock id=%u parent=%u",id,s.id(owner));
             if(--refs)return refs;
             if constexpr(buffer)if(stream.staging.bytes)s.log.say("release streaming lock id=%u",id);
-            if(!locks.empty())s.log.say("release locked id=%u kind=%u parent=%u",id,U(m.kind),s.id(owner));
-            s.refs.erase(this);s.ids.erase(id);s.drop(id,m.kind);
+            if(activeLocks){
+                s.log.say("release locked id=%u kind=%u parent=%u",id,U(m.kind),s.id(owner));
+                s.views.forget({id,0,0},[](View&){});
+            }
+            s.forget(id,this);s.drop(id,m.kind);
         }
         auto dev=s.device;auto container=owner;
         delete this;
@@ -228,23 +418,30 @@ public:
     HR SetPrivateData(REFGUID k,const void* data,DWORD size,DWORD flags){
         if(!data||!size||(flags&&flags!=D3DSPD_IUNKNOWN)||(flags&&size!=sizeof(void*)))return bad;
         auto lk=s.hold();
-        auto& v=attributes[k];
-        if(flags)static_cast<IUnknown*>(const_cast<void*>(data))->AddRef();
-        if(v.object)v.object->Release();
-        v.object=flags?static_cast<IUnknown*>(const_cast<void*>(data)):nullptr;
-        if(!flags)v.bytes.assign((const Byte*)data,(const Byte*)data+size);
+        HiddenData next;
+        try{
+            if(flags){
+                next.object=static_cast<IUnknown*>(const_cast<void*>(data));
+                next.object->AddRef();
+            }else next.bytes.assign((const Byte*)data,(const Byte*)data+size);
+            if(!attributes)attributes=std::make_unique<ExtraData>();
+            auto& v=(*attributes)[k];
+            std::swap(v.object,next.object);v.bytes.swap(next.bytes);
+        }catch(const std::bad_alloc&){return E_OUTOFMEMORY;}
+        catch(const std::length_error&){return E_OUTOFMEMORY;}
         return S_OK;
     }
     HR GetPrivateData(REFGUID k,void* data,DWORD* size){
         if(!size)return bad;
-        auto lk=s.hold();auto i=attributes.find(k);
-        if(i==attributes.end())return D3DERR_NOTFOUND;
+        auto lk=s.hold();if(!attributes)return D3DERR_NOTFOUND;
+        auto i=attributes->find(k);
+        if(i==attributes->end())return D3DERR_NOTFOUND;
         auto& v=i->second;DWORD n=v.object?sizeof(void*):DWORD(v.bytes.size());
         if(!data||*size<n){*size=n;return D3DERR_MOREDATA;}
         if(v.object){v.object->AddRef();memcpy(data,&v.object,n);}else memcpy(data,v.bytes.data(),n);
         *size=n;return S_OK;
     }
-    HR FreePrivateData(REFGUID k){auto lk=s.hold();return attributes.erase(k)?S_OK:D3DERR_NOTFOUND;}
+    HR FreePrivateData(REFGUID k){auto lk=s.hold();return attributes&&attributes->erase(k)?S_OK:D3DERR_NOTFOUND;}
     RET(DWORD) SetPriority(DWORD p){auto lk=s.hold();s.post(Op::Priority,{id,p});return std::exchange(priority,p);}
     RET(DWORD) GetPriority(){auto lk=s.hold();return priority;}
     RET(void) PreLoad(){s.post(Op::Preload,{id});}
@@ -320,7 +517,12 @@ public:
         auto lk=s.hold();
         if(flags==0&&n==sizeof(U)&&m.queryType==D3DQUERYTYPE_OCCLUSION&&m.querySize==n)
             return s.occlusion(id,p);
-        auto hr=s.ask(Op::Result,{id,n,flags});if(hr==S_OK&&n)memcpy(p,s.reply().data,n);
+        auto hr=s.ask(Op::Result,{id,n,flags});
+        if(m.queryType==D3DQUERYTYPE_EVENT&&s.timing.extended){
+            ++s.timing.detail.events;
+            if(hr==S_FALSE)++s.timing.detail.pending;
+        }
+        if(hr==S_OK&&n)memcpy(p,s.reply().data,n);
         return hr;
     }
     HR Present(const RECT* a,const RECT* b,HWND h,const RGNDATA*,DWORD flags){return s.show(a,b,h,id,flags);}

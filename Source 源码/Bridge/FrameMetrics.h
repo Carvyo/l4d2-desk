@@ -3,9 +3,6 @@
 #pragma once
 #include "Protocol.h"
 namespace desk {
-inline Wide ticks(){
-    LARGE_INTEGER now{};QueryPerformanceCounter(&now);return Wide(now.QuadPart);
-}
 inline Wide tickRate(){
     LARGE_INTEGER hz{};QueryPerformanceFrequency(&hz);return Wide(hz.QuadPart);
 }
@@ -36,6 +33,49 @@ struct FrameMetrics {
     U next=0,valid=0,count=0,skipped=0,uploads=0;
     bool trace=false;
     Handle file;
+    bool extended=false,activity=false;
+    // Only recorded with -desk-frames -desk-replay. Host time includes the driver.
+    // A head start is a wall-time overlap opportunity, not CPU time saved.
+    struct Detail {
+        Wide host=0,swap=0,headStart=0,join=0,query=0,loading=0,evict=0;
+        U parts=0,events=0,pending=0;
+        // From the previous Present to the first batch, not time spent in
+        // a single API. Explicit rectangles can also cover a whole level.
+        Wide sent=0,received=0,rectStart=0,rectEnd=0,rectWait=0,rectBytes=0;
+        U rects=0;
+        static Wide since(Wide point,Wide begin){return point>begin?point-begin:0;}
+        void region(Wide start,Wide end,U bytes){
+            if(!rects)rectStart=start;
+            ++rects;rectEnd=end;rectWait+=end-start;rectBytes+=bytes;
+        }
+        void batch(const ReplayClock& c,Op op,Wide blocked,Wide returned,Wide joinStart){
+            if(!received)received=c.begin;
+            host+=c.end-c.begin;swap+=c.swap;
+            if(op==Op::Result)query+=blocked;
+            // Time the entire exchange that ended in this call, never
+            // attribute preceding queued work to an individual driver API.
+            if(op==Op::Lock||op==Op::Level||(op>=Op::MakeTex&&op<=Op::MakeState))loading+=blocked;
+            if(op==Op::Evict)evict+=blocked;
+            if(returned){
+                ++parts;join+=blocked;
+                Wide end=std::min(c.end,joinStart),begin=std::max(c.begin,returned);
+                if(end>begin)headStart+=end-begin;
+            }
+        }
+    } detail;
+    struct Snapshot {
+        Wide upload=0,readback=0,objects=0,offered=0,answers=0;
+        PreparationClock prep{};
+    } before,diff;
+    // Published by the renderer at Present, before the reply. Subtract
+    // totals at consecutive frame boundaries; reset starts a new baseline.
+    void progress(const Counters& c,const PreparationClock& p,Wide offered,Wide answers){
+        Snapshot now{c.upload,c.readback,c.totalObjects,offered,answers,p};
+        diff={now.upload-before.upload,now.readback-before.readback,now.objects-before.objects,
+            offered-before.offered,answers-before.answers,{p.images-before.prep.images,p.buffers-before.prep.buffers,
+            p.work-before.prep.work,p.overlap-before.prep.overlap}};
+        before=now;
+    }
     std::array<char,32768> csv{};
     U pos=0;
     Wide us(Wide n)const{return (n/hz)*1000000+((n%hz)*1000000+hz/2)/hz;}
@@ -52,12 +92,15 @@ struct FrameMetrics {
         pos=0;
     }
     // Raw intervals are opt-in for development runs only. No system or account data.
-    void record(const std::wstring& dir){
+    void record(const std::wstring& dir,bool replay=false,bool loads=false){
         HANDLE h=CreateFileW((dir+L"\\frames.csv").c_str(),GENERIC_WRITE,FILE_SHARE_READ,
             nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
         if(h==INVALID_HANDLE_VALUE)return;
         file.reset(h);
-        pos=U(sprintf_s(csv.data(),csv.size(),"present_qpc,delta_us,wait_us,present_wait_us,batches,skips,uploads,hz\r\n"));
+        extended=replay;activity=extended&&loads;
+        pos=U(sprintf_s(csv.data(),csv.size(),"present_qpc,delta_us,wait_us,present_wait_us,batches,skips,uploads,hz%s%s\r\n",
+            extended?",early,early_wait_us,host_us,host_present_us,head_start_us,query_wait_us,events,pending":"",
+            activity?",resource_wait_us,evict_wait_us,upload_bytes,readback_bytes,created,offers,direct_replies,image_hints,buffer_hints,hint_us,overlap_us,send_us,host_start_us,rects,rect_begin_us,rect_end_us,rect_wait_us,rect_bytes":""));
     }
     ~FrameMetrics(){drain();}
     void sync(Op reason,Wide delta){
@@ -66,7 +109,7 @@ struct FrameMetrics {
         if(trace){costs[U(reason)]+=delta;++reasons[U(reason)];}
     }
     void clear(){
-        count=skipped=uploads=0;waiting=blockingPresent=0;
+        count=skipped=uploads=0;waiting=blockingPresent=0;detail={};
     }
     void reset(){
         clear();next=valid=0;previous=last=0;
@@ -117,9 +160,20 @@ struct FrameMetrics {
             if(r.elapsed>hz/30)++stalls;
             history[next]=r;next=(next+1)%capacity;valid=std::min(capacity,valid+1);
             if(file.h){
-                if(pos+200>csv.size())drain(&log);
-                pos+=U(sprintf_s(csv.data()+pos,csv.size()-pos,"%llu,%llu,%llu,%llu,%u,%u,%u,%llu\r\n",
-                    now,us(r.elapsed),us(r.wait),us(r.present),r.batches,r.skips,r.uploads,hz));
+                if(pos+(activity?768:extended?384:200)>csv.size())drain(&log);
+                pos+=U(sprintf_s(csv.data()+pos,csv.size()-pos,"%llu,%llu,%llu,%llu,%u,%u,%u,%llu%s",
+                    now,us(r.elapsed),us(r.wait),us(r.present),r.batches,r.skips,r.uploads,hz,extended?"":"\r\n"));
+                if(extended)pos+=U(sprintf_s(csv.data()+pos,csv.size()-pos,
+                    ",%u,%llu,%llu,%llu,%llu,%llu,%u,%u%s",
+                    detail.parts,us(detail.join),us(detail.host),us(detail.swap),us(detail.headStart),
+                    us(detail.query),detail.events,detail.pending,activity?"":"\r\n"));
+                if(activity)pos+=U(sprintf_s(csv.data()+pos,csv.size()-pos,
+                    ",%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%u,%llu,%llu,%llu,%llu\r\n",
+                    us(detail.loading),us(detail.evict),diff.upload,diff.readback,diff.objects,diff.offered,diff.answers,
+                    diff.prep.images,diff.prep.buffers,us(diff.prep.work),us(diff.prep.overlap),
+                    us(detail.since(detail.sent,previous)),us(detail.since(detail.received,previous)),detail.rects,
+                    us(detail.since(detail.rectStart,previous)),us(detail.since(detail.rectEnd,previous)),
+                    us(detail.rectWait),detail.rectBytes));
             }
             if(now-last>=hz){report(log,now);last=now;}
         }else{last=now;costs.fill(0);reasons.fill(0);}

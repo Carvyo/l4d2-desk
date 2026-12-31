@@ -1367,7 +1367,7 @@ L4D2 Desk   ·   使用指南	L4D2 Desk   ·   User guide
 运行中请勿更新或验证游戏文件。	Avoid updating or verifying game files during this run.
 \s  ·   测试后自动退出	\s  ·   Auto-exit
 \s  ·   启动前自检	\s  ·   Self-test
-本局使用窗口模式，仅限未启用 VAC 的服务器。如需进入受 VAC 保护的服务器，请先退出游戏，等待原版组件还原后，再通过 Steam 正常启动。	Windowed. Use only on servers with VAC disabled. For a VAC-protected server, exit the game, wait for the original files to be restored and relaunch through Steam.
+本局以窗口模式运行，仅限未启用 VAC 的服务器。进入受 VAC 保护的服务器前，请退出游戏，等原版文件还原后再通过 Steam 启动。	Windowed play on servers with VAC disabled only. To join a VAC-protected server, exit the game, wait for the original files to be restored, then launch through Steam.
 尸潮规则	Horde rules
 调低过高的导演上限，不刷怪、不清场。换图后守护结束。	Lowers excessive Director limits without spawning or clearing infected. Ends on map change.
 分三档加压，队友暂停开火。	Three stages. Teammates stop firing.
@@ -1385,7 +1385,7 @@ left4dead2.exe 和 bin\\dxvk_d3d9.dll	left4dead2.exe and bin\\dxvk_d3d9.dll
 临时替换\s	Temporarily replaces\s
 ，原件保存在 bin\\DeskRender。	. Originals in bin\\DeskRender.
 客户端另用临时副本。	Uses a temporary client copy too.
-异常中断后可在启动页手动还原。	After an interruption, restore manually from Launch & render.
+中断后可在启动页还原。	If interrupted, restore from Launch & render.
 查看帧率	Show FPS
 查看尸潮	Show horde
 末次存活	Last alive
@@ -2335,7 +2335,7 @@ Vulkan 自检未通过。请检查显卡驱动，或选择 Direct3D 9。	Vulkan 
 性能对比	Compare runs
 导出全部	Export all
 还没有渲染记录	No render records yet
-从管理器启动 64 位渲染，正常退出后会自动记录整局数据。\n只想对比实战表现，可以进图后点「开始采样」，在同一路段运行一段时间再结束。\n\n记录仅保存在本机，按游戏目录分别保留最近 30 条。	Launch a 64-bit renderer here. Exit normally to record the full run.\nFor gameplay only, click Start capture after loading the map. Follow the same route and stop the capture.\n\nThe last 30 records per game folder stay on this computer.
+从管理器启动 64 位渲染，正常退出后会记录整局表现。\n要对比实战，进图后点「开始采样」，切回游戏走同一路段。默认统计游戏在前台的 30 秒。\n\n每个游戏目录保留最近 30 条记录，仅存本机。	Launch a 64-bit renderer from Desk and exit normally to save a full run.\nTo compare gameplay, start a capture after loading the map and return to the game.\nBy default, Desk records 30 seconds of frame statistics while the game is in focus.\n\nDesk keeps the last 30 records per game folder on this computer.
 \s条   ·   选择相同场景和画质。整局数据含菜单与读图，片段按最近一次刷新的计数截取。	\srecords   ·   Match scenes and settings. Full runs include menus and loading. Clips use the latest counters.
 交换	Swap
 等待第二次采样	Awaiting second capture
@@ -2485,7 +2485,7 @@ Vulkan 需要官方 DXVK 组件	Vulkan needs the official DXVK archive
 已定位\s	Found\s
 。校验通过后才会临时加载。	. Loads temporarily after verification.
 请选择\s	Select\s
-，无需解压。使用说明中有官方下载地址。	\swithout extracting it. The guide links to the official download.
+，无需解压。没有组件包时可从官方发布页获取。	\swithout extracting it. Get a copy from the official release page if needed.
 原版组件已核对	Original files verified
 进入受 VAC 保护的服务器前，请退出游戏，等原版组件还原后再通过 Steam 启动。	For VAC-protected servers, exit the game, wait for restoration and relaunch through Steam.
 暂时无法读取运行状态	Runtime status unavailable
@@ -3290,3 +3290,76 @@ admin-flatfile.smx 已停用，本机管理员名单不会由它加载。请先�
 请先补齐缺少的分包或核对各包开关。	Check for missing packages or unavailable switches first.
 游戏目录过深，无法安全暂存撤销文件。请使用较短的游戏路径。	The game path is too long to stage a safe undo. Use a shorter game path.
 备份路径过长。请把管理器放在较短的路径下再试。	The backup path is too long. Move the manager to a shorter path and try again.
+暂停中 · 保存\s	Paused · Save\s
+定时采样只计入游戏在前台的片段。手动采样包含切窗时间。	Timed captures pause when the game loses focus. Manual captures include window switches.
+切回游戏，稳定 5 秒后继续计时。点击可提前保存已采集的片段。	Return to the game for 5 seconds to resume, or click to save the time captured so far.
+请切回游戏，稳定 5 秒后开始。点击可取消。	Return to the game for 5 seconds to start. Click to cancel.
+请切回游戏，稳定 5 秒后计时。切出暂停，完成后自动保存。	Return to the game for 5 seconds. Capture pauses on focus loss and saves automatically.
+游戏在前台稳定 5 秒后开始，切出后暂停。手动模式会记录切窗时间。	Timed captures start after 5 seconds in the foreground and pause on focus loss. Manual capture includes window switches.
+本局帧率上限	Frame cap for this run
+跟随游戏	Game setting
+帧率反复骤降时，可以先试 60 FPS。	If frame rates keep dipping, try 60 FPS.
+仅这次启动使用，不改 Steam 启动项。	This run only. Steam settings stay unchanged.
+下一步可选择本局帧率上限。	Choose a frame cap for this run in the next step.
+帧率上限不在可选范围内。	Select one of the available frame caps.
+尸潮脚本使用固定的 120 FPS 上限。	Horde scripts use a fixed 120 FPS cap.
+手动片段	Manual clip
+前台片段	Focused clip
+慢帧指用时超过 33.33 ms 的帧。启动上限仅记录本次选择。内存单位为 MiB。	Slow frames exceed 33.33 ms. The cap is the requested launch setting. Memory is in MiB.
+慢帧占比	Slow frames
+慢帧 / 总帧间隔	Slow / total intervals
+启动帧率上限	Launch cap
+提交批次	Batches
+每帧提交批次	Batches/frame
+帧率上限不同或有一局未记录。请核对限帧后再比较慢帧。	Frame caps differ or one was not recorded. Check the caps before comparing slow frames.
+片段的采样方式不同。手动采样可能包含切窗时间。	Capture modes differ. Manual clips may include window switches.
+每帧送往渲染器的平均批次数。提前送出的批次可以与游戏并行，次数多不一定等得久。	Average batches per frame. Early batches can run alongside the game. More batches do not always mean longer waits.
+优先配对同设置的两个后端。整局包含菜单和读图，实战对比请用前台片段。	Desk pairs backends with matching settings first. Full runs include menus and loading. Use focused clips for gameplay.
+有贴图恢复失败。请先检查稳定性记录。	Some textures failed to load again. Check the stability log first.
+旧记录缺少限帧或采样方式。仅显示差值，建议重新采样。	The frame cap or capture mode is missing. Differences are shown without ratings. Try a new capture.
+有增强选项未确认。请先检查稳定性记录。	Some enhancements could not be confirmed. Check the stability log first.
+前台掉帧时，Windows 处理器性能读数也持续偏低。请检查供电和散热。	Windows also reported low processor performance while FPS dropped in the foreground. Check power and cooling.
+前台掉帧时，Windows 处理器性能读数也持续偏低。下次可试 60 FPS，并检查供电和散热。	Windows also reported low processor performance during foreground FPS drops. Try 60 FPS next time and check power and cooling.
+本局曾持续掉帧	Sustained FPS drop detected
+已还原并保存记录 · 本局曾持续掉帧	Restored and saved · Sustained FPS drop
+只看前台片段	Focused clips
+查看全部记录	All records
+只对比定时采样。整局和手动片段保留在全部记录中。	Show timed captures only. Full runs and manual clips remain in All records.
+对照记录 A	Record A
+对照记录 B	Record B
+只有一个前台片段。再定时采样一次即可对比。	One focused clip so far. Take another timed capture to compare.
+当前只看前台片段。优先配对同设置的两个后端。	Showing focused clips only. Desk pairs backends with matching settings first.
+官方发布页 ↗	Official release ↗
+在浏览器中打开 DXVK 3.2.1 官方发布页	Open the official DXVK 3.2.1 release page in your browser.
+等待游戏回到前台	Waiting for game focus
+前台采样已暂停	Focused capture paused
+查看片段	View clip
+慢帧数	Slow frames
+未找到这一片段，已打开全部记录。	This clip is no longer available. Showing all records.
+前台片段已保存	Focused clip saved
+手动片段已保存	Manual clip saved
+点击「查看片段」可直接对比，退出游戏后仍可查看。	Use View clip to compare this capture, even after exiting the game.
+场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。	Scene warmup requires 64-bit D3D9 with on-demand textures off.
+场景预热   ·   仅本局	Scene warmup   ·   This session
+场景预热	Scene warmup
+加载时准备贴图和模型，换图时减少重复上传。可能多占内存和显存。	Prepare textures and meshes during loading. Reduce repeat uploads on map changes. May use more RAM and video memory.
+两局场景预热设置不同。请同时比较首次转向和前几秒的慢帧。	Scene warmup differs. Compare the first turn and slow frames in the preceding seconds.
+贴图和模型预热已自动停止，游戏继续运行。	Texture and mesh warmup stopped automatically. The game is still running.
+显存不足，贴图和模型预热暂缓。	Texture and mesh warmup paused due to low VRAM.
+正在换图，预热只在空闲时进行。	Loading a map. Warmup runs only during idle time.
+贴图和模型预热暂缓，优先绘制当前画面。	Texture and mesh warmup paused to prioritize rendering.
+等待空闲时间预热贴图和模型。	Waiting for idle time to warm textures and meshes.
+预热贴图\s	Texture requests\s
+\s  ·   模型缓冲区\s	\s  ·   Mesh buffers\s
+\n贴图和模型按预热请求计数，是否驻留由驱动决定。	\nTexture and mesh counts are requests. The driver decides what stays resident.
+想试场景预热？请返回关闭「高清纹理按需加载」。	To try Scene warmup, go back and turn off HD textures on demand.
+除了场景预热，还有其他设置不同。请核对渲染方式、分辨率和场景。	Other settings differ too. Check the rendering backend, resolution and scene before comparing warmup.
+\s  ·   复用着色器\s	\s  ·   Shaders reused\s
+换图复用 {0:N0} 次	Texture reuses on redraw {0:N0}
+本机未启用贴图副本。	Texture copies are unavailable on this device.
+已释放贴图副本，优先保证游戏运行。	Texture copies were released to keep the game running.
+等待换图时出现重复绘制。	Waiting for repeated draws during a map change.
+贴图副本峰值约 {0:N0} MiB，按贴图大小估算。	Peak size of texture copies was about {0:N0} MiB, based on image sizes.
+同一张贴图在每次清理后首次再次用于绘制时计一次。	A texture counts once when drawn again after each eviction.
+本局复用着色器 {0:N0} 次。	Shaders reused this session — {0:N0}.
+贴图首次写入 {0:N0} 次，累计省去 {1:N1} MiB 回读。	Skipped {1:N1} MiB of readback across {0:N0} first writes to new texture levels.
