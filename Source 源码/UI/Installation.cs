@@ -210,7 +210,7 @@ namespace L4D2Desk
             }
             finally{updatingSetup=false;}
             Text("SetupCount").Text=rows.Count+Ui.T(" 项");
-            Text("SetupEmpty").Visibility=Show(rows.Count==0);
+            Get<StackPanel>("SetupNoMatch").Visibility=Text("SetupEmpty").Visibility=Show(rows.Count==0);
             Text("SetupEmpty").Text=ordered.Count>0?Ui.T("没有匹配的插件，请换个关键词或筛选状态。"):Ui.English?"No local plugins found. Choose a folder or file.":"未发现本地插件，请选择文件夹或文件。";
             ShowSetup();
         }
@@ -250,6 +250,8 @@ namespace L4D2Desk
             Get<Grid>("SetupInfo").Visibility=Show(item!=null);
             bool empty=item==null && data!=null && (data.Setup==null || data.Setup.Items.Count==0) && pickedFile==null;
             Text("SetupPlaceholder").Visibility=Show(item==null && !empty);
+            if(item==null && !empty)
+                Text("SetupPlaceholder").Text=Ui.T("清除左侧筛选后，选择插件查看所需前置和安装位置。");
             Get<StackPanel>("EmptySource").Visibility=Show(empty);
             Get<Border>("SetupInventory").Visibility=Show(!empty);
             Button("SelectPackages").Visibility=Button("ExamineSmx").Visibility=Show(!empty);

@@ -130,49 +130,97 @@ int main(){
     CHECK(RedrawLimits::allowance(16*GB,4*GB,4*GB,4*GB)==2*GB);
     CHECK(RedrawLimits::allowance(UINT64_MAX,0,4*GB,4*GB)==2*GB);
     {
-        // Never collect enough shapes across several low-activity frames.
+        const auto when=ticks();
+        LARGE_INTEGER frequency{};CHECK(QueryPerformanceFrequency(&frequency));
+        const Wide hz=Wide(frequency.QuadPart);
         const LoadingSlots::Key k{256,256,1,D3DFMT_A8R8G8B8};
         LoadingSlots::Shape candidate{};
-        LoadingSlots queue;
-        auto add=[&](Wide frame,U count){
-            for(U i=0;i<count;i++)queue.remember(frame,k,262144);
+        constexpr auto count=LoadingSlots::minCount;
+        auto add=[&](LoadingSlots& q,Wide frame,U size=LoadingSlots::minCount){
+            for(U i=0;i<size;i++)q.remember(frame,k,262144);
         };
-        add(20,LoadingSlots::minCount-1);add(21,1);
-        queue.present(22,3,true);
+        LoadingSlots queue;
+        add(queue,20,count-1);add(queue,21,1);
+        queue.present(22,3,true,64,when);
+        queue.present(23,4,true,64,when);
         CHECK(!queue.ready()&&!queue.take(candidate));
-        add(22,LoadingSlots::minCount);
-        queue.present(23,196,true);
+        add(queue,23);
+        queue.present(24,197,true,64,when);
+        add(queue,24);
+        queue.present(25,198,false,64,when);
+        queue.present(26,199,true,64,when);
         CHECK(!queue.ready());
-        add(23,LoadingSlots::minCount);
-        queue.present(24,197,false);
+
+        // A long menu must not keep any D3D objects alive. Only the next
+        // burst of actual creations opens the queue.
+        add(queue,26,LoadingSlots::capacity+1);
+        queue.present(27,200,true,64,when);
         CHECK(!queue.ready());
-        add(24,LoadingSlots::capacity+1);
-        queue.present(25,198,true);
+        queue.present(807,202,true,31,when+15*hz);
+        CHECK(!queue.take(candidate));
+        queue.present(808,203,true,32,when+16*hz);
         CHECK(queue.ready()&&queue.take(candidate)&&candidate.key==k&&candidate.bytes==262144);
+        queue.present(809,205,true,0,when+18*hz);
+        CHECK(queue.ready());
         queue.cancel();CHECK(!queue.ready()&&!queue.take(candidate));
-        add(25,LoadingSlots::minCount);queue.present(26,199,true);
+        add(queue,810);queue.present(811,210,true,64,when+19*hz);
         CHECK(!queue.ready());
-        LoadingSlots delayed;
-        for(U i=0;i<LoadingSlots::minCount;i++)delayed.remember(30,k,262144);
-        delayed.present(31,120,true);
+
+        auto arm=[&](LoadingSlots& q){
+            add(q,30);q.present(31,4,true,0,when);
+        };
+        LoadingSlots stale,playing,invalid,reset,delayed,timed,pause;
+        arm(stale);stale.present(1800,5,true,45,when+45*hz);
+        arm(playing);playing.present(32,197,true,45,when);
+        arm(invalid);invalid.present(32,5,false,45,when);
+        arm(reset);reset.cancel();reset.present(32,5,true,45,when);
+        CHECK(!stale.ready()&&!playing.ready()&&!invalid.ready()&&!reset.ready());
+        arm(delayed);delayed.present(32,5,true,32,when);
         CHECK(delayed.ready());
-        delayed.present(56,121,true);
+        delayed.present(73,10,true,32,when);
         CHECK(!delayed.take(candidate));
-        LARGE_INTEGER frequency{};CHECK(QueryPerformanceFrequency(&frequency));
-        Wide tickRate=Wide(frequency.QuadPart);
-        LoadingSlots pause;
-        for(U i=0;i<LoadingSlots::minCount;i++)pause.remember(35,k,262144);
-        pause.present(36,20,true);
-        CHECK(pause.take(candidate));pause.spent(tickRate/100);
-        CHECK(!pause.ready());pause.present(37,22,true);CHECK(!pause.ready());
-        pause.present(38,25,true);CHECK(pause.take(candidate));
-        pause.spent(tickRate/125);
-        pause.present(39,26,true);pause.present(40,30,true);
+        arm(timed);timed.present(32,5,true,32,when);
+        timed.present(33,10,true,32,when+6*hz);
+        CHECK(!timed.ready());
+        arm(pause);pause.present(32,5,true,32,when);
+        CHECK(pause.take(candidate));pause.spent(hz/100);
+        CHECK(!pause.ready());pause.present(33,22,true,32,when);CHECK(!pause.ready());
+        pause.present(34,25,true,32,when);CHECK(pause.take(candidate));
+        pause.spent(hz/125);
+        pause.present(35,26,true,32,when);pause.present(36,30,true,32,when);
         CHECK(!pause.ready());
-        LoadingSlots stop;
-        for(U i=0;i<LoadingSlots::minCount;i++)stop.remember(45,k,262144);
-        stop.present(46,2,true);CHECK(stop.take(candidate));stop.spent(tickRate/50);
-        stop.present(47,2,true);stop.present(48,2,true);CHECK(!stop.ready());
+
+        // A real retirement group is eligible once. Evicting unused
+        // preparation alone can never sustain a cycle of new allocations.
+        std::vector<std::pair<LoadingSlots::Key,LoadingSlots::Shape>> vacant;
+        for(U i=0;i<count;i++)vacant.emplace_back(k,LoadingSlots::Shape{k,262144});
+        LoadingSlots replay;
+        replay.expired(vacant,count-1,when);replay.present(20,1,true,32,when);
+        CHECK(!replay.ready());
+        replay.expired(vacant,count,when);replay.present(21,2,true,32,when);
+        CHECK(replay.take(candidate)&&candidate.key==k&&candidate.bytes==262144);
+        replay.cancel();replay.expired(vacant,count,when);replay.present(22,3,true,32,when);
+        CHECK(!replay.ready());
+        replay.expired(vacant,count*2,when);replay.present(23,4,true,32,when);
+        CHECK(replay.take(candidate));
+        replay.spent(hz/50);replay.expired(vacant,count*3,when);
+        replay.present(24,5,true,32,when);CHECK(!replay.ready());
+
+        LoadingSlots bounded;
+        add(bounded,70,LoadingSlots::capacity+1);
+        bounded.present(71,4,true,0,when);bounded.present(72,5,true,32,when);
+        U taken=0;
+        while(bounded.take(candidate)){++taken;bounded.spent(0);}
+        CHECK(taken==LoadingSlots::capacity&&!bounded.ready());
+
+        LoadingSlots budgeted;
+        arm(budgeted);budgeted.present(32,5,true,32,when);
+        U spends=0;
+        for(U i=0;i<24;i++){
+            budgeted.present(33+i,7+i,true,32,when);
+            while(budgeted.take(candidate)){++spends;budgeted.spent(hz/200);}
+        }
+        CHECK(spends>=33&&spends<=35&&!budgeted.ready());
     }
     {
         LockSlots<int> slots;

@@ -387,10 +387,17 @@ try {
             '0.15.2'='85660053E816AFA722DDFBAA3FC0C310CE61C9DB32916CE727DE79383EA61B76'
             '0.15.3'='A234A91714AEC48941CB9A65E13773B07E355A55179F443F739639B2E1EAC0F1'
             '0.15.4'='B22D3E7D6F6C3CA235BBD6B08933CC4536B47DA9F80BFF3632AADCBA0E37CAE3'
+            '0.15.5'='37D956473F4EE6ABB363BBAE30C9E5150C39776EFECA47CB2192B003DC05ADF1'
+            '0.15.6'='DB3056E96350B96FB0278F8FD77C7C3413CFFB7523EBC917B7490E197BD7C267'
         }
         foreach($release in $originals.Keys) {
-            $edition = if ($release -in '0.15.2','0.15.3','0.15.4') { 'Preview 预览版' } else { 'Release 发布版' }
-            $previous = Join-Path $root "Final 最终交付\$edition $release\L4D2Desk.exe"
+            $edition = if ($release -in '0.15.2','0.15.3','0.15.4','0.15.5','0.15.6') { 'Preview 预览版' } else { 'Release 发布版' }
+            # Keep previous binaries separate from the portable app. Support older workspaces too.
+            $relative = "$edition $release\L4D2Desk.exe"
+            $previous = Join-Path $root "Run-logs 运行记录\Archive 旧交付\$relative"
+            if (!(Test-Path -LiteralPath $previous -PathType Leaf)) {
+                $previous = Join-Path $root "Final 最终交付\$relative"
+            }
             if (!(Test-Path -LiteralPath $previous -PathType Leaf) -or (Get-FileHash -LiteralPath $previous).Hash -ne $originals[$release]) {
                 Write-Warning "原始 $release 程序不存在或指纹不符，已跳过该版本的升级验收。"
                 continue
@@ -400,7 +407,11 @@ try {
             $after = Join-Path $upgradeRoot 'Upgrade\After'
             [IO.Directory]::CreateDirectory($before) | Out-Null
             [IO.Directory]::CreateDirectory($after) | Out-Null
-            Copy-Item -LiteralPath $previous -Destination (Join-Path $before 'L4D2Desk.exe')
+            $legacyApp = Join-Path $before 'L4D2Desk.exe'
+            Copy-Item -LiteralPath $previous -Destination $legacyApp
+            if ((Get-FileHash -LiteralPath $legacyApp).Hash -ne $originals[$release]) {
+                throw "复制 $release 升级样本后校验失败。"
+            }
             Copy-Item -LiteralPath $app -Destination (Join-Path $after 'L4D2Desk.exe')
             $runner = Join-Path $before 'UpgradeSmoke.exe'
             & $dotnet $compiler '/nologo' '/noconfig' @refs "/out:$runner" (Join-Path $source 'Tests\UpgradeSmoke.cs')

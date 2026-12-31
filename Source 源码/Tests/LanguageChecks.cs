@@ -10,6 +10,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace L4D2Desk
 {
@@ -182,6 +183,184 @@ namespace L4D2Desk
             finally { guide.Close(); }
         }
 
+        static void FileResults(Desktop ui,Entry sample,Entry other)
+        {
+            using(var fixture=new ScanResult())
+            {
+                var assets=new AssetIndex(fixture);
+                for(int i=0;i<9000;i++)assets.Add("materials/test/asset_"+i.ToString("D5")+".vtf",0,i*128);
+                string title=Ui.T("VPK 内部资源");
+                foreach(string key in new[]{"","asset_0","TEST","asset_08999",".vtf    ·    128 B","missing","0.5 MB"," KB".Trim(),"·",title})
+                {
+                    var result=RelatedFiles.Build(sample.Files,assets,title,key,CancellationToken.None);
+                    var expected=sample.Files.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)
+                        .Concat(new[]{"",title}).Concat(assets.Items.Select(a=>a.Caption))
+                        .Where(s=>s.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+                    Check(result.Total==expected.Length && result.Body==string.Join(Environment.NewLine,expected.Take(2000)),
+                        "large file view preserves count, order and display limit for ["+key+"]");
+                }
+                var original=sample.Assets;
+                var dispatcher=ui.Window.Dispatcher;
+                var sync=SynchronizationContext.Current;
+                try
+                {
+                    SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
+                    var list=ui.Get<ListBox>("Items");
+                    var body=ui.Get<TextBox>("Files");
+                    var query=ui.Get<TextBox>("FileQuery");
+                    list.SelectedItem=sample;sample.Assets=assets;
+                    ui.Get<Button>("FilesTab").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check(body.Text.Contains("asset_00001") && !body.Text.Contains("asset_08999"),"first page is ready before filtering");
+                    var paths=ui.Get<ListBox>("RelatedRows");
+                    Check(paths.Visibility==Visibility.Visible && paths.Items.Count==2000 &&
+                        body.Visibility==Visibility.Collapsed,"large file list is virtualized by default");
+                    var first=paths.Items.Cast<RelatedFiles.Row>().First(x=>x.PathText.EndsWith("asset_00001.vtf",StringComparison.Ordinal));
+                    var last=paths.Items.Cast<RelatedFiles.Row>().First(x=>x.PathText.EndsWith("asset_00130.vtf",StringComparison.Ordinal));
+                    paths.SelectedItems.Add(last);paths.SelectedItems.Add(first);
+                    Check(ui.Get<Button>("CopyRelated").IsEnabled && RelatedFiles.CopyLines(paths)==first.PathText+Environment.NewLine+last.PathText,
+                        "copy paths in display order without the size suffix");
+                    ui.Get<Button>("FileMode").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check(body.Visibility==Visibility.Visible && paths.Visibility==Visibility.Collapsed && body.Text.Contains(last.Caption),
+                        "plain text mode preserves the complete selectable text");
+                    ui.Get<Button>("FileMode").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    query.Text="asset_00";query.Text="asset_08999";
+                    var frame=new DispatcherFrame();
+                    var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(15)};
+                    var watch=Stopwatch.StartNew();
+                    timer.Tick+=delegate{if(body.Text.Contains("asset_08999")||watch.ElapsedMilliseconds>5000)frame.Continue=false;};
+                    timer.Start();
+                    try{Dispatcher.PushFrame(frame);}
+                    finally{timer.Stop();}
+                    Check(body.Text==assets.Items.Last().Caption && paths.Items.Count==1 && paths.SelectedItems.Count==0 &&
+                        !ui.Get<Button>("CopyRelated").IsEnabled,"only the latest filter can provide new paths to copy");
+                    query.Text="asset_00";list.SelectedItem=other;
+                    ui.Get<Button>("FilesTab").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check(query.Text=="" && body.Text.Contains("123456.vpk") && !body.Text.Contains("asset_"),
+                        "switching entries replaces pending file results");
+                }
+                finally{sample.Assets=original;SynchronizationContext.SetSynchronizationContext(sync);}
+            }
+        }
+
+        static void Navigation(Desktop ui,ScanResult data,Entry local,Entry workshop,bool en)
+        {
+            var scope=ui.Get<ComboBox>("Scope");
+            var rows=ui.Get<ListBox>("Items");
+            var query=ui.Get<TextBox>("Query");
+            var status=ui.Get<ComboBox>("StateFilter");
+            var sort=ui.Get<ComboBox>("Sort");
+            var root=ui.Get<TextBox>("Root");
+            var files=ui.Get<TextBox>("FileQuery");
+            var field=ui.Get<TextBox>("QuickQuery");
+            var hits=ui.Get<ListBox>("QuickList");
+            Action<string> click=name=>ui.Get<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Func<string,Desktop.QuickHit> find=term=>{
+                if(ui.Get<Grid>("QuickLayer").Visibility!=Visibility.Visible)click("QuickOpen");
+                field.Text=term;
+                return (Desktop.QuickHit)hits.SelectedItem;
+            };
+            const string url="https://steamcommunity.com/sharedfiles/filedetails/?l=english&id=123456#x";
+            Check(Desktop.SearchTerms(url).Single()=="123456" &&
+                Desktop.SearchTerms("steamcommunity.com/workshop/filedetails?id=123456").Single()=="123456" &&
+                Desktop.SearchTerms(url.Replace(".com/",".com.example/")).Single()!="123456" &&
+                Desktop.SearchTerms(url.Replace("#","&id=42#")).Single()!="123456" &&
+                Desktop.SearchTerms("map demo_local").Single()=="demo_local" &&
+                Desktop.SearchTerms("map demo_local;quit").Length==2,"parse only local Workshop IDs and literal map commands");
+            Check(ui.Get<Border>("StartPanel").Visibility==Visibility.Collapsed &&
+                Desktop.GameInput("\""+Path.Combine(data.Root,"left4dead2.exe")+"\"")==data.Root &&
+                Desktop.GameInput(Path.Combine(data.Root,"left4dead2") + "\\")==data.Root &&
+                Desktop.GameInput(local.Path)==local.Path,"game root from executable or content folder only");
+            click("NavWorkshopNav");query.Text=url;ui.Filter();
+            Check(rows.Items.Count==1 && rows.SelectedItem==workshop,"URL locates a Workshop entry without opening the link");
+            status.SelectedIndex=2;sort.SelectedIndex=3;
+            click("FilesTab");files.Text="demo_workshop";
+            click("NavCampaign");click("Reset");
+            query.Text="map demo_local";ui.Filter();
+            Check(scope.SelectedIndex==6 && rows.SelectedItem==local && rows.Items.Count==1 &&
+                ui.Get<Button>("PlanMap").IsEnabled,"select map by pasted command");
+            click("NavWorkshopNav");
+            Check(rows.SelectedItem==workshop && query.Text==url && status.SelectedIndex==2 && sort.SelectedIndex==3 &&
+                ui.Get<Grid>("FilePanel").Visibility==Visibility.Visible && files.Text=="demo_workshop",
+                "sidebar restores filters, order, selected entry, tab and file filter");
+            ui.Display(data,0);
+            Check(query.Text==url && rows.SelectedItem==workshop && files.Text=="demo_workshop" &&
+                ui.Get<Grid>("FilePanel").Visibility==Visibility.Visible,"same-root refresh restores the file view");
+            click("Reset");
+            Check(scope.SelectedIndex==3 && status.SelectedIndex==0 && sort.SelectedIndex==0 && query.Text=="" &&
+                ui.Get<Grid>("FilePanel").Visibility==Visibility.Collapsed,"reset keeps the current section");
+            query.Text="unlisted_72408";ui.Filter();
+            Check(rows.Items.Count==0 && ui.Get<ScrollViewer>("EmptyView").Visibility==Visibility.Visible &&
+                ui.Get<Button>("EmptySecond").Visibility==Visibility.Visible,"no results offers a wider search");
+            click("EmptyAction");
+            Check(scope.SelectedIndex==3 && rows.SelectedItem==workshop && query.Text=="","clear query without leaving the section");
+            click("NavCampaign");click("Reset");
+            rows.SelectedItem=local;
+            Check(ui.StageChapter() && ui.Get<TextBlock>("PlanCommand").Text=="map demo_local" &&
+                ui.Get<Border>("PlannedMap").Visibility==Visibility.Visible,"enabled map produces a manual reminder");
+            click("NavWorkshopNav");click("BackToMap");
+            Check(scope.SelectedIndex==6 && rows.SelectedItem==local && (string)ui.Get<Button>("CopyMap").ToolTip=="map demo_local",
+                "return to selected chapter even after changing sections");
+            click("DismissPlan");
+            Check(ui.Get<Border>("PlannedMap").Visibility==Visibility.Collapsed && ui.Get<TextBlock>("PlanCommand").Text=="",
+                "dismissed chapter clears the command");
+            Check(ui.StageChapter(),"a dismissed reminder can be staged again");
+            root.Text=data.Root+"_other";
+            Check(ui.Get<Button>("RestoreRoot").Visibility==Visibility.Visible &&
+                ui.Get<Border>("PlannedMap").Visibility==Visibility.Collapsed && !ui.StageChapter(),"path edit invalidates the reminder");
+            click("RestoreRoot");
+            Check(root.Text==data.Root && ui.Get<Button>("RestoreRoot").Visibility==Visibility.Collapsed,"restore scanned path");
+            Check(find("").Destination=="Campaign" && hits.Items.Count==16 &&
+                hits.Items.OfType<Desktop.QuickHit>().Select(h=>h.Destination).Distinct().Count()==16 &&
+                (string)ui.Get<Button>("PlanMap").Content==(en?"Launcher →":"去启动页 →"),"localized quick routes and map handoff");
+            Check(find("uid").Destination=="Admins" && find("vulkan").Destination=="Render" &&
+                find("尸潮控制").Destination=="Render" && find("64 位渲染 + 大尸潮增强").Destination=="Presets" &&
+                find("清理残留").Destination=="Outputs" && find("JSGME").Destination=="Install","feature aliases in both languages");
+            Check(find(url).Item==workshop,"Workshop URL in Quick find");
+            var hit=find("map demo_workshop");
+            Check(hit.Chapter=="demo_workshop" && hit.Item==workshop && !hit.FullSearch,"rank exact chapter first");
+            ui.OpenQuickResult();
+            Check(scope.SelectedIndex==6 && rows.SelectedItem==workshop && query.Text=="" &&
+                !ui.Get<Button>("PlanMap").IsEnabled && !ui.StageChapter() && ui.Get<Button>("CopyMap").IsEnabled &&
+                ui.Get<Grid>("QuickLayer").Visibility==Visibility.Collapsed,"disabled map allows copying only");
+            Check(find("off.smx").Item?.Module==true,"individual plugin file in Quick find");
+            ui.OpenQuickResult();
+            Check(scope.SelectedIndex==15 && ((Entry)rows.SelectedItem).Title=="off.smx","reveal the disabled plugin");
+            var active=data.PluginFiles.Single(x=>x.Title=="active.smx");
+            var twin=new Entry{Title=active.Title,Source=active.Source,Status="停用目录",Path=Path.Combine(Path.GetDirectoryName(active.Path),@"disabled\active.smx")};
+            data.PluginFiles.Add(twin);
+            try
+            {
+                ui.Filter();rows.SelectedItem=twin;
+                click("FilesTab");files.Text="disabled";
+                click("NavWorkshopNav");click("NavPlugins");
+                Check(rows.SelectedItem==twin && files.Text=="disabled","preserve the exact plugin path when active and disabled names match");
+                click("NavWorkshopNav");
+            }
+            finally{data.PluginFiles.Remove(twin);}
+            Check(find("no_match_184602").FullSearch,"fallback to full library search");
+            ui.OpenQuickResult();
+            Check(scope.SelectedIndex==0 && query.Text=="no_match_184602" && rows.Items.Count==0,"carry query into full search");
+            click("Reset");
+            var selected=rows.SelectedItem;
+            find("settings");click("QuickClose");
+            Check(rows.SelectedItem==selected && ui.Get<Grid>("QuickLayer").Visibility==Visibility.Collapsed,"closing search leaves selection intact");
+            click("NavWorkshopNav");click("Reset");click("Multi");
+            query.Text="123456";ui.Filter();click("SelectVisible");click("ViewPicks");
+            Check(scope.Visibility==Visibility.Collapsed && query.Text=="" && rows.Items.Count==1,"review picked groups");
+            query.Text="unknown";ui.Filter();click("EmptyAction");
+            Check(rows.Items.Count==1 && workshop.Picked,"empty review keeps selections");
+            click("ViewPicks");
+            Check(scope.Visibility==Visibility.Visible && rows.SelectedItem==workshop && query.Text=="123456",
+                "review restores the previous query and selection");
+            click("Multi");click("Reset");click("NavLibrary");click("Reset");
+            FileResults(ui,local,workshop);
+            ui.OpenPage("Install");
+            var filter=ui.Get<TextBox>("SetupQuery");
+            filter.Text="none_184602";
+            click("ResetSetupSearch");
+            Check(filter.Text=="" && ui.Get<ComboBox>("SetupKind").SelectedIndex==0,"clear plugin search and state together");
+        }
+
         static void Fixtures(Desktop ui,string home,bool en)
         {
             string root=Path.Combine(home,"Fixture"), addons=Path.Combine(root,@"left4dead2\addons");
@@ -189,6 +368,11 @@ namespace L4D2Desk
             string workshop=Path.Combine(addons,"workshop"), plugins=Path.Combine(addons,@"sourcemod\plugins");
             Directory.CreateDirectory(workshop);
             Directory.CreateDirectory(Path.Combine(plugins,"disabled"));
+            File.WriteAllText(Path.Combine(root,"left4dead2.exe"),"");
+            File.WriteAllText(Path.Combine(root,@"left4dead2\gameinfo.txt"),"fixture");
+            ui.DropGame(new[]{Path.Combine(plugins,"active.smx")});
+            Check(ui.Get<Border>("StartPanel").Visibility==Visibility.Visible &&
+                ui.Get<TextBox>("Root").Text=="","initial drop rejects content before game selection");
             File.WriteAllBytes(Path.Combine(addons,"本地战役.vpk"),Verify.Bundle(1,false,"demo_local"));
             File.WriteAllBytes(Path.Combine(workshop,"123456.vpk"),Verify.Bundle(2,true,"demo_workshop"));
             File.WriteAllText(Path.Combine(plugins,"active.smx"),"fixture");
@@ -260,6 +444,7 @@ namespace L4D2Desk
                 ui.OpenPage("Settings");Topic(ui,en?"Settings":"配置编辑");
                 ui.OpenPage("Inspect");Topic(ui,en?"Diagnostics":"检查中心");
                 ui.OpenPage("History");Topic(ui,en?"Backups & undo":"备份与撤销");
+                Navigation(ui,result,local,mod,en);
             }
             Check(Directory.GetFiles(root,"*",SearchOption.AllDirectories).Length==before.Count &&
                 before.All(x=>SafeFiles.Hash(x.Key)==x.Value),"synthetic files unchanged after browsing and preview");
@@ -320,6 +505,7 @@ namespace L4D2Desk
                     ui.Get<Button>("ToMainMap").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Check(rows.SelectedItem==map && (string)ui.Get<Button>("CopyMap").ToolTip=="map "+prefix+"_start",
                         "companion navigates to the original BSP "+prefix);
+                    Check(ui.StageChapter()==(prefix=="zh"),"only enabled complete campaign can be staged "+prefix);
                 }
             }
         }

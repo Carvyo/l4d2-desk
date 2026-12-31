@@ -255,12 +255,16 @@ public:
     void present(Wide n,Wide draws,bool main){
         frame=n;
         if(!enabled)return;
-        pool.present(n,draws,main&&!scanning&&n>=blocked&&!created);
+        pool.present(n,draws,main&&!scanning&&n>=blocked,recent);
         previous=recent;recent=0;
         if(scanning||!staging.empty()||failures)finishBatch();
         if(objects.dirtyViews)sweep();
         if(held&&n%30==0)room();
-        if(!returned.empty()&&RedrawLimits::expired(n,savedAt,nextSweep,GetTickCount64()))trim();
+        if(!returned.empty()&&RedrawLimits::expired(n,savedAt,nextSweep,GetTickCount64())){
+            if(main&&!scanning&&n>=blocked&&returned.size()>=LoadingSlots::minCount)
+                pool.expired(returned,retired,ticks());
+            trim();
+        }
     }
     void release(U id,bool keep=true){
         if(keep&&enabled&&!created&&opens&&!scanning&&frame>=blocked&&frame-purged>=48){

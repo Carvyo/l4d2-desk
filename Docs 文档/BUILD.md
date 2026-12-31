@@ -13,7 +13,7 @@
 | Visual Studio 或 Build Tools | 需要 C++ 桌面开发组件、MSVC x86/x64 编译器和 Windows SDK，支持 C++17。脚本通过 `vswhere.exe` 查找工具。 |
 | Windows 桌面会话 | 轻量测试会在桌面会话中创建隐藏的 WPF 测试窗口。渲染测试还需要可用的 D3D9 设备。 |
 
-v0.15.1 的复编环境为 PowerShell 7.7.0、.NET SDK 11.0.100、MSVC 14.52.37025 和 Windows SDK 10.0.26100.0。这里列出的是实测组合。其他工具链生成的二进制摘要可能不同。
+v0.15.7 的复编环境为 PowerShell 7.7.0、.NET SDK 11.0.100、MSVC 14.52.37025 和 Windows SDK 10.0.26100.0。这里列出的是实测组合。其他工具链生成的二进制摘要可能不同。
 
 ## 快速构建
 
@@ -26,8 +26,8 @@ pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 这个命令会构建便携程序并执行以下检查。
 
 - WPF 界面、附加内容清单、多包战役和关卡顺序，以及内嵌资源、VPK 1/2 分卷、同名独立地图、共享资源启停和撤销。
-- 通过独立进程检查中英文默认值、语言偏好、帮助主题、搜索、界面绑定和战役分包。
-- 用合成目录与 ZIP 验证 JSGME 库识别、SMX 的安装与撤销、同路径版本按内容区分、临时目录的后台释放和独立文件预览。
+- 通过独立进程检查中英文默认值、语言偏好、帮助主题、快速查找、跨分类返回、同名插件定位、选关提示和战役分包。大索引测试核对显示行数、文本、按顺序复制多条路径、连续输入和切换条目。
+- 用合成目录与 ZIP 验证 JSGME 库识别、SMX 的安装与撤销、同路径版本按内容区分、临时目录的后台释放和独立文件预览。还会从快速查找进入 ZIP 内指定插件的安装详情，检查更换安装源后旧结果已清除。
 - 通过离线 GitHub 响应样本核对正式版本比较、语言包名、下载地址、重定向和摘要要求。
 - 正式程序的 11 个内嵌资源，分别与本次编译输入核对。
 - 合成纹理文件的异步读取、边界、取消和关闭。
@@ -42,6 +42,8 @@ pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\L4D2Desk.exe
 ```
+
+v0.15.7 中英文便携包的主程序 SHA-256 均为 `48D7B546CD51D713B4CAAAC04F8C25BEF59B21C10ED2F0A02F23949D97AD7D3D`。便携包和源码包本身的摘要见 [SHA256SUMS.txt](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/SHA256SUMS.txt)。
 
 v0.15.1 中英文便携包的主程序 SHA-256 均为 `C4DBF180271EBBF53617FEE814973F10441D1960EEF9DFDC515969FBF60D00B7`。便携包和源码包本身的摘要见 [SHA256SUMS.txt](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/SHA256SUMS.txt)。
 

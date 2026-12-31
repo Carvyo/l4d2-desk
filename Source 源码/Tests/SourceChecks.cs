@@ -7,6 +7,8 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows.Threading;
+using System.Windows;
+using System.Windows.Controls;
 using static L4D2Desk.SafeFiles;
 using static L4D2Desk.PluginCatalog;
 
@@ -597,6 +599,24 @@ namespace L4D2Desk
             {
                 string a=first.Staging.Folder,b=next.Staging.Folder;
                 ui.Display(first,0);
+                var wanted=first.Setup.Items.Single(x=>x.Number==3);
+                var input=ui.Get<TextBox>("QuickQuery");
+                var hits=ui.Get<ListBox>("QuickList");
+                string before=Snapshot(game);
+                ui.Get<Button>("QuickOpen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                input.Text=wanted.Title;
+                hits.SelectedItem=hits.Items.OfType<Desktop.QuickHit>().Single(x=>x.Package==wanted);
+                ui.OpenQuickResult();
+                Check(ui.Get<Grid>("InstallPage").Visibility==Visibility.Visible &&
+                    (ui.Get<ListBox>("SetupRows").SelectedItem as InstallationRow)?.Item==wanted && Snapshot(game)==before,
+                    "Quick find opens the matching ZIP package without installing it");
+                ui.Get<TextBox>("SetupQuery").Text="not_in_fixture_xyz_0123";
+                Check(ui.Get<StackPanel>("SetupNoMatch").Visibility==Visibility.Visible,"plugin no-match guidance");
+                ui.Get<Button>("ResetSetupSearch").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(ui.Get<StackPanel>("SetupNoMatch").Visibility==Visibility.Collapsed &&
+                    ui.Get<ListBox>("SetupRows").Items.Count==first.Setup.Items.Count,"plugin filter reset restores all packages");
+                ui.Get<Button>("QuickOpen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                input.Text=wanted.Title;
                 PluginArchive.Releasing=folder=>{
                     offThread&=owner!=Thread.CurrentThread.ManagedThreadId;
                     lock(retired)retired.Add(folder);
@@ -606,6 +626,8 @@ namespace L4D2Desk
                 try
                 {
                     ui.Display(next,0);
+                    Check(ui.Get<Grid>("QuickLayer").Visibility==Visibility.Collapsed && hits.Items.Count==0,
+                        "replacing the scan drops previous package references from quick results");
                     Check(entered.Wait(3000) && first.Staging==null && !ui.CleanupFinished.IsCompleted,
                         "rescan returns while previous archive is still being verified");
                     ui.Window.Close();

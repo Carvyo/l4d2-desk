@@ -1,74 +1,189 @@
 # 版本记录
 
-## 0.15.5 本地预览 · 尚未发布
+## [v0.15.7](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.7) · 2027-01-01
 
-### 中文
+**[中文便携包](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-win-x64.zip) · [English portable ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-win-x64-en.zip)** · [源码 / Source](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-source.zip) · [SHA-256](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/SHA256SUMS.txt) · [English release notes](#v0157-en) · [完整代码差异 / Compare](https://github.com/Carvyo/l4d2-desk/compare/v0.15.1...v0.15.7)
+
+<a id="v0157-zh"></a>
+
+### 从 v0.15.1 升级
+
+**v0.15.7 是 v0.15.1 之后的首个公开正式版。** 0.15.2 至 0.15.6 是开发阶段的版本号，以下改动已合入本版。直接选一个便携包即可，两个包共用同一份程序和两本手册，英文包多一个首次启动语言文件。已有的语言偏好优先。
+
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 快速找地图、插件或设置 | 扫描后按 **Ctrl + K**，输入名称、粘贴工坊详情链接或 `map` 命令。 |
+| 选好关卡再调渲染方式 | 在「地图战役」选关，点「去启动页 →」。命令留在启动页上方，等附加内容加载完再粘贴。 |
+| 尝试减少第一次转身或换图的等待 | 在「启动与渲染」选 **64 位 D3D9**，关闭「高清纹理按需加载」，再在启动确认里勾选「场景预热」。默认关闭，只影响本次启动。 |
+| 对比 D3D9 和 Vulkan | 用相同 MOD、路线、分辨率和帧率上限，分别定时采样。「诊断工具 → 性能对比」可只看前台片段。 |
+
+Windows x64 · Steam 版《求生之路 2》 · .NET Framework 4.8 或兼容版本。游戏仍为 32 位，**外置渲染器为独立的 64 位进程**。内置 D3D9，可选 Vulkan 需另备 [DXVK 3.2.1](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1) 原始压缩包。
+
+1. 可点旧版左下角的版本号检查更新并下载对应语言的 ZIP。程序未签名，手动下载时请对照 `SHA256SUMS.txt` 校验压缩包。安装由你确认和完成。
+2. 退出游戏，等待管理器还原原版组件，再关闭管理器、专用服务器和 JSGME。保留旧程序和原数据。把新包解压到游戏目录外一个新的可写文件夹。
+3. 要沿用预设、备份和撤销记录，请保留相同的 Windows 账户和游戏路径，在首次启动新版前把原来的 `L4D2Desk-Data` **完整复制**到新 EXE 旁的空位置。请勿合并两份历史。开启新版后按 **F5** 复查。如有中断，先到「备份与撤销」处理最近的记录。
+
+> **外置渲染仅限未启用 VAC 的服务器。** 进入受 VAC 保护的服务器前，请退出游戏，等待原版组件还原，再通过 Steam 正常启动，并核对自己的启动项中没有 `-insecure`。
+
+#### 0.15.7 · 快速查找、浏览位置和选关
+
+- **第一次打开。** 可拖入游戏文件夹或 `left4dead2.exe`，也能粘贴 `left4dead2` 子目录路径。按 **Ctrl + L** 编辑目录，按 **Esc** 恢复上次扫描的路径。扫描完成后再拖入模组或插件。
+- **直达功能和内容。** 按 **Ctrl + K** 或点左上角「快速查找」。试试「尸潮控制」「管理员」、关卡名、`.smx` 文件名或插件包名。用 ↑ ↓ 选择、Enter 打开、Esc 返回。工坊详情链接和 `map` 命令只用于本地定位，查找不会访问链接、执行命令、安装或启用内容。
+- **深入搜索。** 要查备注、作者或包内路径，选「在内容库中深入搜索」。在搜索框按 Enter 或 ↓ 可移到结果。切换安装源后，旧包的查找结果随之清除。常规与停用目录里有同名插件时，优先按原路径定位。
+- **回到上次位置。** 本次打开期间，侧栏各分类分别记住搜索词、状态筛选、排序、选中项、关卡和文件筛选。重置只作用于当前分类。无结果时可直接清空或扩大搜索范围。「只看已选」下清空搜索会保留勾选。切换游戏目录或关闭窗口会清除浏览位置。
+- **把关卡带到启动页。** 已启用、已知分包齐全且都启用的战役可以暂存选中关卡。启动位置切到主菜单，渲染方式保持不变。点「返回选关」回到原来的章节，点 × 移除提示。重新扫描、切换目录或改选旅馆也会清除提示。仍由你启动游戏并在控制台执行命令。
+- **浏览大型资源包。** 「关联文件」只为可见行排版，路径和大小分列。按 Ctrl 或 Shift 多选，**Ctrl + C** 按显示顺序复制包内路径。点「文本视图」可复制局部文字或连同大小一起复制。小窗口切回「概览」即可启停或卸载。
+- **减少输入时等待。** 大索引筛选转到后台，切换条目会取消旧查询。按 **Ctrl + F** 可直接搜关联文件。只展示前 2,000 条匹配行，还可继续输入路径缩小范围。
+
+![用 map 命令定位模拟战役的第三关](Docs%20文档/Images%20界面/quick-find.png)
+
+测试使用虚构地图和编号。在 35 万条模拟资源上，用两个版本的程序分别测量 14 次，从打开「关联文件」到隐藏窗口完成排版的中位耗时由 517.8 毫秒降到 8.7 毫秒。前 2,000 行内容一致。这个结果只反映管理器的列表排版。
+
+#### 0.15.6 · 跨战役换图的贴图准备
+
+- **换战役后再准备贴图。** 在 64 位 D3D9 下开启「场景预热」后，返回菜单时到期的贴图空间照常释放。渲染器短暂记下规格，等新图开始集中创建贴图，再利用空闲时间准备匹配的空间。首次使用前仍须完整写入新内容。
+- **加载暂停时保留准备机会。** 驱动调用的耗时与两帧之间的等待分别计算。显存吃紧、驱动连续响应慢或场景恢复正常绘制时停止准备。Vulkan、高清纹理按需加载和默认启动行为不变。
+- **把加载和实战分开看。** 新增[跨战役换图、文件操作与开局界面的对照](Docs%20文档/RENDERING.md#scene-warmup-0156)。换战役时的集中重画等待减少。游戏随后处理文件、首次显示 HUD 时仍可能停顿。
+- **补充旧版升级测试。** 旧版程序归档后，构建脚本可以在新位置验证原程序的指纹，用临时样本核对升级后的撤销功能。0.15.6 增加了从 0.15.5 升级的测试，0.15.7 再补上从 0.15.6 升级的测试。
+
+#### 0.15.5 · 首次写入、换图分配和界面贴图
 
 - **换图时少等一轮贴图分配。** 开启 64 位 D3D9 的「场景预热」后，若游戏集中释放贴图且显存充足，渲染器可在空闲时准备相同规格的空位。新贴图完整写入后才可用于绘制。遇到显存压力或持续慢调用就停止准备。
 - **减少首次写入前的复制。** 对支持格式的新静态贴图层，首次完整写入可以跳过回读。局部更新、只读访问及已使用的层仍保留原有数据。预热状态的悬浮提示会显示整局累计少复制了多少数据。
 - **减少小对象分配。** 两种外置后端都复用单次锁定的记录和少量已经清空的索引节点。额外属性只在用到时分配。
-- **减少界面更新的来回等待。** 场景预热可合并同一张界面贴图上的连续小块更新。遇到绘制或其他命令立即停止合并。游戏照常显示 HUD，首次出现时仍可能卡顿。[查看实测与限制](<Docs 文档/RENDERING.md#scene-warmup-0155>)
+- **减少界面更新的来回等待。** 场景预热可合并同一张界面贴图上的连续小块更新。遇到绘制或其他命令立即停止合并。游戏照常显示 HUD，首次出现时仍可能卡顿。[查看实测与限制](Docs%20文档/RENDERING.md#scene-warmup-0155)
 
-### English · local preview, unreleased
-
-- **Map changes.** With 64-bit D3D9 Scene warmup enabled, the renderer can reserve matching texture slots during idle gaps after a large batch of releases. It fills every level before drawing. Memory pressure or repeated slow driver calls stop preparation.
-- **First writes.** The renderer skips redundant readback on the first complete write to eligible new texture levels. It preserves existing data on partial edits, read-only access and subsequent locks. The warmup tooltip shows the cumulative bytes skipped.
-- **Allocation overhead.** Both external backends reuse a lock record and a small number of cleared lookup entries. Private data storage is allocated on demand.
-- **HUD.** Scene warmup groups consecutive small edits to a single HUD texture. Drawing and other commands end the group. The HUD still appears on the game's schedule and the first draw may still hitch. [Test results and limitations](<Docs 文档/RENDERING.md#scene-warmup-0155>)
-
-## 0.15.4 本地预览 · 尚未发布
-
-### 中文
+#### 0.15.4 · 减少清理后重画的重复上传
 
 - **减少换图后的重复上传。** 在 64 位 D3D9 的启动确认里勾选「场景预热」。若游戏清理资源后反复绘制同一批未变的静态贴图，渲染器可以临时使用副本。游戏要求的清理、绘制和查询照常执行。关闭高清纹理按需加载后才会显示这个选项，默认关闭，仅本局有效。
 - **提前准备首个场景。** 加载画面连续出现空隙时，分批准备贴图和模型。收到新命令就优先处理。预热调用拖慢下一帧时会退让或停止。
 - **查看收益与占用。** 启动页显示换图复用次数。悬停可查看本局着色器复用、贴图副本峰值和回退状态。显存预算不可用时跳过副本。贴图被修改、设备重置或剩余空间不足时放弃相关副本。
-- **区分开局慢帧。** 开发诊断增加首次提交时刻、矩形更新数量和等待时间。首次显示血条和队友信息仍可能卡顿。管理器保留原有确认流程、画质、帧率和 HUD。[实测与限制](<Docs 文档/RENDERING.md#scene-warmup-0154>)
+- **区分开局慢帧。** 开发诊断增加首次提交时刻、矩形更新数量和等待时间。首次显示血条和队友信息仍可能卡顿。管理器保留原有确认流程、画质、帧率和 HUD。[实测与限制](Docs%20文档/RENDERING.md#scene-warmup-0154)
+- 支持的独立显卡上，贴图副本按图像数据计算，最多保留 2 GiB。实际显存占用取决于驱动。
 
-### English · local preview, unreleased
-
-- **Map changes** can reuse copies of unchanged textures across repeated draws in 64-bit D3D9. Turn off HD textures on demand and enable **Scene warmup** for one launch. It remains off by default. Evictions, draws and queries still run.
-- **Loading screens** can use measured idle gaps to prepare textures and meshes. Pending commands have priority. Slow preparation can back off or stop.
-- **The launch page** reports texture reuse. Hover for shader reuse, estimated peak copy size and fallback status. The renderer skips copies without a reliable memory budget and discards affected copies on writes, reset or pressure.
-- **Opt-in diagnostics** distinguish the first batch from rectangle updates. Health bars and teammate panels can still cause a hitch when first shown. The manager leaves confirmation dialogs, quality settings, frame limits and HUD visibility under your control. [Measurements and limits](<Docs 文档/RENDERING.md#scene-warmup-0154>)
-
-## 0.15.3 本地预览 · 尚未发布
-
-### 中文
+#### 0.15.3 · 首次转向、资源装入与 Vulkan 修复
 
 - **进图时**，两个外置后端都会复用一小块空闲的纹理映射。连续读取同一张贴图的多级表面时可以合并部分往返，密集的小请求可以更快交接。保留原始像素回读、并发锁定隔离和设备重置流程。
 - **首次转向时**，可在 64 位 D3D9 的启动确认里选「场景预热」。本局开启，默认关闭。它利用画面提交后的空隙，提前准备部分静态贴图和模型数据，并在换图时复用完全相同的着色器。关闭高清纹理按需加载后才显示此选项。
 - 启动页分开显示资源预热请求数和着色器实际复用次数。显存紧张或准备工作拖慢后续绘制时，贴图和模型预热会让步，必要时本局自动停止。性能对比会标明两局的预热设置是否相同。
 - 修正 Vulkan 路径读回着色器代码的长度。顶点声明和两类着色器都按实际大小传回，避免把整块缓冲区的容量当作内容大小。
-- 新增按需启用的资源等待和预热统计。详见[测试方法和限制](<Docs 文档/RENDERING.md>)。密集加载、强制清理后立即重画和显示画面的等待仍需分开判断。
-- 用 43 个 MOD、60 FPS 上限复测。交付版 D3D9 的三个首次转向样本中，峰值等待的中位数在关闭和开启预热时分别为 50.05 和 9.85 毫秒。两种后端的集中装入帧合计均缩短，仍有换图等待和开局慢帧。每种完整设置一局，不能保证其他场景相同。
+- 新增按需启用的资源等待和预热统计。详见[测试方法和限制](Docs%20文档/RENDERING.md#scene-warmup-0153)。密集加载、强制清理后立即重画和显示画面的等待仍需分开判断。
+- 找不到匹配的双后端记录时，性能对比会尝试配对仅预热开关不同的两局 D3D9。设置不同时取消优劣配色，路线和模组仍需自行核对。
 
-### English · local preview, unreleased
+#### 0.15.2 · 双后端命令重放与前台采样
+
+- 保留外置 64 位 D3D9 与 Vulkan。游戏开始提交同一帧的后半段时，渲染进程已能处理前面的绘制。保留同步回读、资源次序和完整的大块上传空间。
+- 常规启动确认增加「本局帧率上限」。默认跟随游戏，可选 60、90、120、144 或 165 FPS，不改 Steam 启动项。尸潮脚本沿用 120 FPS 固定上限。找不到可选 Vulkan 组件时，可直接打开该版本的官方发布页。
+- 定时采样默认 30 秒，可选 60 秒。切出游戏时暂停，切回后先等至少 5 秒和新帧。保存后显示慢帧数和占比，点「查看片段」直接对比本次结果。手动采样保留原有行为。
+- 性能对比可只看前台片段，优先选取设置匹配的另一后端。两列分别列出启动上限、慢帧和总数。旧记录仍可查看。选项记录在独立的本机文件里。
+- 前台帧率和处理器性能读数一起持续下降时，管理器显示建议，不打断游戏或调整系统。此提示不能诊断具体硬件故障。
+- 新增分批提交、等待、查询和呈现的开发诊断。日常启动不生成逐帧文件。[前台采样方法与四局对照](Docs%20文档/RENDERING.md#frame-capture-0152)
+
+#### 怎样看这些测试
+
+v0.15.7 沿用 0.15.6 的渲染组件。下表是开发阶段在同一台机器上做的分项对照，每行的起点不同。实机样本使用 43 个包、2560 × 1440、60 FPS 上限，非 VAC 单机，暂停导演和队友。菜单核对全部 43 个包，各关核对共享包和当前战役。每种完整设置各取一局，结果不能推算其他机器、联机或尸潮表现。
+
+| 对照 | 观察值 | 如何理解 |
+| --- | --- | --- |
+| 0.15.1 → 0.15.2，四局九关 | 每帧同步等待在 D3D9 下从 1.575 降至 1.060 ms，在 Vulkan 下从 0.817 降至 0.391 ms | 两种后端最长帧和 P99.9 均增加，偶发卡顿仍可能出现。 |
+| 0.15.3，D3D9 预热关 → 开 | 三次首次转向的峰值等待中位数 50.05 → 9.85 ms | 只统计选定场景首次转向时的等待。 |
+| 0.15.3 → 0.15.4，D3D9 预热开 | 八次换图中的 16 帧清理重画合计 6.527 → 1.510 秒 | 八次完整间隔合计 165.05 → 158.56 秒，含脚本等待。 |
+| 0.15.4 → 0.15.5，D3D9 预热开 | 八次换图各取提交批次最多的一帧，帧内等待合计 7.24 → 5.48 秒 | 八次换图六次更快、两次更慢。该阶段 Vulkan 只完成前七关的可比样本。 |
+| 0.15.5 → 0.15.6，D3D9 预热开 | 第五关集中重画帧 2.86 → 2.24 秒，其中等待渲染 1.50 → 0.86 秒 | 八次完整间隔合计 156.32 → 155.94 秒，四次缩短、四次增加。 |
+
+**仍可复现的停顿。** 特定跨战役路线中，第五关重画后仍有约 497 ms 的文件处理帧。19,970 次「其他 I/O」是进程计数，无法据此确定文件数量。首关血条与队友界面首次显示附近仍有约 56 ms 的一帧，渲染等待约 2.5 ms。各阶段统计有重叠，不能累加。独立采样工具未随包分发。[完整条件、退让机制和已知限制](Docs%20文档/RENDERING.md)
+
+**发布验收。** 使用隔离目录核对中英文界面、实际嵌入的 11 项资源、更新识别、渲染组件、恢复和会话。20 个历史构建（包括 v0.15.1 和 0.15.6）生成的模拟导入记录均由 0.15.7 识别并撤销。0.15.7 本轮没有重新启动实际游戏或加入联机服务器。[构建和校验方法](Docs%20文档/BUILD.md)
+
+<a id="v0157-en"></a>
+
+### English · Upgrading from v0.15.1
+
+**v0.15.7 is the first public release after v0.15.1.** Versions 0.15.2 through 0.15.6 below identify development milestones included in this release. Install one ZIP directly. Both contain the same bilingual executable and guides. The English ZIP adds `Language.txt` for the first launch. An existing language preference takes precedence.
+
+| Goal | Where to start |
+| --- | --- |
+| Find a feature, campaign or plugin | After scanning, press **Ctrl + K** and enter a name, a Workshop item link or a `map` command. |
+| Pick a chapter before adjusting launch options | In **Campaigns**, select a chapter and click **Launcher →**. The command remains visible above the launch options. |
+| Try preparing resources before turning or switching maps | Select **64-bit D3D9**, turn off **HD textures on demand** and check **Scene warmup** in the launch confirmation. Warmup is off by default and lasts one session. |
+| Compare D3D9 with Vulkan | Match the mods, route, resolution and cap. Record a timed clip on each backend. In **Tools → Compare runs**, enable **Focused clips**. |
+
+Use Windows x64, Steam Left 4 Dead 2 and .NET Framework 4.8 or a compatible runtime. The game stays 32-bit. **External rendering runs in its own 64-bit process.** D3D9 is built in. Vulkan needs the separate [DXVK 3.2.1 archive](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1).
+
+1. Click the version number in the old app to download the ZIP for your language. Installation is manual. The app is unsigned. For a browser download, check the ZIP against `SHA256SUMS.txt`.
+2. Exit the game, wait for the original files to be restored, then close Desk, any dedicated server and JSGME. Keep your previous copy. Extract the new ZIP into a fresh writable folder outside the game.
+3. To retain presets, backups and undo history, keep the same Windows account and game path. Before opening the new app, copy the entire old `L4D2Desk-Data` folder beside the new executable. Keep the original and avoid merging histories. Press **F5** and address any interrupted operation in **Backups & undo** first.
+
+> **Use external rendering only on servers with VAC disabled.** Before joining a VAC-protected server, exit the game, wait for restoration, check that your Steam launch options omit `-insecure` and start the game normally through Steam.
+
+#### 0.15.7 · Quick find, browsing and chapters
+
+- **First scan.** Drop the game folder or `left4dead2.exe` into the window. Pasted paths can point to the `left4dead2` subfolder. Use **Ctrl + L** to edit the path and **Esc** to restore the last scanned folder. Drop mods or plugins after scanning.
+- **Jump to a feature or item.** Use **Ctrl + K** or **Quick find**. Try “horde controls”, “admin”, a chapter, an `.smx` filename or a plugin package. Move with ↑ ↓, open with Enter and return with Esc. Workshop links and `map` commands are local search terms. Desk never follows the link, runs the command, installs or enables content from a search.
+- **Search more fields.** Choose **Search the entire library** to include notes, authors and paths inside packages. From the search box, press Enter or ↓ to reach results. Changing the installation source clears old package matches. When enabled and disabled folders hold plugins with identical names, Desk prefers the original path.
+- **Pick up where you left off.** Each sidebar section keeps its search, filters, order, selection, chapter and file search for this window. Reset stays in that section. Empty results offer a way to clear or widen the search. Clearing a search while reviewing a batch preserves check marks. Changing game folders or closing the window clears these positions.
+- **Take a chapter to the launcher.** When the campaign and all known parts are present and enabled, click **Launcher →**. Desk selects the main menu and keeps your renderer. Use **Chapters** to go back or × to dismiss the reminder. A rescan, a folder change or a hotel start clears it. Launch the game yourself, wait for add-ons to load and paste the command into the console.
+- **Browse large packages.** **Related files** lays out visible rows as you scroll. Paths and sizes have separate columns. Ctrl or Shift selects several rows. **Ctrl + C** copies package paths in order. Select **Text view** for part of a name or to include sizes. Return to **Overview** to manage an item in a short window.
+- **Filter without waiting on old results.** Large searches run in the background and cancel on selection changes. **Ctrl + F** searches related files directly. Refine the path to narrow the first 2,000 matching lines.
+
+![Quick find locates a fictional campaign’s third chapter from a map command](Docs%20文档/Images%20界面/quick-find-en.png)
+
+With 350,000 simulated assets and 14 timed trials per version, median time from opening Related files to completed layout in a hidden window fell from 517.8 ms to 8.7 ms. The first 2,000 lines matched. This measures list layout in the manager only.
+
+#### 0.15.6 · Preparing textures across campaigns
+
+- **Prepare textures as the next campaign loads.** With Scene warmup enabled on 64-bit D3D9, idle slots still expire in the menu. The renderer briefly remembers their dimensions, formats and mip counts, then prepares matching slots once the next map starts creating textures in bulk. Each texture must be fully rewritten before drawing.
+- **Allow for gaps between frames.** The renderer measures device work separately from gaps in presentation. It stops preparing slots under memory pressure, after repeated slow calls or as normal drawing resumes. Vulkan, HD textures on demand and launch defaults are unchanged.
+- **Measure loading separately from play.** The [campaign transition and first HUD update tests](Docs%20文档/RENDERING.md#warmup-en-0156) found less waiting during the main redraw. File operations and the first HUD update can still stall the game.
+- **Test upgrades from archived builds.** The local build script verifies known binaries in their archive location before using disposable fixtures to check undo after an upgrade. Tests added 0.15.5 as a starting point here and 0.15.6 in the final release.
+
+#### 0.15.5 · First writes, allocation and HUD textures
+
+- **Map changes.** With 64-bit D3D9 Scene warmup enabled, the renderer can reserve matching texture slots during idle gaps after a large batch of releases. It fills every level before drawing. Memory pressure or repeated slow driver calls stop preparation.
+- **First writes.** The renderer skips redundant readback on the first complete write to eligible new texture levels. It preserves existing data on partial edits, read-only access and subsequent locks. The warmup tooltip shows the cumulative bytes skipped.
+- **Allocation overhead.** Both external backends reuse a lock record and a small number of cleared lookup entries. Private data storage is allocated on demand.
+- **HUD.** Scene warmup groups consecutive small edits to a single HUD texture. Drawing and other commands end the group. The HUD still appears on the game's schedule and the first draw may still hitch. [Test results and limitations](Docs%20文档/RENDERING.md#scene-warmup-0155)
+
+#### 0.15.4 · Fewer repeated uploads after resource eviction
+
+- **Map changes** can reuse copies of unchanged textures across repeated draws in 64-bit D3D9. Turn off HD textures on demand and enable **Scene warmup** for one launch. It remains off by default. Evictions, draws and queries still run.
+- **Loading screens** can use measured idle gaps to prepare textures and meshes. Pending commands have priority. Slow preparation can back off or stop.
+- **The launch page** reports texture reuse. Hover for shader reuse, estimated peak copy size and fallback status. The renderer skips copies without a reliable memory budget and discards affected copies on writes, reset or pressure.
+- **Opt-in diagnostics** distinguish the first batch from rectangle updates. Health bars and teammate panels can still cause a hitch when first shown. The manager leaves confirmation dialogs, quality settings, frame limits and HUD visibility under your control. [Measurements and limits](Docs%20文档/RENDERING.md#scene-warmup-0154)
+- The texture copy budget covers up to 2 GiB of image data on supported dedicated GPUs. Actual memory use depends on the driver.
+
+#### 0.15.3 · First turns, loading and Vulkan fixes
 
 - Both external backends can reuse an idle texture mapping, fetch several mip surfaces together and hand off short bursts of loading commands faster. Initial pixel reads, overlapping locks and device resets keep their existing behavior.
 - **Scene warmup** uses idle gaps after presentation to prepare selected static textures and geometry before they come into view. When a map changes, it can reuse identical shaders on the same device. Choose 64-bit D3D9 and turn off HD textures on demand to see the checkbox in the launch confirmation. It is off by default and applies to one session.
 - The launch page counts resource requests and actual shader reuse separately. Texture and geometry warmup yields under memory pressure or scheduling conflicts and can stop for the session without stopping the game. Run comparisons flag different warmup selections.
 - Corrected shader readback lengths on Vulkan. Vertex declarations and both shader types now report their actual size even if the backend leaves an oversized destination capacity unchanged.
-- Optional frame diagnostics separate resource exchanges, evictions and warmup work. See [test notes and limits](<Docs 文档/RENDERING.md>). An immediate redraw after eviction and time spent presenting a frame can still cause stalls.
-- At 60 FPS with 43 mods, median peak wait on three first turns fell from 50.05 to 9.85 ms when D3D9 scene warmup was enabled. Selected loading frames were shorter on both backends. Each full setup ran once. Some stalls remain during level changes and shortly after the first map starts.
+- Optional frame diagnostics separate resource exchanges, evictions and warmup work. See [test notes and limits](Docs%20文档/RENDERING.md#scene-warmup-0153). An immediate redraw after eviction and time spent presenting a frame can still cause stalls.
+- When no cross-backend match exists, Compare runs can pair D3D9 runs that differ only in the recorded warmup setting. Mismatched settings disable the better/worse colors. Check the route and mods manually.
 
-## 0.15.2 本地预览 · 尚未发布
-
-### 中文
-
-- 保留外置 64 位 D3D9 与 Vulkan。游戏开始提交同一帧的后半段时，渲染进程已能处理前面的绘制。保留同步回读、资源次序和完整的大块上传空间。
-- 常规启动确认增加「本局帧率上限」。默认跟随游戏，可选 60、90、120、144 或 165 FPS，不改 Steam 启动项。尸潮用原有的固定上限。找不到可选 Vulkan 组件时，可直接打开该版本的官方发布页。
-- 定时采样默认 30 秒，可选 60 秒。切出游戏时暂停，切回后先等至少 5 秒和新帧。保存后显示慢帧数和占比，点「查看片段」直接对比本次结果。手动采样保留原有行为。
-- 性能对比可只看前台片段，优先选取设置匹配的另一后端。两列分别列出启动上限、慢帧和总数。旧记录仍可查看。选项记录在独立的本机文件里。
-- 前台帧率和处理器性能读数一起持续下降时，管理器显示建议，不打断游戏或调整系统。此提示不能诊断具体硬件故障。
-- [四局九关的条件和结果](<Docs 文档/RENDERING.md>)。在这台测试机的 60 FPS 对照中，两后端的平均同步等待都下降了，最长帧和 P99.9 均上升。不能保证消除偶发卡顿。
-
-### English · local preview, unreleased
+#### 0.15.2 · Earlier command replay and foreground capture
 
 - Both external renderers can start replaying a portion of a frame while the game records later draws. Synchronous reads, command order and large uploads are preserved.
-- A per-launch frame cap defaults to the game setting. Optional caps are 60, 90, 120, 144 and 165 FPS. Scripted horde tests retain their fixed cap. The Vulkan setup offers a link to the official package when missing.
-- Timed captures pause outside the game and wait for fresh foreground data before resuming. Use **View clip** after saving, or filter **Compare runs** to focused clips. Desk prefers a matching run on the other backend and reports slow-frame counts and percentages. Older histories still open.
-- Sustained drops in both foreground FPS and the system processor performance reading can trigger a non-blocking hint. No system settings change. In the four capped runs, average synchronization wait fell on both backends while P99.9 and the longest interval increased. See [the test conditions and data](<Docs 文档/RENDERING.md>).
+- A per-launch frame cap defaults to the game setting. Optional caps are 60, 90, 120, 144 and 165 FPS. Scripted horde tests retain their fixed 120 FPS cap. The Vulkan setup offers a link to the official package when missing.
+- Timed capture defaults to 30 seconds, with a 60-second option. It pauses outside the game and waits at least five seconds for fresh frames on return. Manual capture keeps its previous behavior.
+- Sustained drops in both foreground FPS and the system processor performance reading can trigger a non-blocking hint. No system settings change.
+- **View clip** selects your saved clip even after the session ends. Use **Focused clips** in **Compare runs** to compare caps and slow-frame counts and percentages. Desk prefers a match on the other backend. Older histories still open. Normal launches do not create per-frame files. [Capture instructions](Docs%20文档/RENDERING.md#capture-en-0152)
+
+#### Reading the measurements
+
+v0.15.7 uses the renderer binaries from 0.15.6. These development comparisons have different baselines. The single-player tests used 43 packages on one PC at 2560 × 1440, capped at 60 FPS, with VAC disabled and the Director and teammate AI paused. The menu listed all 43 packages. Each map mounted the shared packages and the active campaign. One complete run per setting gives limited evidence for other devices, combat or multiplayer.
+
+| Comparison | Observation | Scope |
+| --- | --- | --- |
+| 0.15.1 → 0.15.2, four nine-map runs | Mean synchronization wait per frame fell from 1.575 to 1.060 ms on D3D9 and from 0.817 to 0.391 ms on Vulkan. | P99.9 and the longest frame increased on both. |
+| 0.15.3, D3D9 warmup off → on | Median peak wait on three first turns went from 50.05 to 9.85 ms. | This covers the selected turns only. |
+| 0.15.3 → 0.15.4, D3D9 warmup on | The 16 redraw frames after resource evictions took 6.527 → 1.510 s in total. | Eight full transition intervals took 165.05 → 158.56 s, including scripted waits. |
+| 0.15.4 → 0.15.5, D3D9 warmup on | Renderer waits in the highest-batch frame of each transition totaled 7.24 → 5.48 s. | Six transitions were faster and two slower. Only seven maps matched for the separate Vulkan comparison. |
+| 0.15.5 → 0.15.6, D3D9 warmup on | The main redraw on map five took 2.86 → 2.24 s, including 1.50 → 0.86 s of renderer wait. | Eight full transitions took 156.32 → 155.94 s. Four were faster and four slower. |
+
+**Remaining hitches.** On this route, a file-processing frame after the redraw on map five still took about 497 ms. The 19,970 other I/O operations are a process counter and cannot identify individual files. The first HUD frame on map one still took around 56 ms, including about 2.5 ms of renderer wait. Timings overlap. The independent process samplers are excluded from the release. [Conditions and limitations](Docs%20文档/RENDERING.md#warmup-en-0156)
+
+**Release checks.** Isolated tests covered both languages, all 11 embedded resources, update selection, rendering, restoration and session handling. v0.15.7 recognized and undid a simulated import made by each of 20 older builds including v0.15.1 and 0.15.6. This final packaging pass did not launch the game or join a server. [Build and verify](Docs%20文档/README.en.md#build)
 
 ## [v0.15.1](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.1) · 2026-12-30
 

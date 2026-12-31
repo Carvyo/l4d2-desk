@@ -14,13 +14,12 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Forms = System.Windows.Forms;
 
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("L4D2 Desk")]
 [assembly: AssemblyDescription("64-bit external rendering and mod management for Left 4 Dead 2")]
 [assembly: AssemblyProduct("L4D2 Desk")]
-[assembly: AssemblyVersion("0.15.5.0")]
+[assembly: AssemblyVersion("0.15.7.0")]
 namespace L4D2Desk
 {
     internal sealed partial class Desktop
@@ -95,7 +94,7 @@ namespace L4D2Desk
             scope.ItemsSource = Modes; scope.SelectedIndex = 0;
             Fill("Sort",Ui.T("常用优先"),Ui.T("名称排序"),Ui.T("最近修改"),Ui.T("文件大小"));
             Fill("StateFilter",Ui.T("全部状态"),Ui.T("已启用"),Ui.T("已停用"),Ui.T("可切换"),Ui.T("可安装"),Ui.T("仅查看"),Ui.T("可卸载"),Ui.T("已卸载"));
-            scope.SelectionChanged += delegate { if(!changing){OpenPage("Library"); Filter();} };
+            scope.SelectionChanged += delegate { if(!changing){RememberLibrary();OpenPage("Library"); Filter();} };
             Box("StateFilter").SelectionChanged+=delegate {if(!changing)Filter();};
             Box("Sort").SelectionChanged+=delegate {if(!changing)Filter();};
             foreach(var search in new[]{"Query","FileQuery","SceneQuery","DiskQuery","ConfigQuery","CheckQuery","SetupQuery","OutputQuery"})
@@ -118,16 +117,19 @@ namespace L4D2Desk
             Button("Browse").Click += delegate { Choose(); };
             Button("Steam").Click += delegate { OpenSteam(); };
             Button("Issues").Click += delegate { Report(); };
-            Button("Reset").Click += delegate { LibraryMode(0,true); };
+            Button("Reset").Click += delegate { ResetLibrary(); };
             Button("Scan").Click += delegate
             {
                 if(work==null)Start();
                 else if(!writing){work.Cancel(); Button("Scan").IsEnabled = false; Tell(Ui.T("正在取消…"));}
             };
             Window.PreviewKeyDown+=Shortcuts;
-            Window.Closed+=delegate {closed=true;debounce.Stop();work?.Cancel();CancelTools();ReleaseSource(data);};
+            Window.Closed+=delegate {closed=true;CancelRelated();debounce.Stop();work?.Cancel();CancelTools();ReleaseSource(data);};
             ConnectTools();
             ConnectManagement();
+            ConnectViews();
+            ConnectRelated();
+            ConnectQuick();
             ConnectLanguage();
             ConnectUpdates();
             OpenPage("Library");
@@ -146,17 +148,15 @@ namespace L4D2Desk
         }
         private void Choose()
         {
-            using (var dlg = new Forms.FolderBrowserDialog { Description = Ui.T("选择包含 left4dead2.exe 的游戏根目录"), ShowNewFolderButton = false })
-            {
-                if (DeskIndex.Game(root.Text)) dlg.SelectedPath=root.Text;
-                if (dlg.ShowDialog() == Forms.DialogResult.OK)
-                {
-                    string path=dlg.SelectedPath;
-                    if(Library.Ignore.Equals(Path.GetFileName(path),"left4dead2") && DeskIndex.Game(Path.GetDirectoryName(path)))path=Path.GetDirectoryName(path);
-                    root.Text=path;
-                    Start();
-                }
-            }
+            if(work!=null || managing)return;
+            Attempt(()=>{
+                string path=GameInput(root.Text);
+                string start=DeskIndex.Game(path)?path:data?.Root;
+                string folder=ImportFolderPicker.Select(Window,Ui.T("选择包含 left4dead2.exe 的游戏根目录"),start);
+                if(string.IsNullOrEmpty(folder))return;
+                root.Text=GameInput(folder);
+                Start();
+            });
         }
         private void OpenSteam()=>OpenWorkshopItem(Selected?.WorkshopId);
         private void OpenWorkshopItem(string id)
@@ -199,7 +199,7 @@ namespace L4D2Desk
             try
             {
                 string source=selectedLibrary??data?.LibraryRequest??preferences?.PackageLibrary??"";
-                scanned = await Task.Run(() => Library.Scan(directory, progress, job.Token,source), job.Token);
+                scanned = await Task.Run(() => Library.Scan(GameInput(directory), progress, job.Token,source), job.Token);
                 job.Token.ThrowIfCancellationRequested();
                 if (!closed)
                 {
@@ -275,6 +275,10 @@ namespace L4D2Desk
         internal void Display(ScanResult result, double seconds)
         {
             bool changed = data == null || !Library.Ignore.Equals(data.Root, result.Root);
+            CloseQuick(false);ClearPlan();
+            EndPickedView();
+            pendingView=changed?null:pendingView??CaptureView();
+            if(changed)libraryViews.Clear();
             CancelTools();
             changing=true;
             if(!ReferenceEquals(result,data))ReleaseSource(data);
@@ -284,7 +288,7 @@ namespace L4D2Desk
             SetCounts();
             Button("Issues").IsEnabled=true;
             Button("Scan").Content=Ui.T("重新扫描");
-            EndPickedView();multi=false;items.Tag=null;
+            multi=false;items.Tag=null;
             if(changed)
             {
                 query.Clear();scope.SelectedIndex=0;Box("StateFilter").SelectedIndex=Box("Sort").SelectedIndex=0;
@@ -341,7 +345,13 @@ namespace L4D2Desk
         internal void Filter()
         {
             if(data==null || changing)return;
-            string[] keys=query.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
+            debounce.Stop();
+            var restored=pendingView;
+            pendingView=null;
+            bool sameView=scope.SelectedIndex==renderedScope && query.Text==renderedQuery;
+            var focus=restored??(sameView?CaptureView():null);
+            renderedScope=scope.SelectedIndex;renderedQuery=query.Text;
+            string[] keys=SearchTerms(query.Text);
             bool byFile=!reviewPicks && (scope.SelectedIndex==9 || scope.SelectedIndex==10 || scope.SelectedIndex==15);
             var pool=byFile?data.PluginFiles:scope.SelectedIndex==14?data.Items.Concat(data.PluginFiles).Distinct().ToList():data.Items;
             IEnumerable<Entry> source=reviewPicks?Picked().Where(x=>x.Search(keys)):pool.Where(x=>InScope(x) && ByState(x) && x.Search(keys));
@@ -362,10 +372,10 @@ namespace L4D2Desk
             }
             var rows=source.ToList();
             var previous=Selected;
-            int next=previous==null?-1:rows.FindIndex(x=>Library.Ignore.Equals(x.ItemKey,previous.ItemKey) && x.Module==previous.Module);
+            int next=restored!=null?restored.Index(rows):previous==null?-1:rows.IndexOf(previous);
             // A material path can match a map query too. Prefer a real chapter without
             // hiding the other results, reordering an explicit sort or selecting a batch.
-            if (campaigns && keys.Length>0 && rows.Count>0)
+            if (campaigns && keys.Length>0 && rows.Count>0 && (next<0 || focus==null))
             {
                 var scores=rows.Select(e=>e.ChaptersShown.Length==0?0:e.ChaptersShown.Max(c=>c.Score(keys))).ToArray();
                 int best=scores.Max();
@@ -379,16 +389,19 @@ namespace L4D2Desk
             items.SelectedIndex=rows.Count==0?-1:Math.Max(next,0);
             changing=false;
             if(Selected!=null)items.ScrollIntoView(Selected);
-            bool emptyPlugins=byFile && data.PluginFiles.Count==0 && data.Setup!=null && rows.Count==0 && keys.Length==0;
-            Get<StackPanel>("NoPlugins").Visibility=Show(emptyPlugins);
-            Get<Border>("ContentInspect").Visibility=Show(!emptyPlugins);
-            Grid.SetColumnSpan(Get<Border>("ContentRows"),emptyPlugins?3:1);
-            Text("Empty").Visibility=Show(rows.Count==0 && !emptyPlugins);
-            Text("Empty").Text=reviewPicks?Ui.T("已选内容里没有匹配项。可以清空搜索或返回原列表。"):data.Items.Count==0?Ui.T("没有找到受支持的内容，请核对游戏目录和扫描记录。"):
-                keys.Length==0 && scope.SelectedIndex==14?Ui.T("点详情右上角的星标，将常用模组和插件放在这里。"):
-                keys.Length==0 && scope.SelectedIndex==11?Ui.T("拖入可信的 VPK、SMX 或 ZIP，也可用右上角的导入按钮。"):Ui.T("没有匹配的结果。请尝试更短的关键词或重置筛选。");
+            EmptyResults(rows.Count==0,byFile,keys.Length>0);
             if(page=="Library")Highlight();
             Details();
+            if(focus!=null && focus.Matches(Selected))
+            {
+                RestoreChapter(focus.Chapter);
+                if(focus.Files)
+                {
+                    fileTextMode=focus.FileText;
+                    fileQuery.Text=focus.FileQuery;
+                    Tab(true);
+                }
+            }
         }
         private void Tab(bool file)
         {
@@ -400,22 +413,14 @@ namespace L4D2Desk
                 Button(tab).SetResourceReference(Control.BackgroundProperty,active?"Raised":"Surface");
                 Button(tab).SetResourceReference(Control.ForegroundProperty,active?"Ink":"Quiet");
             }
-            if(file)Files();
-        }
-        private void Files()
-        {
-            var x=Selected;
-            if(x==null || Get<Grid>("FilePanel").Visibility!=Visibility.Visible)return;
-            string key=fileQuery.Text.Trim();
-            var lines=x.Files.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries).AsEnumerable();
-            if(x.Assets!=null)lines=lines.Concat(new[]{"",Ui.T("VPK 内部资源")}).Concat(x.Assets.Items.Select(a=>a.Caption));
-            string[] matched=lines.Where(v=>v.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
-            Text("FileTotal").Text=matched.Length+Ui.T(" 行")+(matched.Length>2000?Ui.T("  ·  显示前 2,000 行，请缩小范围"):"")+(x.Assets!=null && x.Assets.Truncated?Ui.T("  ·  部分索引"):"");
-            Field("Files").Text=matched.Length==0?Ui.T("没有对应文件记录。"):string.Join(Environment.NewLine,matched.Take(2000));
-            Field("Files").ScrollToHome();
+            LayoutFilePanel();
+            if(file)Files();else CancelRelated();
         }
         private void Details()
         {
+            CancelRelated();
+            fileTextMode=false;
+            List("RelatedRows").ItemsSource=null;
             var x=Selected;
             Get<Grid>("Details").Visibility=Show(x!=null);
             Get<StackPanel>("Welcome").Visibility=Show(x==null);

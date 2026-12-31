@@ -23,14 +23,72 @@
 
 DXVK 原包的预期 SHA-256 为 `18798917339C189A6B310F7F72A52FB85BBFFC3B2C947B7934B5D271E522405C`。管理器和源码包都不附带它。
 
-## v0.15.1 的启动组合与偏好保存
+## 启动组合与偏好保存
 
 1. 打开「玩法预设」，在顶部「64 位渲染 + 大尸潮增强」点「选择组合」。Desk 会跳到「启动与渲染」，沿用已选的 Vulkan，否则选用 64 位 D3D9。启动位置切回主菜单，游戏不会自动启动。
 2. 如需下次沿用，勾选「记住选择」。Desk 按游戏目录分别保存渲染方式、大尸潮增强和高清纹理按需加载。取消勾选即可清除这三项偏好。启动位置、刷怪和压测计划不会保存，每次启动仍需确认。
 3. 平常游玩时，核对启动位置后点「启动游戏」。需要增加感染者时，请另开「尸潮控制」。这些方案仅供本机单人战役，720 和 780 档需先核实本局增强已生效，才会部署脚本。
 
+## v0.15.7 用户从哪里开始
+
+v0.15.7 沿用 0.15.6 的渲染组件。下文按开发阶段保留当时的测试条件和版本号。不同阶段的对照基线不同，各表的改善幅度不能累加。查看[本次完整更新记录](../CHANGELOG.md#v0157-zh)。
+
+- 想比较 D3D9 和 Vulkan 时，先看[本局帧率上限和前台采样](#frame-capture-0152)。
+- 在 D3D9 下首次转身、换图时遇到停顿，可分别参考[首次转向](#scene-warmup-0153)、[换图重画](#scene-warmup-0154)、[首次写入与界面更新](#scene-warmup-0155)、[跨战役加载](#scene-warmup-0156)。场景预热默认关闭，每次启动单独选择。
+- [English release notes](../CHANGELOG.md#v0157-en) · [Capturing and comparing runs](#capture-en-0152) · [Scene warmup results](#warmup-en-0156)
+
+<a id="scene-warmup-0156"></a>
+
+## 0.15.6 · 跨战役的贴图准备
+
+在「启动与渲染」中选 **64 位 D3D9**，关闭「高清纹理按需加载」。点击「启动游戏」后，在确认窗口勾选 **场景预热**。默认关闭，只对这一局生效。Vulkan 仍可选择，沿用原有逻辑。
+
+### 回到菜单时，显存如何处理
+
+上一版可能在退出旧地图时就预留显存。测试路线中，菜单停留了七百多帧。新图开始加载之前，预留的空位已经超过 240 次呈现的回收期限。
+
+现在只需短暂保留一份贴图规格表。它包含尺寸、格式、层数及逻辑大小，最多 1,536 项。它不含贴图内容、对象编号或指针。符合以下条件才会重新准备空间。
+
+- 在一帧中集中释放至少 384 张合适的贴图，或者一批真实用过的空位到期且至少 384 个空位可回收。过期的空位照常释放，未被使用的空位无法单独触发下一批。
+- 等待最多 45 秒。后续某帧开始批量创建至少 32 张符合条件的贴图，并且当帧绘制量仍较低，才开始分配。取消加载、设备重置、正常场景绘制恢复时放弃准备。
+- 仍由设备线程在没有待处理命令时逐个创建。每帧设备调用累计达到 10 毫秒便让出，单批到约 167 毫秒停止。加载过程中的长间隔不计入设备调用预算。另有 6 秒和 40 次后续呈现的限制。单次驱动调用无法抢占，一次达到 8 毫秒就让出下一帧，第二次慢调用或一次达到 20 毫秒就停止。
+- 沿用显存余量检查与 2 GiB 的贴图逻辑上限。内存或显存紧张时退让。新内容必须把所有层完整写入后才可绘制。贴图逻辑大小不等于驱动的实际占用。
+
+### 九关对照
+
+本机测试用原有的 43 个包。菜单核对全部包，进图后核对 41 个共享包和当前战役包。两版都用 2560 × 1440、60 FPS 上限、64 位 D3D9 场景预热，关闭高清纹理按需加载。非 VAC 单机，固定路线和 365 个转向标记，暂停导演和队友。每版取一局处理器性能稳定、路线和脚本一致的完整记录，使用同一算法重新统计。0.15.5 采用上轮留存的完整记录，另一次复测在进入第五关后出现降速，整局不纳入对照。
+
+| 实测项目 | 0.15.5 | 0.15.6 |
+| --- | ---: | ---: |
+| 第四关经菜单进入第五关，整段用时 | 47.69 秒 | 47.53 秒 |
+| 第五关提交批次最多的一帧 | 2.86 秒 | 2.24 秒 |
+| 这一帧内累计等待渲染 | 1.50 秒 | 0.86 秒 |
+| 随后一次密集文件操作所在的帧 | 505 毫秒 | 497 毫秒 |
+| 八次换图，提交批次最多的八帧合计 | 14.22 秒 | 13.18 秒 |
+| 八次换图，从上关末次到下关首次转向 | 156.32 秒 | 155.94 秒 |
+| 游玩区间前台帧 P99 | 22.69 毫秒 | 22.28 毫秒 |
+| 游玩区间最慢前台帧 | 63.41 毫秒 | 71.27 毫秒 |
+
+等待已包含在重画帧内，重画帧已包含在整段用时内。八次整段换图有四次缩短、四次增加，合计差距约 0.25%。新版本的 14,205 个前台游玩帧中，没有达到 100 毫秒的帧。加载时有 127 帧达到这一阈值。旧版另一局在处理器降速之前，第五关重画等待 1.68 秒，随后约 504 毫秒的停顿再次出现。小样本不能代表其他硬件、尸潮或联机表现。
+
+### 仍可复现的两处停顿
+
+- **跨战役后的文件处理。** 从第四关 `tumtara_l4d1_legacy` 切换到第五关 `rp1_cozinha`，重画之后的一帧反复记录到 19,970 次 [其他 I/O 操作](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-io_counters)。此计数不等于文件数或物理读盘次数。独立采样中，约 161 毫秒内增加了 9,692 次此类操作，进程的读写字节与缺页计数没有变化。此时游戏窗口线程采样集中在文件系统模块和 [NtCreateFile](https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntcreatefile)。直接从第五关开始，或从这张图退到菜单再重新进入，对应帧都没有这批操作。尚不能确定涉及哪些文件或操作是否成功。
+- **首次显示血条和队友信息。** 新版首关这帧约 56 毫秒，约 40 毫秒后才提交第一批命令，帧内渲染等待合计约 2.5 毫秒。独立采样观察到游戏窗口线程先集中运行 Steam 组件，随后出现字体宽度和字形处理。窗口线程与提交线程可能不同。时间重合不能直接归因。提前准备常见系统字体的对照未显示收益，未纳入程序。
+
+这些额外的进程采样仅用于独立的本地测试。交付程序没有包含这些采样器，也不更改游戏的搜索路径或配置来规避加载。
+
+<a id="warmup-en-0156"></a>
+
+### English summary
+
+With **64-bit D3D9** selected and **HD textures on demand** off, check **Scene warmup** at launch. The renderer lets idle slots expire in the menu, retains a short list of texture specifications and waits for the next map to create textures in bulk. The option lasts for one session.
+
+In two complete nine-map runs with matching scripts and a 60 FPS cap, the main redraw on map five took 2.86 s on 0.15.5 and 2.24 s on 0.15.6. The renderer wait inside it went from 1.50 s to 0.86 s. Total time over eight transitions, including scripted waits, changed only from 156.32 s to 155.94 s. Four transitions were faster and four slower. The later half-second file-processing frame and the first HUD hitch remain. These local, non-VAC tests used the same 43 packages, with the director and teammates paused. They do not measure live combat or multiplayer performance.
+
 <a id="scene-warmup-0155"></a>
-## 0.15.5 本地预览 · 换图加载与 HUD 首次显示
+
+## 0.15.5 · 换图加载与 HUD 首次显示
 
 **想缩短换图时的长停顿**，请在「启动与渲染」选择 **64 位 D3D9**，关闭「高清纹理按需加载」。点「启动游戏」，在确认窗口勾选 **场景预热**。预热默认关闭，仅本局生效。将鼠标停在预热状态上可以查看首次完整写入的层数及累计省去的回读量。同一块内存可能多次复用，这个累计量不能用来估算节省了多少显存或磁盘读取。
 
@@ -65,7 +123,8 @@ On one nine-map pass per build, D3D9 renderer waits within the eight largest sub
 For Vulkan, the exploratory comparison covers seven maps. Both sessions later slowed and reached the time limit. The older build stopped on map eight and recorded a script error of unknown timing. The newer build completed map nine but did not return to the starting map in time. The six matched transitions took 130.40 → 129.99 s in total. Active P99 was 20.90 → 20.89 ms and the first HUD interval was 63.3 → 61.9 ms. All four runs showed the same count of 19,970 other I/O operations near the long frame on map five. A process counter cannot identify the responsible call.
 
 <a id="scene-warmup-0154"></a>
-## 0.15.4 本地预览 · 换图重画与首屏
+
+## 0.15.4 · 换图重画与首屏
 
 **先看是否适用。** 如果 64 位 D3D9 在换图后反复停顿，进入「启动与渲染」，关闭「高清纹理按需加载」，点「启动游戏」，在确认窗口勾选 **场景预热**。这个选项默认关闭，每次只对当前游戏生效。Vulkan 和原版对照保持原有流程。
 
@@ -109,7 +168,7 @@ For Vulkan, the exploratory comparison covers seven maps. Both sessions later sl
 
 另在独立测试中，预热关闭、开启以及 Vulkan 各读回 2,352 个颜色样本。五种格式、四个层级、局部更新、状态块和重置检查均通过。九关实机测试没有逐帧核对画面，也未测试多人联机。
 
-### English guide for the 0.15.4 local preview
+### English guide to redraws in 0.15.4
 
 If map changes hitch, choose **64-bit D3D9**, turn off **HD textures on demand** and select **Scene warmup** when you launch. It is off by default and lasts one session. Hover over the status during play to see the estimated peak size of texture copies. After an eviction, a texture only counts once when drawn again. Vulkan and stock rendering keep their existing behavior.
 
@@ -137,7 +196,9 @@ In a separate HUD test, the longest frame was 58.1 ms with normal timing. Delayi
 
 A separate same-build comparison of the first five map changes measured 4.598 s without warmup and 1.164 s with warmup. The corresponding HUD frames were 64.3 and 63.7 ms. Extra runs that slowed to about 22% of nominal processor performance are excluded from full-route results. The redraw cache peaked at an estimated 1,888 MiB of image data. Separate tests read back 2,352 correct color samples per mode with warmup off, on and under Vulkan. The actual game runs had no frame-by-frame image comparison or multiplayer test.
 
-## 0.15.3 本地预览 · 首次转向与加载
+<a id="scene-warmup-0153"></a>
+
+## 0.15.3 · 首次转向与加载
 
 **先照常启动。** 两个外置后端的加载优化都自动生效。如果在 64 位 D3D9 下第一次转进新房间会顿一下，再试场景预热。
 
@@ -148,7 +209,7 @@ A separate same-build comparison of the first five map changes measured 4.598 s 
 
 **适用范围。** 游戏仍是 32 位。64 位渲染器能减少与游戏来回交接的开销，但引擎仍要载入地图、解压数据，首次出现的着色器仍可能需要驱动处理。外置渲染用于未开启 VAC 的服务器。要进入 VAC 保护的服务器，请先退出游戏，等管理器还原后从 Steam 正常启动。
 
-### English guide for the 0.15.3 local preview
+### English guide to scene warmup in 0.15.3
 
 Both external renderers use the new texture loading path automatically. If turning toward a new area for the first time causes a hitch, select **64-bit D3D9**, turn off **HD textures on demand**, then enable **Scene warmup** in the launch dialog. This opt-in setting lasts for one launch. The renderer uses short gaps to prepare static textures and geometry. It can also reuse recently released, byte-identical shaders on the same device. Reuse can save work across map changes, although brand-new materials can still stall on first draw. The driver may use extra memory.
 
@@ -229,9 +290,11 @@ With D3D9 warmup off, the first four selected load frames took 9.56 s in this pr
 
 主对照共 75 轮，核对了 64,317 次画面提交和 1,950 组画面，75 轮正常退出。单独关闭逐帧记录的 33 轮资源装入和转向测试中，33 轮正常退出。另外 36 轮视角复现中，交付版 Vulkan 有一轮在写完记录后未按时退出。早期开发版和独立的间歇装入实验也出现过这种情况。两局 Vulkan 实机测试均正常退出。退出状态与绘制正确性分开记录。不能保证所有机器都能按时结束。
 
-**为什么不直接把所有资源重载一遍？** 独立 64 位程序直接调用系统 D3D9 时，重复绘制相同资源耗时中位数为 2.63 毫秒。清理托管显存后立即重画耗时 383.50 毫秒，其中清理操作本身约 2.11 毫秒。先整批预热再画合计 394.41 毫秒。集中预热仍要支付这次开销。预览版仅在出现合适的间隙时分批准备，保留游戏要求的清理和查询。
+**为什么不直接把所有资源重载一遍？** 独立 64 位程序直接调用系统 D3D9 时，重复绘制相同资源耗时中位数为 2.63 毫秒。清理托管显存后立即重画耗时 383.50 毫秒，其中清理操作本身约 2.11 毫秒。先整批预热再画合计 394.41 毫秒。集中预热仍要支付这次开销。场景预热仅在出现合适的间隙时分批准备，保留游戏要求的清理和查询。
 
-## 0.15.2 本地预览 · 减少游戏等渲染的时间
+<a id="frame-capture-0152"></a>
+
+## 0.15.2 · 减少游戏等渲染的时间
 
 **起步建议**　在下列测试机上，先试 64 位 Vulkan，启动确认中选 60 FPS。没有可用的组件包时，先用 64 位 D3D9。帧率上限默认跟随游戏，只用于本次启动，不改 Steam 启动项。尸潮脚本沿用固定的 120 FPS 上限。实际帧率还会受游戏、驱动及其他限制影响。
 
@@ -242,7 +305,7 @@ With D3D9 warmup off, the first four selected load frames took 9.56 s in this pr
 
 ### 60 FPS 前台对照
 
-下表比较 v0.15.1 和预览版的渲染组件。实际顺序是旧 D3D9、新 Vulkan、新 D3D9、旧 Vulkan。每组一局九关，四张训练场加五张战役图。2560 × 1440、8× MSAA、RTX 4080 Laptop，关闭按需纹理和尸潮，暂停导演与队友 AI。每局在菜单核对 40 个工坊包和 3 个本地包。进图后是 41 个公共包和当前战役的一个地图包，两套地图的主包轮换。
+下表比较 v0.15.1 和 0.15.2 的渲染组件。实际顺序是旧 D3D9、新 Vulkan、新 D3D9、旧 Vulkan。每组一局九关，四张训练场加五张战役图。2560 × 1440、8× MSAA、RTX 4080 Laptop，关闭按需纹理和尸潮，暂停导演与队友 AI。每局在菜单核对 40 个工坊包和 3 个本地包。进图后是 41 个公共包和当前战役的一个地图包，两套地图的主包轮换。
 
 | 64 位后端 | 版本 | 完整前台帧间隔 | 每帧同步等待 | P99 | P99.9 | 最长 | 超过 50 ms |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -259,7 +322,9 @@ With D3D9 warmup off, the first four selected load frames took 9.56 s in this pr
 - 每个设备至多有一批已提交命令等待确认。命令保序，回读、查询、提交画面与 Reset 仍有同步点。一次提交拆成多批后，每帧批次数可能增加。评估时请结合等待时间和实际帧间隔。
 - 仅供独立测试程序使用的 `-desk-frames` 保留原有 8 列。额外启用 `-desk-replay` 可记录提前提交批数、等待、渲染端时间、呈现时间、可重叠时间、查询等待、EVENT 读取及未就绪次数。游戏侧计时包含发出与收回批次的开销，未包含每次非阻塞轮询的开销。渲染端时间包含驱动和调度。两端时间可能重叠，不能相加或直接当作 GPU 时间。日常启动不生成逐帧文件。
 
-### English · comparing clips in the local preview
+<a id="capture-en-0152"></a>
+
+### English · comparing clips in 0.15.2
 
 Both 64-bit backends now start replaying part of a frame while the 32-bit game records later commands. On the test laptop, try Vulkan with a 60 FPS launch cap, or D3D9 without the optional DXVK package. The cap defaults to the game's setting and only applies to this launch. Use external rendering only on servers without VAC. Exit the game and verify that the original files are restored before using Steam to join a VAC-protected server.
 

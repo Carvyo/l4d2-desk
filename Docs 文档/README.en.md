@@ -1,8 +1,8 @@
 # L4D2 Desk · 64-bit external rendering and mod management
 
-[中文主页](../README.md) · **[Download v0.15.1 for Windows x64 (English)](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/L4D2Desk-0.15.1-win-x64-en.zip)** · [中文 ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.1/L4D2Desk-0.15.1-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.1) · [User guide](../Source%20源码/Help.en.txt)
+[中文主页](../README.md) · **[Download v0.15.7 for Windows x64 (English)](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-win-x64-en.zip)** · [中文 ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.7) · [User guide](../Source%20源码/Help.en.txt)
 
-**[What’s new in v0.15.1](../CHANGELOG.md#english)** · Remember renderer settings per game folder, read custom JSGME libraries and enable campaign packs together. Undo now handles deep paths and interrupted restores. Switching game folders clears stale task results.
+**[What’s new in v0.15.7](../CHANGELOG.md#v0157-en)** · Find chapters and plugins with **Ctrl + K**, take a chapter to the launcher and compare foreground captures. Both renderers can replay commands earlier. D3D9 adds optional scene warmup. [Upgrade from v0.15.1](#upgrade-0157)
 
 High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 Desk moves some graphics resources and drawing into a **separate 64-bit process**. The Steam game and its logic stay 32-bit.
 
@@ -12,7 +12,13 @@ High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 
 
 > **Use external rendering only on servers with VAC disabled.** Before joining a VAC-protected server, exit the game to stop external rendering, wait for the original files to be restored, then launch the game normally through Steam.
 
-**Local preview 0.15.5** · If a map change stalls, select **64-bit D3D9**, turn off **HD textures on demand** and check **Scene warmup** at launch. For this session only, the renderer uses idle time to reserve texture space and skips redundant copies on first writes. Hover over the warmup status to see how much readback it skipped. Health bars and teammate panels can still hitch when they first appear. [Setup and measurements](RENDERING.md#scene-warmup-0155)
+**Quick find** · After a scan, press **Ctrl + K** and type “horde controls”, “admin”, a chapter or a plugin. You can also paste a Workshop item link or a `map` command for a local lookup. Press Enter to open a result. For notes and paths inside packages, choose Search the entire library. Each sidebar section keeps your place in the current window.
+
+Click **Launcher →** on an enabled campaign to bring the selected chapter to the launch screen. Start the game yourself, wait for add-ons to load at the main menu, then paste the command into the console.
+
+In **Related files**, press **Ctrl + F** to search package paths. Hold Ctrl or Shift to select multiple rows, then press **Ctrl + C** to copy their paths. Use **Text view** to copy part of a name or include file sizes.
+
+**Scene warmup** · To try preparing resources before a turn or a campaign switch, select **64-bit D3D9**, turn off **HD textures on demand** and check **Scene warmup** at launch. For this session, the renderer remembers texture sizes and formats and waits for the next map to start creating textures before allocating space. Resource loading and the first HUD frame can still hitch. [Setup and measurements](RENDERING.md#warmup-en-0156)
 
 You can also use the manager on its own to browse campaigns inside VPKs, check SourceMod dependencies and roll back supported file changes.
 
@@ -28,7 +34,7 @@ You can also use the manager on its own to browse campaigns inside VPKs, check S
 Both portable ZIPs include the same bilingual app, `User Guide.txt` and `使用说明.txt`. The English ZIP adds a `Language.txt` file containing `en` to start in English. To switch languages, save your drafts and finish any active operation or rendering session. Click the language button in the lower left and confirm. The manager reopens and remembers your choice, which takes precedence over the package default.
 
 1. Use 64-bit Windows with .NET Framework 4.8 or a compatible version and the Steam edition of Left 4 Dead 2. The executable is unsigned. Compare the ZIP's SHA-256 with `SHA256SUMS.txt` on the release page, then extract it into a writable folder outside the game installation.
-2. Run `L4D2Desk.exe`. Check the path in the top right. It should be the folder containing `left4dead2.exe`. Wait for Steam to finish syncing and press **F5**.
+2. Run `L4D2Desk.exe`. Check the path in the top right. If needed, drop the game folder or `left4dead2.exe` into the window, or paste the path to its `left4dead2` subfolder. Wait for Steam to finish syncing and press **F5**.
 3. Open **Presets → Use current setup** to create a draft. Select **Include settings** if you also want to record recognized gameplay settings. Name the preset and click **Save preset**. Keep separate backups of important files.
 4. Exit the game, dedicated server and JSGME. Review the file list in the preview before confirming any changes. Keep the `L4D2Desk-Data` folder next to the app. It holds local history, presets and backups. Press **F1** for help with the current page.
 
@@ -44,7 +50,7 @@ Both portable ZIPs include the same bilingual app, `User Guide.txt` and `使用�
 
 Disabling a Workshop item preserves its files. Uninstalling a local copy does not cancel a subscription. To keep Steam from downloading it again, unsubscribe on the Workshop page.
 
-### v0.15.1 common questions
+### Common questions
 
 | Situation | What to do |
 | --- | --- |
@@ -59,13 +65,13 @@ Disabling a Workshop item preserves its files. Uninstalling a local copy does no
 Open **Install plugins**. Keep your source on a local fixed drive outside the game folder. Preserve the package structure, for example `Downloads\Pack\JS-MODS\MyPlugin\left4dead2\addons\sourcemod`.
 
 - **Folder** — Click **Select library… → Choose folder…** and select `Pack`, `JS-MODS`, `MyPlugin` or the package's `left4dead2` folder. If the manager finds more than one library, select the one you want.
-- **Existing JSGME library (v0.15.1)** — Drop the `MODS` folder into Desk, or click **Choose file…** and select `JSGME.ini` or `JSGME.exe`. Desk locates and reads the library without running or replacing JSGME.
+- **Existing JSGME library** — Drop the `MODS` folder into Desk, or click **Choose file…** and select `JSGME.ini` or `JSGME.exe`. Desk locates and reads the library without running or replacing JSGME.
 - **Copied path** — Click **Select library…**, paste a file or folder path and click **Scan source** or press **Enter**. If the manager suggests a source next to the app, check the path before continuing.
 - **Archive or loose files** — Click **Choose file…** and select one unencrypted, single-volume ZIP or 7z archive. Direct 7z support depends on Windows. If it is unavailable, extract the archive first and select the folder or individual files. Import loose VPKs and SMX files in separate batches of up to 24 files each.
 
 ![Install plugins showing the dependencies for a sample plugin, including one to install alongside it](Images%20界面/plugins-en.png)
 
-**v0.15.1** lets you click **Skipped** to see which packages were left out and why. Desk matches complete packages by path and SHA-256 to distinguish versions with identical layouts. A new package with just one eligible SMX can use the standalone dependency check. It may include `.sp` and `.inc` sources. Only the SMX is installed. Keep packages that require settings, translations or extensions intact.
+Click **Skipped** to see which packages were left out and why. Desk matches complete packages by path and SHA-256 to distinguish versions with identical layouts. A new package with just one eligible SMX can use the standalone dependency check. It may include `.sp` and `.inc` sources. Only the SMX is installed. Keep packages that require settings, translations or extensions intact.
 
 Desk checks declared dependencies before you apply changes. Obtain plugins and their dependencies from trusted sources. Desk does not download them for you. Static checks can miss dynamic dependencies and cannot prove a plugin is safe or loaded in the game.
 
@@ -75,7 +81,9 @@ All three modes under **Launch & render** run in a window with `-insecure`. **Pl
 
 Use **Stock baseline** to measure the 32-bit game's address space with your usual mods. Then try **64-bit D3D9** or **64-bit Vulkan** with the same map and settings. Vulkan requires a supported driver and the original `dxvk-3.2.1.tar.gz` archive from [DXVK v3.2.1](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1). Keep the archive intact and click **Select package**.
 
-**v0.15.1** adds **64-bit renderer + large hordes** at the top of **Presets**. Click **Select preset** to open **Launch & render**. Desk keeps Vulkan if selected, otherwise it picks 64-bit D3D9. The boost increases capacity. Open **Horde controls** to spawn more infected. Check **Remember** to keep the renderer, **Horde boost** and **HD textures on demand** for this game folder. Maps, spawn plans and tests are excluded.
+**Comparing runs** · Match the map, mods and frame cap. Record a 30 or 60 second clip for each backend. Timed capture pauses outside the game and waits at least five seconds for fresh frames after you switch back. Use **View clip** to compare slow-frame counts and percentages. [How to compare](RENDERING.md#capture-en-0152)
+
+Find **64-bit renderer + large hordes** at the top of **Presets**. Click **Select preset** to open **Launch & render**. Desk keeps Vulkan if selected, otherwise it picks 64-bit D3D9. The boost increases capacity. Open **Horde controls** to spawn more infected. Check **Remember** to keep the renderer, **Horde boost** and **HD textures on demand** for this game folder. Maps, spawn plans and tests are excluded.
 
 ![Compare modes in the manager, with the built-in 64-bit D3D9 renderer selected](Images%20界面/guide-en.png)
 
@@ -97,6 +105,8 @@ Click the **version number** in the lower left to check for the latest stable re
 
 When an update is available, click **Download ZIP** to get the package for your current interface language. The manager verifies its size and SHA-256. **It never installs updates automatically.** If a verifiable ZIP for your language is unavailable, click **View on GitHub** to see the release.
 
+<a id="upgrade-0157"></a>
+
 Before upgrading, exit the game, wait for restoration to finish and close the manager. Keep the old version and its entire `L4D2Desk-Data` folder, then extract the new version into a fresh writable folder. To migrate your data on this PC, copy the original `L4D2Desk-Data` folder beside the new executable before the first launch. Keep the original copy. Avoid merging two histories.
 
 ## Build
@@ -107,7 +117,7 @@ Use PowerShell 7, the Windows .NET Framework WPF runtime, a .NET SDK with Roslyn
 pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 ```
 
-Add `-English` for the English-first portable folder. Both builds contain the same executable. The portable checks write to test folders only and require no game installation. The `Product` line points to the output folder. [Build details](BUILD.md) and [changes](../CHANGELOG.md) are available in Chinese.
+Add `-English` for the English-first portable folder. Both builds contain the same executable. The portable checks write to test folders only and require no game installation. The `Product` line points to the output folder. [Build details in Chinese](BUILD.md) · [Changes in English](../CHANGELOG.md#v0157-en)
 
 Report problems in [Issues](https://github.com/Carvyo/l4d2-desk/issues/new/choose). Redact personal paths, account identifiers, credentials and admin data. Do not attach full logs or crash dumps.
 

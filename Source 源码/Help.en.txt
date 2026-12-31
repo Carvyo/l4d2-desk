@@ -1,4 +1,4 @@
-L4D2 Desk 0.15.5    ·    Left 4 Dead 2 manager    ·    Windows x64
+L4D2 Desk 0.15.7    ·    Left 4 Dead 2 manager    ·    Windows x64
 
 【Getting started】
 Extract the portable package to a permanent, writable folder outside the game folder. Double-click L4D2Desk.exe. You need 64-bit Windows and .NET Framework 4.8 or a compatible version. The app is unsigned, so check where you downloaded it from.
@@ -7,7 +7,7 @@ To change languages, save your drafts and finish any active operation or renderi
 
 The sidebar contains the tools you use most often. Expand More tools for Plugin files, Generated files, Legacy library, Imports, Game files, Settings and Admins. In a narrow window, hover over a sidebar icon to see its name.
 
-1    Check the path in the upper right. It should point to the folder containing left4dead2.exe. Click the folder icon to choose it if necessary. Browsing and previewing leave game files unchanged.
+1    Check the game path in the upper right. On first use, choose the game folder or drag the folder or left4dead2.exe into the window. You can also paste the path to the game, its left4dead2 subfolder or its executable and press Enter. Once scanning finishes, you can drop add-ons and plugins into the window. Browsing and previewing leave game files unchanged.
 
 2    After reinstalling the game, let Steam finish downloading and syncing. Open Install plugins and click Select library… to enter the path to your JS-MODS backup. Click Scan source or press Enter.
 
@@ -228,7 +228,7 @@ The frame cap in the launch confirmation defaults to Game setting. If the frame 
 
 If the picture freezes after a map change or on the first turn, choose 64-bit D3D9 in Launch & render, turn off HD textures on demand, then check Scene warmup when you launch. It is off by default, lasts one session and is unavailable with Vulkan or the stock renderer.
 The renderer prepares textures and meshes in idle gaps and can reuse identical shaders on the same device. When the game repeatedly evicts and redraws resources on a map change, it can draw from unchanged texture copies to avoid repeat uploads. The first appearance of health bars and teammate panels may still hitch.
-If the game releases many textures at once, the renderer can use idle time to reserve matching space for the first map change. Only fully updated textures are used for drawing. It also groups consecutive edits to the same HUD texture. The game still decides when health bars and teammate panels appear.
+When you return to the menu between campaigns, unused texture slots expire on the usual schedule. The renderer briefly remembers dimensions, formats and mip counts. Once the next map starts creating textures in bulk, it can prepare matching slots during idle time. It draws from a slot only after writing all levels of the new texture. It also groups consecutive edits to the same HUD texture. The game still decides when health bars and teammate panels appear.
 Texture copies require a supported dedicated GPU with enough free memory. The renderer holds up to 2 GiB of image data and releases copies under pressure. This limit counts image sizes. Actual memory usage depends on the driver. Leave Scene warmup unchecked on your next launch to return to the usual behavior.
 Hover over the warmup status during a game for shader reuse and peak texture copy size. Each texture reused for drawing counts once per eviction. The texture and mesh warmup numbers count requests. The driver decides what stays resident.
 Skipped readback counts bytes the renderer avoided copying on the first complete write to new texture levels. It accumulates over the session and can exceed GPU memory capacity. Compare map load times and slow frames to judge the effect.
@@ -262,7 +262,13 @@ The manager verifies the SHA-256 hash of the entire archive and extracts only x6
 The component is stored as DeskVk64.dll in the private rendering folder for this run and removed on exit. System DLLs stay unchanged. To stop using Vulkan, switch back to Direct3D 9.
 
 【Search & batch edit】
+After scanning, press Ctrl + K or click Quick find. Type a feature, mod, chapter or plugin package name. Try “horde controls”, “admin” or an .smx file name. You can also paste a Steam Workshop item link or a map command. Use ↑ and ↓ to choose a result, Enter to open it and Esc to go back. Search uses local data and never visits links, runs commands or enables content.
+
+To include notes and paths inside packages, choose Search the entire library at the end of the results. From Library search, press Enter or ↓ to move to the results. Return to a sidebar section to resume at the same entry, chapter or file filter. Reset clears the filters and sorting in that section. Switching game folders or closing the window clears browsing positions.
+
 In Library, search by name, alias, note, Workshop ID or resource path. Related files also searches paths inside packages. Click the star to mark a favorite. Use the pencil to edit the display name or add a note. The original file name stays the same.
+
+In Related files, paths inside packages and file sizes appear in separate columns. Hold Ctrl to pick individual rows or Shift to select a range. Ctrl + C copies the selected rows in display order, with only paths for packaged resources. Switch to Text view to select part of a file name or include the size. In short windows, switch back to Overview to manage or uninstall items. Only the first 2,000 matching lines are shown. Type a more specific path to narrow the results.
 
 Click Batch edit and check the items you want to manage together. Selections survive filter changes. Use Selected only to review all groups. Clear a checkbox to remove an item from the selection. Each batch action affects every selected group. Several plugins in one package may share a switch. You can preview changes to the add-on list and plugins together.
 
@@ -270,6 +276,10 @@ Workshop switches change the local addonlist.txt and keep your subscriptions and
 
 【Maps & campaigns】
 Open Campaigns to see the files found on disk. The left side lists main map packages, recognized companion packages and external BSPs. The right side lists the chapters in the selected package. Select a row, then click Copy command or press Ctrl + C. This copies a map command to the clipboard. Run it yourself in the game console when ready. You can search by chapter name or BSP file name.
+
+To keep a chapter handy while you set up the game, click Launcher →. This selects the main menu as your starting point and keeps your renderer choice. Click Copy command, start the game yourself and wait for add-ons to load at the main menu. Then paste the command into the console and confirm. Desk never starts the game or runs a command when you select a chapter. Click Chapters to return or × to remove the reminder. Rescanning, switching game folders or choosing a hotel start also clears it.
+
+If a map is disabled or a campaign is incomplete, check its files and switches first. You can still copy a recognized command. This does not guarantee that the game can load the map.
 
 Chapters follow the campaign manifest’s co-op order, followed by other modes and extra maps. If there is no usable manifest, the manager sorts by name and number. It creates commands only for actual BSPs in the maps folder with names safe to copy into a command. Maps missing from the package are excluded.
 
@@ -408,11 +418,13 @@ Records of game changes are tied to the original game path and the current Windo
 【Keyboard shortcuts】
 F1    Open the user guide at the topic for the current page.
 
-Ctrl + F    Focus the current page’s search box. In this guide, search titles and body text. Enter several words to find topics that contain all of them.
+Ctrl + K    Find features and local content. You can paste a Workshop item link or a map command.
+
+Ctrl + F    Focus the current page’s search box. In Related files, search inside the selected package. In this guide, search titles and body text. Enter several words to find topics that contain all of them.
 
 F5    Rescan the game.
 
-Ctrl + L    Edit the address in Game files. Paste a full path within the game folder or a path relative to the game root.
+Ctrl + L    Edit the game path. Press Esc to restore the last scanned path. In Game files, edit the current folder address. Paste a full path within the game folder or a path relative to the game root.
 
 Alt + ← / → or mouse side buttons    Go back or forward while keeping the previous filter and selection.
 
@@ -424,4 +436,4 @@ Space    Preview a supported file.
 
 Backspace or Alt + ↑    Go up one folder.
 
-Esc    Return to the previous list, leave batch selection, close the guide or cancel a scan or read in progress. During a write, wait for the operation to finish.
+Esc    Close Quick find or clear the active search. You can also return to the previous list, leave batch selection, close the guide or cancel a scan or read in progress. During a write, wait for the operation to finish.

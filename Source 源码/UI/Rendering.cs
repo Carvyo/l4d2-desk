@@ -149,6 +149,7 @@ namespace L4D2Desk
         void ConnectRender()
         {
             Fill("RenderMap",Ui.T("游戏主菜单"),Ui.T("死亡中心 · 旅馆"),Ui.T("旅馆快测"));
+            ConnectMapPlan();
             Button("OpenCrowdPreset").Click+=delegate{SelectCrowdPreset();};
             Get<CheckBox>("RememberRender").Click+=delegate{SaveChoices(true);DrawBackendTitle();};
             Box("RenderMap").SelectionChanged+=delegate{
@@ -475,6 +476,7 @@ namespace L4D2Desk
             Button("RenderRecover").Visibility=Show(recover);
             Button("RenderRecover").IsEnabled=idle&&recover;
             ClipShortcut();
+            UpdatePlanButton();
             UpdatePlayLabel();
             UpdateStockLaunch();
         }

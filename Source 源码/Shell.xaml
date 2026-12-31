@@ -269,7 +269,7 @@
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Ellipse x:Name="UpdateDot" Width="7" Height="7" Fill="{DynamicResource Gold}" Stroke="{DynamicResource Surface}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed"/>
                   </Grid>
-                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.5" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.7" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </StackPanel>
               </Button>
               <Button x:Name="SwitchLanguage" Style="{StaticResource Small}" Padding="6,0" MinWidth="36" Height="30" FontSize="12" Content="English"/>
@@ -280,6 +280,16 @@
             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="15"/><TextBlock x:Name="LaunchLabel" Text="Steam 启动" Margin="9,0,0,0"/></StackPanel>
           </Button>
         </StackPanel>
+        <Button x:Name="QuickOpen" DockPanel.Dock="Top" ToolTip="快速查找功能、关卡和本地内容  (Ctrl+K)" AutomationProperties.Name="快速查找" IsEnabled="False" Background="{DynamicResource Surface}" Foreground="{DynamicResource Sub}" BorderBrush="{DynamicResource Line}" HorizontalContentAlignment="Stretch" Padding="10,0,8,0" MinHeight="35" FontSize="13" Margin="1,0,1,9">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="21"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource Icon}" FontSize="15" Text="&#xE721;"/>
+            <TextBlock Grid.Column="1" x:Name="QuickLabel" Text="快速查找" VerticalAlignment="Center" Margin="6,0,2,0" FontWeight="Medium"/>
+            <Border x:Name="QuickKeys" Grid.Column="2" CornerRadius="4" Background="{DynamicResource Raised}" VerticalAlignment="Center" Padding="6,2">
+              <TextBlock Text="Ctrl+K" FontWeight="Normal" FontSize="11.5" Foreground="{DynamicResource Quiet}"/>
+            </Border>
+          </Grid>
+        </Button>
         <ScrollViewer x:Name="RailScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel x:Name="Navigation">
           <Button x:Name="NavLibrary" Style="{StaticResource Nav}" ToolTip="内容库">
@@ -415,11 +425,13 @@
         <TextBlock x:Name="PageTitle" Text="内容库" FontSize="25" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,24,0"/>
         <Grid Grid.Column="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="4*" MaxWidth="380"/></Grid.ColumnDefinitions>
           <Grid x:Name="InstallBar" Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center">
-          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <Border Grid.ColumnSpan="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1" CornerRadius="7"/>
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Border Grid.ColumnSpan="3" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1" CornerRadius="7"/>
           <TextBox x:Name="Root" Height="38" VerticalAlignment="Center" FontSize="13" MinHeight="36" Padding="29,0,8,0" Foreground="{DynamicResource Quiet}" BorderThickness="0" Background="Transparent" ToolTip="游戏根目录，修改后按 Enter 扫描"/>
           <Ellipse x:Name="Dot" Fill="{DynamicResource Quiet}" Width="7" Height="7" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>
-          <Button x:Name="Browse" Grid.Column="1" Style="{StaticResource Tool}" ToolTip="选择游戏根目录" Foreground="{DynamicResource Quiet}"><Viewbox Width="17" Height="17" VerticalAlignment="Center" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M2,17 V5 Q2,3 4,3 H9 L12,6 H19 Q21,6 21,8 V10 M2,19 L5,10 H23 L20,19 Q19,21 17,21 H4 Q2,21 2,19 Z" StrokeThickness="1.8" Stroke="{Binding Foreground,RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeLineJoin="Round"/></Canvas></Viewbox></Button>
+          <TextBlock x:Name="RootHint" FontSize="13" Text="粘贴游戏路径后按 Enter" IsHitTestVisible="False" Style="{StaticResource Subtle}" Margin="29,0,7,0"/>
+          <Button x:Name="RestoreRoot" Visibility="Collapsed" Grid.Column="1" Style="{StaticResource Tool}" Content="&#xE7A7;" Foreground="{DynamicResource Accent}" ToolTip="返回上次扫描的目录" AutomationProperties.Name="返回上次扫描的目录"/>
+          <Button x:Name="Browse" Grid.Column="2" Style="{StaticResource Tool}" ToolTip="选择游戏根目录" Foreground="{DynamicResource Quiet}"><Viewbox Width="17" Height="17" VerticalAlignment="Center" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M2,17 V5 Q2,3 4,3 H9 L12,6 H19 Q21,6 21,8 V10 M2,19 L5,10 H23 L20,19 Q19,21 17,21 H4 Q2,21 2,19 Z" StrokeThickness="1.8" Stroke="{Binding Foreground,RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeLineJoin="Round"/></Canvas></Viewbox></Button>
         </Grid></Grid>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Grid.Column="2">
           <Button x:Name="Scan" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" Content="开始扫描" ToolTip="重新扫描游戏目录  (F5)" Margin="0,0,10,0" MinWidth="94" Height="38"/>
@@ -451,11 +463,11 @@
             <Grid.ColumnDefinitions>
               <ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <Grid Margin="0,0,10,0" ><TextBox x:Name="Query" Padding="36,4,30,4" ToolTip="搜索名称、工坊 ID、文件或资源路径" MaxLength="256"/><TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{DynamicResource Quiet}" FontSize="14" HorizontalAlignment="Left" Margin="13,0,0,0" IsHitTestVisible="False"/><TextBlock x:Name="Hint" Text="搜索名称、工坊 ID、文件或资源路径" Style="{StaticResource Subtle}" Margin="37,0,8,0" FontSize="13" IsHitTestVisible="False"/><Button x:Name="QueryClear" Visibility="Collapsed" Content="&#xE711;" Style="{StaticResource Tool}" Width="28" MinHeight="26" Height="28" HorizontalAlignment="Right" Margin="0,0,5,0" FontSize="11" ToolTip="清除输入"/></Grid>
+            <Grid Margin="0,0,10,0" ><TextBox x:Name="Query" Padding="36,4,30,4" ToolTip="搜索名称、工坊 ID、文件或资源路径" MaxLength="512"/><TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{DynamicResource Quiet}" FontSize="14" HorizontalAlignment="Left" Margin="13,0,0,0" IsHitTestVisible="False"/><TextBlock x:Name="Hint" Text="搜索名称、工坊 ID、文件或资源路径" Style="{StaticResource Subtle}" Margin="37,0,8,0" FontSize="13" IsHitTestVisible="False"/><Button x:Name="QueryClear" Visibility="Collapsed" Content="&#xE711;" Style="{StaticResource Tool}" Width="28" MinHeight="26" Height="28" HorizontalAlignment="Right" Margin="0,0,5,0" FontSize="11" ToolTip="清除输入"/></Grid>
             <ComboBox x:Name="Scope" Grid.Column="1" Width="175" Margin="0,0,10,0" ToolTip="内容范围"/>
             <ComboBox x:Name="StateFilter" Grid.Column="2" Width="115" Margin="0,0,10,0" ToolTip="按状态筛选"/>
             <ComboBox x:Name="Sort" Grid.Column="3" Width="124" Margin="0,0,6,0" ToolTip="更改排序"/>
-            <Button Grid.Column="4" x:Name="Reset" Style="{StaticResource Tool}" ToolTip="重置搜索、筛选和排序" Content="&#xE777;"/>
+            <Button Grid.Column="4" x:Name="Reset" Style="{StaticResource Tool}" ToolTip="保留分类，清空搜索、状态和排序" AutomationProperties.Name="重置当前分类" Content="&#xE777;"/>
           </Grid>
           <Grid Grid.Row="1" x:Name="LibrarySplit">
             <Grid.ColumnDefinitions><ColumnDefinition Width="55*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="45*"/></Grid.ColumnDefinitions>
@@ -519,7 +531,19 @@
                   <TextBlock Text="选择想用的插件，管理器会检查平台和所需前置。" Style="{StaticResource BodyText}" TextAlignment="Center" MaxWidth="390" Margin="0,0,0,16"/>
                   <Button x:Name="GoInstall" Style="{StaticResource Primary}" Content="去安装插件" HorizontalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock x:Name="Empty" Grid.Row="2" Foreground="{DynamicResource Quiet}" TextWrapping="Wrap" MaxWidth="290" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" Margin="20" Text="确认游戏目录，扫描你的模组和插件"/>
+                <ScrollViewer Grid.Row="2" x:Name="EmptyView" Visibility="Collapsed" Margin="12,0,12,12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Center">
+                  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,10">
+                    <Border Width="55" Height="55" CornerRadius="16" Background="{DynamicResource Raised}" HorizontalAlignment="Center">
+                      <TextBlock x:Name="EmptyGlyph" Style="{StaticResource Icon}" FontSize="23" Text="&#xE721;" Foreground="{DynamicResource Sub}"/>
+                    </Border>
+                    <TextBlock x:Name="EmptyTitle" FontSize="19" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,15,0,7"/>
+                    <TextBlock x:Name="Empty" Foreground="{DynamicResource Sub}" TextWrapping="Wrap" MaxWidth="510" LineHeight="22" TextAlignment="Center"/>
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,14,0,0">
+                      <Button x:Name="EmptyAction" Style="{StaticResource Primary}" Margin="4" MinWidth="104"/>
+                      <Button x:Name="EmptySecond" Margin="4" MinWidth="104"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </ScrollViewer>
               </Grid>
             </Border>
             <Border x:Name="ContentInspect" Style="{StaticResource Card}" Grid.Column="2">
@@ -567,6 +591,7 @@
                       </Border>
                       <StackPanel x:Name="Chapters" Margin="0,0,0,12" Visibility="Collapsed">
                         <DockPanel Margin="0,0,0,4">
+                          <Button x:Name="PlanMap" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="去启动页 →" Foreground="{DynamicResource Info}" Padding="8,0" ToolTipService.ShowOnDisabled="True" Margin="5,0,0,0" Visibility="Collapsed"/>
                           <Button x:Name="CopyMap" DockPanel.Dock="Right" Style="{StaticResource Small}" Foreground="{DynamicResource Positive}" Content="复制命令" ToolTip="复制 map 地图名，不执行命令" Margin="5,0,0,0"/>
                           <TextBlock x:Name="ChapterCount" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" FontSize="14" FontWeight="SemiBold" Margin="0,0,12,0"/>
                           <TextBlock x:Name="ChapterSet" Style="{StaticResource Subtle}" Foreground="{DynamicResource Positive}" Visibility="Collapsed"/>
@@ -624,11 +649,42 @@
                   <Grid Grid.Row="2" x:Name="FilePanel" Visibility="Collapsed" Margin="18,0,18,13">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid Margin="0" ><TextBox x:Name="FileQuery" Padding="36,4,30,4" ToolTip="筛选关联文件与包内资源" MaxLength="256"/><TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{DynamicResource Quiet}" FontSize="14" HorizontalAlignment="Left" Margin="13,0,0,0" IsHitTestVisible="False"/><TextBlock x:Name="FileQueryHint" Text="筛选关联文件与包内资源" Style="{StaticResource Subtle}" Margin="37,0,8,0" FontSize="13" IsHitTestVisible="False"/><Button x:Name="FileQueryClear" Visibility="Collapsed" Content="&#xE711;" Style="{StaticResource Tool}" Width="28" MinHeight="26" Height="28" HorizontalAlignment="Right" Margin="0,0,5,0" FontSize="11" ToolTip="清除输入"/></Grid>
-                    <TextBlock Grid.Row="1" x:Name="FileTotal" Style="{StaticResource Subtle}" Margin="0,11"/>
+                    <DockPanel Grid.Row="1" Margin="0,4">
+                      <StackPanel x:Name="FileActions" Orientation="Horizontal" DockPanel.Dock="Right" Visibility="Collapsed" Margin="5,0,0,0">
+                        <TextBlock x:Name="FileSelection" Style="{StaticResource Subtle}" Foreground="{DynamicResource Accent}" Margin="0,0,4,0" Visibility="Collapsed"/>
+                        <Button x:Name="CopyRelated" Style="{StaticResource Tool}" Content="&#xE8C8;" Height="29" MinHeight="28" Width="30" FontSize="13" IsEnabled="False" ToolTipService.ShowOnDisabled="True" ToolTip="复制选中行，包内资源只复制路径  (Ctrl+C)" AutomationProperties.Name="复制选中行"/>
+                        <Button x:Name="FileMode" Style="{StaticResource Small}" Content="文本视图" Foreground="{DynamicResource Info}" Padding="8,0" ToolTip="在列表中多选复制，或切换到文本视图选择部分文字"/>
+                      </StackPanel>
+                      <TextBlock x:Name="FileTotal" Style="{StaticResource Subtle}" Margin="0,6"/>
+                    </DockPanel>
+                    <ListBox x:Name="RelatedRows" Grid.Row="2" SelectionMode="Extended" Visibility="Collapsed" AutomationProperties.Name="关联文件列表" IsTextSearchEnabled="False" ScrollViewer.CanContentScroll="True">
+                      <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                          <Setter Property="Margin" Value="0"/>
+                          <Setter Property="Padding" Value="5,3"/>
+                          <Setter Property="AutomationProperties.Name" Value="{Binding Caption}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Caption}" Value="">
+                              <Setter Property="Height" Value="5"/>
+                              <Setter Property="Focusable" Value="False"/>
+                              <Setter Property="IsHitTestVisible" Value="False"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </ListBox.ItemContainerStyle>
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <DockPanel>
+                            <TextBlock Text="{Binding SizeText}" DockPanel.Dock="Right" Margin="8,0,6,0" Style="{StaticResource Subtle}" FontSize="12" VerticalAlignment="Top"/>
+                            <TextBlock Text="{Binding PathText}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI" FontSize="13" Foreground="{DynamicResource Sub}" LineHeight="18"/>
+                          </DockPanel>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
                     <TextBox x:Name="Files" Grid.Row="2" Style="{StaticResource Copyable}" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI" TextBlock.LineHeight="21"/>
                     <Button x:Name="ViewInFiles" Style="{StaticResource Ghost}" Grid.Row="3" HorizontalAlignment="Left" Margin="0,4,0,0"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE8B7;" Margin="0,0,8,0"/><TextBlock Text="在游戏文件中查看" VerticalAlignment="Center"/></StackPanel></Button>
                   </Grid>
-                  <Border Grid.Row="3" Padding="17,12,17,14" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource LineSoft}">
+                  <Border x:Name="LibraryActions" Grid.Row="3" Padding="17,12,17,14" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource LineSoft}">
                     <StackPanel>
                       <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -644,6 +700,25 @@
               </Grid>
             </Border>
           </Grid>
+          <Border x:Name="StartPanel" Grid.RowSpan="2" Style="{StaticResource Card}" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Center">
+              <StackPanel Margin="26,24" MaxWidth="550" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border CornerRadius="19" Width="72" Height="72" Background="{DynamicResource Warm}" HorizontalAlignment="Center">
+                  <Viewbox Width="40" Height="40"><Canvas Width="32" Height="32">
+                    <Path Data="M3,24 V7 Q3,5 5,5 H12 L15,8 H26 Q28,8 28,10 V13 M3,24 L6,13 H30 L27,25 Q26,27 24,27 H5 Q3,27 3,24 Z" StrokeThickness="1.75" Stroke="{DynamicResource Accent}" StrokeLineJoin="Round" StrokeStartLineCap="Round"/>
+                    <Path Data="M13,20 L15,22 L20,17" Stroke="{DynamicResource Accent}" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeThickness="1.9"/>
+                  </Canvas></Viewbox>
+                </Border>
+                <TextBlock x:Name="StartTitle" Text="找到你的游戏" TextAlignment="Center" FontWeight="SemiBold" FontSize="23" Margin="0,18,0,7"/>
+                <TextBlock x:Name="StartHint" TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource BodyText}" MaxWidth="465" Text="拖入 Left 4 Dead 2 文件夹或 left4dead2.exe，也可在上方粘贴路径。"/>
+                <WrapPanel x:Name="StartButtons" HorizontalAlignment="Center" Margin="0,18,0,0">
+                  <Button x:Name="StartBrowse" Style="{StaticResource Primary}" Height="40" Padding="18,0" Margin="4" Content="选择游戏目录…"/>
+                  <Button x:Name="StartDetected" Height="40" Margin="4" Content="使用 Steam 目录" Visibility="Collapsed"/>
+                </WrapPanel>
+                <TextBlock x:Name="StartTip" Text="在 Steam 库中右键游戏，选「管理 → 浏览本地文件」即可找到目录。" Foreground="{DynamicResource Quiet}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" LineHeight="20" Margin="0,18,0,0"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
         </Grid>
         <Grid x:Name="DiskPage" Visibility="Collapsed">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -900,7 +975,10 @@
                       </DataTemplate.Triggers>
                     </DataTemplate></ListBox.ItemTemplate>
                   </ListBox>
-                  <TextBlock x:Name="SetupEmpty" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Style="{StaticResource BodyText}" Margin="20"/>
+                  <StackPanel x:Name="SetupNoMatch" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Margin="15">
+                    <TextBlock x:Name="SetupEmpty" TextAlignment="Center" TextWrapping="Wrap" Style="{StaticResource BodyText}" Margin="0,0,0,12"/>
+                    <Button x:Name="ResetSetupSearch" Content="清除插件筛选" HorizontalAlignment="Center"/>
+                  </StackPanel>
                 </Grid>
               </DockPanel>
             </Border>
@@ -1337,6 +1415,22 @@
                       <TextBlock x:Name="RenderIntro" Style="{StaticResource BodyText}" Margin="0,5,0,0" TextWrapping="Wrap" Text="高清模组较多时，建议先试 64 位 D3D9。"/>
                     </StackPanel>
                   </DockPanel>
+                  <Border x:Name="PlannedMap" Visibility="Collapsed" Background="{DynamicResource Base}" Margin="0,13,0,0" Padding="13,9,9,9" CornerRadius="9">
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <Button x:Name="CopyPlan" Style="{StaticResource Small}" Foreground="{DynamicResource Positive}" Content="复制命令" ToolTip="复制 map 地图名，不执行命令"/>
+                        <Button x:Name="BackToMap" Style="{StaticResource Small}" Margin="5,0,3,0" Foreground="{DynamicResource Info}" Content="返回选关"/>
+                        <Button x:Name="DismissPlan" Style="{StaticResource Tool}" Content="&#xE711;" FontSize="12" ToolTip="移除本次选关" AutomationProperties.Name="移除本次选关"/>
+                      </StackPanel>
+                      <StackPanel VerticalAlignment="Center">
+                        <DockPanel>
+                          <TextBlock x:Name="PlanCommand" DockPanel.Dock="Left" Foreground="{DynamicResource Ink}" FontFamily="Consolas" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                          <TextBlock x:Name="PlanTitle" Style="{StaticResource Subtle}" Margin="12,0,0,0" FontSize="13"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Subtle}" Text="在主菜单等附加内容加载完，再把命令粘贴到控制台。" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
                   <StackPanel x:Name="RenderChoices" Margin="0,24,0,0">
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -1635,6 +1729,67 @@
             </Grid>
           </Border>
         </Grid>
+      </Grid>
+    </Grid>
+    <Grid x:Name="QuickLayer" Visibility="Collapsed" Grid.ColumnSpan="2" Panel.ZIndex="20" Background="#93070B11" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+      <Grid x:Name="QuickAnchor" Margin="24" MaxWidth="622" MaxHeight="508">
+      <Border x:Name="QuickCard" VerticalAlignment="Top" Height="508" CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Surface}" ClipToBounds="True">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition Height="36"/><RowDefinition/><RowDefinition Height="42"/></Grid.RowDefinitions>
+          <Grid Margin="18,0,12,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{DynamicResource Accent}" FontSize="20"/>
+            <TextBox x:Name="QuickQuery" Grid.Column="1" Padding="12,6,10,6" FontSize="17" Background="Transparent" BorderThickness="0" MaxLength="512" AutomationProperties.Name="查找功能、地图或插件"/>
+            <TextBlock x:Name="QuickHint" Grid.Column="1" Text="输入功能、关卡、工坊链接或插件名" Foreground="{DynamicResource Quiet}" FontSize="15" IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,5,0" TextTrimming="CharacterEllipsis"/>
+            <Button x:Name="QuickClose" Style="{StaticResource Tool}" Grid.Column="2" Content="&#xE711;" FontSize="13" ToolTip="关闭  (Esc)" AutomationProperties.Name="关闭快速查找"/>
+          </Grid>
+          <Border Grid.Row="1" BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,1,0,0" Padding="22,1,22,0">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Subtle}" FontSize="12" Text="仅搜索本机"/>
+              <TextBlock x:Name="QuickHeading" Style="{StaticResource Subtle}" FontWeight="SemiBold" Foreground="{DynamicResource Sub}" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+          </Border>
+          <ListBox x:Name="QuickList" Grid.Row="2" Margin="10,0,8,8" Background="Transparent" IsTextSearchEnabled="False" IsTabStop="False" AutomationProperties.Name="快速查找结果">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                <Setter Property="Padding" Value="12,6"/>
+                <Setter Property="Height" Value="56"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="AutomationProperties.Name" Value="{Binding Accessible}"/>
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid MinHeight="40" Background="Transparent" ToolTip="{Binding Accessible}">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="27"/></Grid.ColumnDefinitions>
+                  <Border Name="HitTile" Width="34" Height="34" CornerRadius="8" Background="{DynamicResource Raised}" Margin="0,0,13,0">
+                    <TextBlock Name="HitGlyph" Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="17" Foreground="{DynamicResource Sub}"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" Margin="0,2,0,0" FontSize="12"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding Group}" Grid.Column="2" Style="{StaticResource Subtle}" MaxWidth="150" FontSize="12"/>
+                  <TextBlock x:Name="HitGo" Grid.Column="3" Style="{StaticResource Icon}" Text="&#xE72A;" Foreground="{DynamicResource Accent}" FontSize="13" HorizontalAlignment="Right" Visibility="Hidden"/>
+                </Grid>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsSelected,RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                    <Setter TargetName="HitTile" Property="Background" Value="{DynamicResource Gold}"/>
+                    <Setter TargetName="HitGlyph" Property="Foreground" Value="{DynamicResource GoldInk}"/>
+                    <Setter TargetName="HitGo" Property="Visibility" Value="Visible"/>
+                  </DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <Border Grid.Row="3" Padding="21,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource LineSoft}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" FontSize="12" Style="{StaticResource Subtle}" Text="Esc  关闭"/>
+              <TextBlock FontSize="12" Style="{StaticResource Subtle}" Text="↑ ↓  选择        Enter  前往"/>
+            </DockPanel>
+          </Border>
+        </Grid>
+      </Border>
       </Grid>
     </Grid>
   </Grid>

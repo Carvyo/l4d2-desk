@@ -84,6 +84,9 @@ namespace L4D2Desk
         }
         private void Shortcuts(object sender,KeyEventArgs e)
         {
+            if(QuickKeys(e)){e.Handled=true;return;}
+            if(QuickActive)return;
+            if(ViewKeys(e)){e.Handled=true;return;}
             if(e.Key==Key.F1){e.Handled=true;if(!e.IsRepeat)Help();return;}
             var ctrl=Keyboard.Modifiers==ModifierKeys.Control;
             if(page=="Install" && Get<StackPanel>("PackagePanel").IsVisible && e.Key==Key.Escape && work==null)
@@ -158,14 +161,13 @@ namespace L4D2Desk
             activeNav=Button("Nav"+selected);
             if(extra.Children.Contains(activeNav)&&extra.Visibility!=Visibility.Visible)ShowExtra(true);
             KeepNavVisible();
-            Button("ImportFolder").Visibility=Button("Import").Visibility=Show(page=="Library");
+            Button("ImportFolder").Visibility=Button("Import").Visibility=Show(page=="Library" && data!=null);
             Text("PageTitle").Text=page=="Library" && reviewPicks?Ui.T("已选项目"):page=="Library" && selected!="Library"?Text("Label"+selected).Text:ToolNames[Array.IndexOf(PageNames,page)];
         }
-        private void LibraryMode(int index,bool resetOrder=false)
+        private void LibraryMode(int index)
         {
-            EndPickedView();changing=true;query.Clear();fileQuery.Clear();scope.SelectedIndex=index;Box("StateFilter").SelectedIndex=0;
-            if(resetOrder)Box("Sort").SelectedIndex=0;
-            changing=false;debounce.Stop();OpenPage("Library");Filter();
+            EndPickedView();RememberLibrary();
+            SwitchLibrary(index,null);
         }
         internal void OpenPage(string value)
         {
@@ -219,17 +221,21 @@ namespace L4D2Desk
             bool slim=width<1110, small=width<1010, shortWindow=Window.ActualHeight<720;
             // Leave room for native window chrome even with display scaling.
             double height=Math.Min(Window.ActualHeight-34,((Grid)Window.Content).ActualHeight>0?((Grid)Window.Content).ActualHeight:Window.ActualHeight-38);
+            Text("QuickLabel").Visibility=Get<Border>("QuickKeys").Visibility=Show(!slim);
+            Button("QuickOpen").Height=shortWindow?35:37;
+            Button("QuickOpen").Margin=new Thickness(1,0,1,shortWindow?5:9);
+            Button("QuickOpen").Padding=slim?new Thickness(16,0,0,0):new Thickness(10,0,8,0);
             Get<StackPanel>("RailFooter").Margin=shortWindow?new Thickness(0,3,0,6):new Thickness(0,10,0,17);
             Button("Launch").MinHeight=shortWindow?34:42;
             Get<Border>("IdentityCard").Padding=shortWindow?new Thickness(13,7,12,8):new Thickness(17,13,15,14);
             foreach(DockPanel row in Get<StackPanel>("MyIdRows").Children)row.Height=shortWindow?26:32;
-            ((Grid)Window.Content).ColumnDefinitions[0].Width=new GridLength(slim?75:Ui.English?224:204);
+            ((Grid)Window.Content).ColumnDefinitions[0].Width=new GridLength(slim?83:Ui.English?224:204);
             Get<StackPanel>("Brand").Visibility=Text("Version").Visibility=Text("LaunchLabel").Visibility=Show(!slim);
             Text("FolderLabel").Visibility=Show(!small);
             Get<StackPanel>("RailTools").Orientation=slim?Orientation.Vertical:Orientation.Horizontal;
             Button("SwitchLanguage").Content=Ui.English?"中文":slim||width<1240?"EN":"English";
             Get<Grid>("Identity").Height=shortWindow?55:87;
-            Get<StackPanel>("BrandRow").Margin=slim?new Thickness(4,0,0,0):new Thickness(7,0,0,0);
+            Get<StackPanel>("BrandRow").Margin=slim?new Thickness(8,0,0,0):new Thickness(7,0,0,0);
             Get<Border>("NavDivider").Margin=new Thickness(9,shortWindow?5:14,9,shortWindow?5:14);
             Get<Grid>("MainArea").Margin=new Thickness(small?15:width<1240?20:26,0,small?15:width<1240?20:26,0);
             Get<Grid>("MainArea").RowDefinitions[0].Height=new GridLength(shortWindow?64:86);
@@ -248,11 +254,12 @@ namespace L4D2Desk
             Get<Grid>("LibrarySplit").ColumnDefinitions[2].Width=new GridLength(small?52:width<1240?48:45,GridUnitType.Star);
             bool open=Get<StackPanel>("NavExtra").Visibility==Visibility.Visible;
             int shown=Categories.Count+1-(open?0:Get<StackPanel>("NavExtra").Children.Count);
-            double rowHeight=Math.Floor((height-(shortWindow?174:268))/shown);
+            double rowHeight=Math.Floor((height-(shortWindow?214:314))/shown);
             foreach(var key in Categories.Keys.Concat(new[]{"More"}))
             {
                 var button=Button("Nav"+key);
-                button.Padding=slim?new Thickness(13,0,0,0):new Thickness(12,0,10,0);
+                button.HorizontalContentAlignment=slim?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
+                button.Padding=slim?new Thickness(2,0,0,0):new Thickness(12,0,10,0);
                 button.Margin=shortWindow||open?new Thickness(0):new Thickness(0,1,0,1);
                 button.MinHeight=Math.Max(open?28:31,Math.Min(42,rowHeight));
                 Text("Label"+key).Visibility=Show(!slim);
@@ -302,7 +309,7 @@ namespace L4D2Desk
                 Attempt(()=>Process.Start(new ProcessStartInfo("steam://rungameid/550"){UseShellExecute=true}));
             };
             foreach(var pair in Categories)Button("Nav"+pair.Key).Click+=delegate {
-                if(pair.Value>=0)LibraryMode(pair.Value);
+                if(pair.Value>=0)VisitCategory(pair.Value);
                 else OpenPage(pair.Key);
             };
             Button("Reveal").Click+=delegate {if(Selected!=null)RevealGame(Selected.Path);};
@@ -328,6 +335,7 @@ namespace L4D2Desk
                 string cmd=MapCommand((levels.SelectedItem as ChapterChoice)?.Id);
                 Button("CopyMap").IsEnabled=cmd!=null;
                 Button("CopyMap").ToolTip=cmd;
+                UpdatePlanButton();
             };
             levels.PreviewKeyDown+=delegate(object sender,KeyEventArgs e) {
                 if (e.Key!=Key.C || Keyboard.Modifiers!=ModifierKeys.Control) return;
@@ -385,7 +393,7 @@ namespace L4D2Desk
             var choices=entry.ChaptersShown.Length==0 && entry.PackInfo==null ? ChapterChoice.Build(entry) : entry.ChaptersShown;
             levels.ItemsSource=choices;
             int target=0;
-            string[] terms=query.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
+            string[] terms=SearchTerms(query.Text);
             if (terms.Length!=0 && choices.Length>1)
             {
                 var matches=choices.Select(x=>x.Score(terms)).ToArray();
@@ -408,6 +416,7 @@ namespace L4D2Desk
             Text("ChapterNote").Visibility=Show(total>choices.Length);
             Get<StackPanel>("Chapters").Visibility=Show(choices.Length>0 || (entry.PackInfo!=null && total>0));
             Button("CopyMap").Visibility=Show(choices.Length>0);
+            UpdatePlanButton();
             if (choices.Length==0)
             {
                 Button("CopyMap").IsEnabled=false;
@@ -436,6 +445,8 @@ namespace L4D2Desk
         void UpdateTools()
         {
             bool any=data!=null;
+            Button("QuickOpen").IsEnabled=Ready;
+            if(!Ready)CloseQuick(false);
             Get<StackPanel>("Navigation").IsEnabled=any && !managing;
             Get<ProgressBar>("Working").Visibility=Show(work!=null);
             UpdateStockLaunch();

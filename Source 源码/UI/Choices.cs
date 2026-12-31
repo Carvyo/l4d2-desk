@@ -81,12 +81,21 @@ namespace L4D2Desk
             };
         }
         bool reviewPicks;
-        string previousQuery="";
+        LibraryView beforeReview;
         void EndPickedView()
         {
             if(!reviewPicks)return;
             reviewPicks=false;
-            query.Text=previousQuery;debounce.Stop();
+            pendingView=beforeReview;beforeReview=null;
+            bool wasChanging=changing;
+            changing=true;
+            try
+            {
+                query.Text=pendingView?.Query??"";
+                if(pendingView!=null)Box("Sort").SelectedIndex=pendingView.Sort;
+                debounce.Stop();
+            }
+            finally{changing=wasChanging;}
             scope.Visibility=Box("StateFilter").Visibility=Visibility.Visible;
         }
         void TogglePickedView()
@@ -96,7 +105,7 @@ namespace L4D2Desk
             else
             {
                 if(!Picked().Any())return;
-                reviewPicks=true;previousQuery=query.Text;
+                beforeReview=CaptureView();reviewPicks=true;
                 query.Clear();debounce.Stop();
                 scope.Visibility=Box("StateFilter").Visibility=Visibility.Collapsed;
             }

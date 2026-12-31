@@ -144,7 +144,9 @@ namespace L4D2Desk
             ui.Get<Button>("FilesTab").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(ui.Get<TextBox>("Files").Text.Contains("241090600.vpk"),"linked files tab");
             ui.Get<Button>("Reset").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Check(list.Items.Count==r.Items.Count,"reset filters");
+            Check(filter.SelectedIndex==3 && list.Items.Count==40 && query.Text=="","reset filters within Workshop");
+            ui.Get<Button>("NavLibrary").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(filter.SelectedIndex==0 && list.Items.Count==r.Items.Count,"return to all content");
             ui.Window.UpdateLayout();
         }
         [STAThread]

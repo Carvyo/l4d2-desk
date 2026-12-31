@@ -77,13 +77,13 @@ namespace L4D2Desk
 
     internal static class DeskIndex
     {
+        static readonly string[] SizeUnits={"B","KB","MB","GB","TB"};
         internal static string Size(long value)
         {
-            string[] units = {"B","KB","MB","GB","TB"};
             double n = Math.Max(0,value);
             int i = 0;
-            while (n >= 1024 && i < units.Length-1) {n /= 1024; i++;}
-            return n.ToString(i == 0 || n >= 100 ? "0" : "0.#", CultureInfo.InvariantCulture) + " " + units[i];
+            while (n >= 1024 && i < SizeUnits.Length-1) {n /= 1024; i++;}
+            return n.ToString(i == 0 || n >= 100 ? "0" : "0.#", CultureInfo.InvariantCulture) + " " + SizeUnits[i];
         }
         internal static bool Game(string path)
         {

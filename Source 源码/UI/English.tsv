@@ -3363,3 +3363,97 @@ admin-flatfile.smx 已停用，本机管理员名单不会由它加载。请先�
 同一张贴图在每次清理后首次再次用于绘制时计一次。	A texture counts once when drawn again after each eviction.
 本局复用着色器 {0:N0} 次。	Shaders reused this session — {0:N0}.
 贴图首次写入 {0:N0} 次，累计省去 {1:N1} MiB 回读。	Skipped {1:N1} MiB of readback across {0:N0} first writes to new texture levels.
+
+# Navigation and library
+64 位外置渲染、尸潮与性能记录	64-bit rendering, hordes and frame times
+Esc  关闭	Esc  Close
+↑ ↓  选择        Enter  前往	↑ ↓  Select        Enter  Open
+仅搜索本机	On this PC
+使用 Steam 目录	Use Steam folder
+保存或切换一整套玩法	Save a setup or switch presets
+保留分类，清空搜索、状态和排序	Reset search, status and sort within this category
+关闭  (Esc)	Close (Esc)
+关闭快速查找	Close quick find
+前 40 项，输入更多字词可缩小范围	First 40 matches · Type more to narrow the list
+功能	Page
+包含备注、作者和包内资源路径	Include notes, authors and paths inside packages
+匹配结果	Matches
+可以单独清除搜索词或状态，也可以重置当前分类。	Try clearing the search or status filter. You can also reset this category.
+在 Steam 库中右键游戏，选「管理 → 浏览本地文件」即可找到目录。	In your Steam library, right-click the game and choose Manage → Browse local files.
+在全部内容中搜索	Search all content
+在内容库中深入搜索	Search the entire library
+在插件安装中选择一个包或整套插件库，先检查前置，再预览安装。	Choose a package or a library in Install plugins. Check dependencies before you preview the installation.
+拖入 Left 4 Dead 2 文件夹或 left4dead2.exe，也可在上方粘贴路径。	Drop your Left 4 Dead 2 folder or left4dead2.exe here, or paste the path above.
+已选内容里没有匹配项	No matches in your selection
+当前筛选没有结果	No items match these filters
+快速前往	Jump to
+快速查找	Quick find
+快速查找功能、关卡和本地内容  (Ctrl+K)	Find a page, chapter or local item (Ctrl+K)
+快速查找结果	Quick find results
+找到你的游戏	Locate your game
+拖入地图 VPK，或在工坊同步完成后重新扫描。	Drop a map VPK here, or rescan after the Workshop finishes syncing.
+拖入本地模组或插件，确认预览后再安装。工坊同步完成后可按 F5 重新扫描。	Drop a mod or plugin here to preview it before installing. Press F5 after the Workshop finishes syncing.
+按名称或工坊 ID 查找	Find an item by name or Workshop ID
+搜索并编辑玩法参数	Find and edit gameplay settings
+本机 UID、权限与管理员菜单	Local ID, permissions and admin menu
+查找功能、地图或插件	Find a page, map or plugin
+查找常规和停用目录里的 SMX	Find SMX files in active and disabled folders
+查看冲突、缺失文件和建议	Review conflicts, missing files and suggestions
+查看手动导入的记录	Review previous manual imports
+查看标星的模组和插件	Browse starred mods and plugins
+查看模组、导入或批量管理	Browse, import or manage mods in batches
+查看还原点，核对恢复范围	Review restore points and affected files
+核对 JSGME 包和已安装文件	Compare JSGME packages with installed files
+检查插件平台与所需前置	Check the plugin platform and dependencies
+正在整理内容库	Building your library
+正在读取本地模组、地图和插件。可随时取消扫描。	Reading local mods, maps and plugins. You can cancel this scan.
+没有直接匹配项	No direct matches
+浏览内容库	Browse library
+浏览目录、搜索文件和重复项	Browse folders and find files or duplicates
+清空搜索	Clear search
+清空搜索会显示所有已选组，勾选会保留。	Clear the search to see all selected groups. Your selections will stay checked.
+清除插件筛选	Clear plugin filters
+清除状态筛选	Clear status filter
+粘贴游戏路径后按 Enter	Paste the game path and press Enter
+试试其他分类，或查看本次扫描记录。	Try a different category or check the scan log.
+该分类没有内容	This category is empty
+请先选择游戏目录	Select the game folder first
+请等待 Steam 同步工坊内容，完成后按 F5 重新扫描。	Wait for Steam to sync Workshop items, then press F5 to rescan.
+输入功能、关卡、工坊链接或插件名	Find a page, chapter, Workshop link or plugin
+返回上次扫描的目录	Use the last scanned folder
+还没有手动导入记录	No manual imports yet
+还没有收藏	No favorites yet
+还没有第三方地图	No custom maps yet
+这里还没有内容	No content yet
+这里还没有插件	No plugins here yet
+追踪插件写入的文件	Track files created by plugins
+选择关卡，复制地图命令	Choose a chapter and copy its map command
+选择游戏目录…	Choose game folder…
+重置当前分类	Reset this category
+需要包含 left4dead2.exe 的游戏文件夹。扫描后，再把模组或插件拖到这里。	Choose the folder containing left4dead2.exe. Once scanned, you can drop mods or plugins here.
+
+# Chapter handoff
+去启动页 →	Launcher →
+在主菜单等附加内容加载完，再把命令粘贴到控制台。	Wait for add-ons to load at the main menu, then paste this into the console.
+把关卡命令带到启动页，启动位置设为游戏主菜单。不会自动启动或执行命令。	Show the map command in the launcher and select Main menu. This will not start the game or run the command.
+移除本次选关	Clear this chapter
+请先启用地图并补齐、启用它的所有分包。	Install any missing parts and enable the map and all its parts first.
+请等待扫描、游戏或还原结束，再去启动页。	Wait for the scan, game or restore to finish before going to the launcher.
+返回选关	Chapters
+
+# Related files
+正在筛选关联文件…	Filtering related files…
+
+# Plugin filter
+清除左侧筛选后，选择插件查看所需前置和安装位置。	Clear the filters on the left, then select a plugin to see its dependencies and installation path.
+
+# File selection
+关联文件列表	Related files list
+列表视图	List view
+在列表中多选复制，或切换到文本视图选择部分文字	Select multiple rows to copy, or use Text view to select part of a line.
+复制选中行	Copy selected rows
+复制选中行，包内资源只复制路径  (Ctrl+C)	Copy selected rows. For files inside a package, copy just the paths (Ctrl+C).
+文本视图	Text view
+
+# Selected rows
+选中 {0} 行	{0} selected
