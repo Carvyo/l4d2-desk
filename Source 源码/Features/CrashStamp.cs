@@ -27,13 +27,42 @@ namespace L4D2Desk
                 Ui.T("线程栈耗尽。需核对崩溃模块和复现条件，默认栈扩容不一定适用。")):
             Ui.T("异常位置不能单独确定根因。");
         internal string Location=>Module.Length==0?Ui.T("模块未识别"):Module+" + 0x"+Offset.ToString("X",CultureInfo.InvariantCulture);
-        internal string Cause=>StackOverflow?Ui.T("线程栈溢出"):Code!=0xC0000005?Ui.T("异常 0x")+Code.ToString("X8",CultureInfo.InvariantCulture):
+        internal static string Status(uint code)
+        {
+            // NTSTATUS values identify a failure category, not the responsible add-on.
+            switch(code)
+            {
+                case 0xC0000005:return Ui.T("访问异常");
+                case 0xC00000FD:return Ui.T("线程栈溢出");
+                case 0xC0000017:return Ui.T("内存分配失败");
+                case 0xC000001D:return Ui.T("非法指令");
+                case 0xC000007B:return Ui.T("程序或组件格式不兼容");
+                case 0xC0000094:return Ui.T("整数除零");
+                case 0xC0000135:return Ui.T("找不到所需的动态链接库");
+                case 0xC0000139:return Ui.T("找不到所需的函数入口");
+                case 0xC0000142:return Ui.T("动态链接库初始化失败");
+                case 0xC0000374:return Ui.T("检测到堆损坏");
+                case 0xC000013A:return Ui.T("进程被中止");
+                default:return "";
+            }
+        }
+        internal string Cause=>Code!=0xC0000005?(Status(Code)!=""?Status(Code):Ui.T("异常 0x")+Code.ToString("X8",CultureInfo.InvariantCulture)):
             NullRead?Ui.T("读取空地址"):Access==0?Ui.T("读取异常"):Access==1?Ui.T("写入异常"):Access==8?Ui.T("执行异常"):Ui.T("访问异常");
         internal string Display=>Utc.ToLocalTime().ToString("MM/dd  HH:mm:ss",CultureInfo.InvariantCulture)+"    "+Location+"    ·    "+Cause;
         internal bool SameAs(CrashStamp x)=>x!=null && Module.Length!=0 && Module==x.Module && Code==x.Code && Offset==x.Offset && Access==x.Access && NullRead==x.NullRead;
         static readonly string[] Names={"left4dead2.exe","client.dll","engine.dll","server.dll","tier0.dll","d3d9.dll","shaderapidx9.dll","shaderapivk.dll",
             "dxvk_d3d9.dll","studiorender.dll","materialsystem.dll","ntdll.dll","kernelbase.dll","vstdlib.dll","vphysics.dll","launcher.dll",
             "nvd3dum.dll","atidxx32.dll","igdumdim32.dll","gameoverlayrenderer.dll"};
+        internal bool KnownLocation=>Module==""?Offset==0:Names.Contains(Module);
+        // A session can last hours. Link an exception to exit only if the process
+        // matches and the dump is close to exit. Dump timestamps have 1 s precision.
+        internal bool ValidFor(Flight f)=>Code!=0&&Pid>0&&Pid==f.Pid&&Utc-f.Start>=TimeSpan.FromSeconds(-1)&&
+            Utc-f.End>=TimeSpan.FromSeconds(f.Exit==0?-5:-60)&&Utc-f.End<=TimeSpan.FromSeconds(3);
+        internal static CrashStamp AtExit(IEnumerable<CrashStamp> rows,Flight f)
+        {
+            var matches=rows.Where(x=>x.ValidFor(f)).Take(2).ToArray();
+            return matches.Length==1?matches[0]:null;
+        }
         static void Seek(BinaryReader input, long position,long length)
         {
             var stream=input.BaseStream;
@@ -50,15 +79,17 @@ namespace L4D2Desk
                 uint count=r.ReadUInt32(),table=r.ReadUInt32();
                 r.ReadUInt32();
                 var result=new CrashStamp { Utc=DateTimeOffset.FromUnixTimeSeconds(r.ReadUInt32()).UtcDateTime };
-                if(count<2 || count>256)return null;
+                if(count<2 || count>256 || table<32)return null;
                 Seek(r,table,count*12L);
                 long exc=0,images=0,pid=0,bytes=0;
                 for(int i=0;i<count;i++)
                 {
                     var type=r.ReadUInt32();var len=r.ReadUInt32();var start=r.ReadUInt32();
-                    if(type==6&&len>=56)exc=start;
-                    if(type==4&&len>=4){images=start;bytes=len;}
-                    if(type==15&&len>=12)pid=start;
+                    if(type!=6&&type!=4&&type!=15)continue;
+                    if(start<32||(long)start+len>stream.Length)return null;
+                    if(type==6){if(exc!=0||len<56)return null;exc=start;}
+                    if(type==4){if(images!=0||len<4)return null;images=start;bytes=len;}
+                    if(type==15){if(pid!=0||len<12)return null;pid=start;}
                 }
                 if(exc<32||images<32)return null;
                 if(pid>=32)
@@ -94,7 +125,8 @@ namespace L4D2Desk
                 return result;
             }
         }
-        internal static CrashStamp[] Recent(string root)
+        internal static CrashStamp[] Recent(string root)=>ReadSince(root,null);
+        internal static CrashStamp[] ReadSince(string root,DateTime? since)
         {
             var rows=new List<CrashStamp>();
             Dir(root);
@@ -105,6 +137,7 @@ namespace L4D2Desk
             {
                 try
                 {
+                    if(since.HasValue&&File.GetLastWriteTimeUtc(path)-since.Value<TimeSpan.FromSeconds(-1))continue;
                     Regular(path);
                     using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
                     {
@@ -116,7 +149,5 @@ namespace L4D2Desk
             }
             return rows.OrderByDescending(x=>x.Utc).ToArray();
         }
-        internal static CrashStamp Match(IEnumerable<CrashStamp> stamps, int pid,DateTime start,DateTime end)=>
-            stamps.FirstOrDefault(x=>pid>0&&pid==x.Pid&&x.Utc-start>=TimeSpan.FromSeconds(-2)&&x.Utc-end<=TimeSpan.FromSeconds(3));
     }
 }

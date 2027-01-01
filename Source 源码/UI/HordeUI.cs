@@ -13,11 +13,13 @@ namespace L4D2Desk
         int pulsePid,pulseStep;
         DateTime pulseChanged;
 
-        bool ConfirmLaunch(bool stock,HordePlan plan,bool hotel,bool quick,string archive,bool crowd,out int limit,out bool warmup)
+        bool ConfirmLaunch(bool stock,HordePlan plan,bool hotel,bool quick,string archive,bool crowd,out int limit,out bool warmup,out bool materials)
         {
             var dialog=LaunchReview(stock,plan,hotel,quick,archive!=null,crowd);
             var option=LogicalTreeHelper.FindLogicalNode(dialog,"LaunchWarmup") as CheckBox;
+            var lookup=LogicalTreeHelper.FindLogicalNode(dialog,"LaunchMaterials") as CheckBox;
             bool approved=dialog.ShowDialog()==true;
+            materials=approved&&lookup?.IsChecked==true;
             warmup=approved&&option?.IsChecked==true;
             limit=approved&&plan==null&&dialog.Tag is int?(int)dialog.Tag:0;
             return approved;
@@ -72,23 +74,26 @@ namespace L4D2Desk
                 };
                 list.Children.Add(block);
             }
-            if(!stock&&!vulkan&&!UseTexture)
-            {
+            Action<string,string,string,bool> option=(name,title,hint,selected)=>{
                 var content=new StackPanel();
-                content.Children.Add(MetricText(Ui.T("场景预热   ·   仅本局"),"Ink",14,true));
-                var detail=ReviewText(Ui.T("加载时准备贴图和模型，换图时减少重复上传。可能多占内存和显存。"),"Sub",12.5);
-                detail.Name="LaunchWarmDetail";
+                content.Children.Add(MetricText(title,"Ink",14,true));
+                var detail=ReviewText(hint,"Sub",12.5);
+                detail.Name=name=="LaunchWarmup"?"LaunchWarmDetail":"LaunchMaterialsDetail";
                 detail.Margin=new Thickness(0,3,0,0);
                 content.Children.Add(detail);
-                var toggle=new CheckBox{Name="LaunchWarmup",IsChecked=false,Content=content,
+                var toggle=new CheckBox{Name=name,IsChecked=selected,Content=content,
                     VerticalContentAlignment=VerticalAlignment.Center,HorizontalContentAlignment=HorizontalAlignment.Stretch};
-                AutomationProperties.SetName(toggle,Ui.T("场景预热   ·   仅本局"));
+                AutomationProperties.SetName(toggle,title);
                 AutomationProperties.SetHelpText(toggle,detail.Text);
                 var band=MetricBand(toggle,"Base");
                 band.Margin=new Thickness(0,9,0,0);
                 band.Padding=new Thickness(13,9,13,9);
                 list.Children.Add(band);
-            }
+            };
+            if(!stock)
+                option("LaunchMaterials",Ui.T("材质查找优化"),Ui.T("减少换图时的感染者材质查找。启动时在 addons 生成临时包，跳过冲突，退出后自动清理。"),true);
+            if(!stock&&!vulkan&&!UseTexture)
+                option("LaunchWarmup",Ui.T("场景预热   ·   仅本局"),Ui.T("加载时准备贴图和模型，换图时减少重复上传。可能多占内存和显存。"),false);
             Action<string,string> row=(title,text)=>{
                 var label=MetricText(title,"Ink",14,true);label.Margin=new Thickness(0,12,0,4);list.Children.Add(label);
                 list.Children.Add(ReviewText(text,"Sub",13));

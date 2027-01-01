@@ -55,6 +55,31 @@ namespace L4D2Desk
             string scratch=Path.Combine(Environment.CurrentDirectory,"Scratch 临时")+"\\";
             if(!Library.Plain(parent)||!Path.GetFullPath(parent).StartsWith(scratch,StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Volume tests require a scratch directory");
+            Directory.CreateDirectory(parent);
+            var wordTest=Path.Combine(parent,"vpk-word-"+Guid.NewGuid().ToString("N")+".vpk");
+            void WriteWord(int length,bool complete)
+            {
+                using(var b=new BinaryWriter(File.Create(wordTest)))
+                {
+                    b.Write(0x55aa1234u);b.Write(1);b.Write(length+(complete?3:0));
+                    b.Write(Enumerable.Repeat((byte)'A',length).ToArray());
+                    if(complete)b.Write(new byte[3]);
+                }
+            }
+            WriteWord(2048,true);
+            check(Vpk.Read(wordTest,CancellationToken.None).Assets==0,"accept longest complete directory word");
+            foreach(bool complete in new[]{true,false})
+            {
+                WriteWord(complete?2049:24,complete);bool rejected=false;
+                try{Vpk.Read(wordTest,CancellationToken.None);}catch(InvalidDataException){rejected=true;}
+                check(rejected,"reject long or incomplete directory words");
+            }
+            foreach(var encoding in new[]{Encoding.UTF8,Encoding.Unicode,Encoding.BigEndianUnicode,Encoding.GetEncoding(936)})
+            {
+                var word=encoding.GetPreamble().Concat(encoding.GetBytes("测试")).ToArray();
+                var tree=new byte[]{7,0,33}.Concat(word).Concat(new byte[]{0,29}).ToArray();
+                check(Library.DecodeRange(tree,3,word.Length)=="测试","directory slice decoding preserves text and boundaries");
+            }
             foreach(int version in new[]{1,2})
             foreach(bool zip in new[]{false,true})
             {

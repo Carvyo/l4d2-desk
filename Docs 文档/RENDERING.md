@@ -29,6 +29,58 @@ DXVK 原包的预期 SHA-256 为 `18798917339C189A6B310F7F72A52FB85BBFFC3B2C947B
 2. 如需下次沿用，勾选「记住选择」。Desk 按游戏目录分别保存渲染方式、大尸潮增强和高清纹理按需加载。取消勾选即可清除这三项偏好。启动位置、刷怪和压测计划不会保存，每次启动仍需确认。
 3. 平常游玩时，核对启动位置后点「启动游戏」。需要增加感染者时，请另开「尸潮控制」。这些方案仅供本机单人战役，720 和 780 档需先核实本局增强已生效，才会部署脚本。
 
+## 开发版 · 换图时如何释放旧贴图
+
+选择「64 位 D3D9」，关闭「高清纹理按需加载」，在启动确认中勾选「场景预热」即可试用。此选项默认关闭，只对本局生效。要做对照，下一局保持地图、MOD、画质、帧率上限和功耗限制一致，取消「场景预热」。这个开关还控制其他预热功能，单独确认本次改动的收益需要两个版本都开启预热。
+
+当游戏清理资源后又集中释放贴图时，渲染器可以把最后一次释放放在两批命令的间隙执行。游戏里的旧句柄立即失效。渲染器只短暂保留已有贴图的引用，每处理一张都重新检查游戏命令。这个步骤不复制贴图，也不把旧内容交给新贴图。
+
+- 仅处理符合条件的托管二维贴图。每次清理后限定在随后 64 帧内的一批操作。每批最多 384 张，单张按带行对齐的图像数据估算不超过 16 MiB。
+- 同时检查显存预算、可用物理内存和可用提交量。暂留数据最多按 448 MiB 估算，另受显存余量和两种可用内存各自的十二分之一限制。无法确认预算就沿用正常释放。实际内存和显存占用取决于驱动。
+- 空闲时逐张释放。绘制连续时，按贴图大小和数量估算工作量，尽量分到随后 4 帧。暂留达到 64 张时，提高单次释放在估算中的权重，避免小贴图集中到同一帧。权重按这批最初暂留的数量确定，后续只扣除已完成的工作。它只影响释放顺序中的分帧位置，显存与内存上限不变。每帧只补足还没释放的份额，同一帧内多次提交不会重复扣除。经过 4 帧或 250 毫秒后，在下一批命令开始前清空剩余引用。设备重置、显存查询、再次清理和退出也会清空。创建资源遇到内存不足时，先释放暂留资源和可回收的副本，再尝试一次。
+- 此处只处理换图后段。在渲染器收到释放命令之前，游戏还会准备模型和材质。第一次显示 HUD 也有独立耗时。请同时观察目标帧和随后几十帧，避免把延迟转移当成提速。
+
+### Development build · Texture release on map changes
+
+On **64-bit D3D9**, leave **HD textures on demand** off and check **Scene warmup** for one launch. Game handles expire at the original release. The renderer may hold an extra reference to an existing managed texture until the next idle slot. One burst per eviction can qualify, with at most 384 images and an estimated 448 MiB subject to available memory. An unsupported adapter or missing budget leaves the usual path in place. During continuous drawing, the renderer allows up to four frames to finish the batch. For batches of at least 64 textures, it assigns more weight to each release when dividing up the work. This weight stays fixed as idle periods drain the batch. It does not affect the memory limit. After four frames or 250 ms, the next batch drains any remaining references. Resets, memory queries and shutdown also drain the queue. Material processing and the first HUD update can still cause a hitch. Keep the map, mods, graphics settings, frame cap and power limits the same when comparing runs. Check the surrounding frames as well as the time spent waiting for resources.
+
+<a id="exit-diagnosis"></a>
+## 0.15.9 · 游戏突然退出后
+
+1. 等管理器完成还原，打开「启动与渲染 → 稳定性记录」，选择出问题的那一局。看到待还原提示时，先处理临时文件。
+2. 有匹配的游戏转储时，先看异常类型、模块和相对偏移。多次在同一位置出错，适合用同一张地图、视角和尸潮规模复测。这个位置只能说明异常在哪发生。
+3. 没有转储时，核对退出码、渲染器状态与最后的读数。超时仅表示等待应答超时。未知退出码、手动结束和未完整采样都不能单独证明崩溃。出现图形错误可用另一后端或原版对照复测。
+4. 点击「复制诊断」后先检查内容，再决定是否分享。若用「Steam 启动」，请直接查看「游戏转储文件」并复制转储摘要。管理器没有跟踪 Steam 会话，可能没有采样和退出码。
+
+每个游戏目录保留最近 18 局。已有的稳定性记录格式不变，附加线索保存在同目录的 `stability.exits`。只读取最近至多 24 份符合命名规则的游戏转储的必要元数据。仅在进程号与退出时间匹配且结果唯一时自动关联。没有识别到模块时不会保存完整路径。原始转储留在原处，Desk 不上传诊断或转储。
+
+管理器自身遇到未处理的托管异常时，尝试在 `L4D2Desk-Data\manager-error.txt` 保存最近一次摘要。这里仅记录版本、时间、阶段、异常类型、错误码与程序内位置。系统强制终止、不可写目录或严重运行时故障可能无法留下记录。
+
+<a id="exit-diagnosis-en"></a>
+### Reading and sharing a diagnosis
+
+Open **Launch & render → Stability log** after recovery. Select a run and use **Copy diagnosis**. Only a unique match near exit with the same process ID links a dump to the run. A module and offset describe where the exception surfaced. Check for a repeat on the same map before attributing it to a mod. Compare the other backend or Stock baseline for renderer warnings. A timeout, a nonzero code or missing samples alone cannot establish what crashed.
+
+For Steam launches, look under **Game dump files** and choose **Copy dump summary**. Desk reads the necessary metadata from up to 24 recent local game dumps and keeps extra clues for the latest 18 monitored runs in `stability.exits`. It never uploads or copies a dump. Review the summary before sharing. The last unhandled managed failure of Desk itself can leave a separate `L4D2Desk-Data\manager-error.txt` containing the app version, time, stage, exception type, code and application method.
+
+<a id="material-lookup"></a>
+## 0.15.8 · 材质查找优化
+
+在「启动与渲染」选择 64 位 D3D9 或 64 位 Vulkan，点启动，保留默认勾选的「材质查找优化」。不用额外下载或把文件放进工坊目录。若要单独比较，下一局在确认框里取消勾选并保持路线、地图、MOD 与帧率上限不变。这个选项与「场景预热」相互独立，不影响 Steam 启动和原版对照。
+
+- **启动前**　管理器检查游戏的搜索顺序、资源包、散装资源和地图内嵌文件，解析模型声明的材质查找目录。只为原版普通感染者模型中缺失的首选路径创建引用，已知的查找链须指向同一份原版材质。冲突、去向不明和用户替换的资源跳过。无法可靠读取资源表、检查超时或没有可用条目时，本局不挂临时包。
+- **游戏内**　游戏通过常规模组入口发现 `left4dead2/addons/desk_materials_<随机标识>.vpk`。包内有说明和引用，原版材质、地图及 MOD 保持原样。正在游戏中时请不要手动编辑这个包、启停或安装模组。界面显示本局的引用数量。数量不等于节省的查找次数，实际加载仍受游戏设置和地图影响。
+- **退出后**　守护进程核对临时包内容，移除本局文件，并从当前 `addonlist.txt` 中移除该条记录，保留其他勾选、顺序和注释。若发生中断，先完全退出游戏，再回到同一游戏目录下的「启动与渲染」执行还原。文件内容冲突时会保留现场，请先核对原因，切勿按文件名前缀批量删除。
+- **比较**　「性能对比」区分不同的材质引用集合。生成相同数量的引用仍可能对应不同的路径。资源检查跳过或无法确认清单时，请查看单局记录。测试时要同时看过图全过程、首次可操作画面与后续移动，避免把提前完成一部分工作当成整段提速。
+
+### Material lookup
+
+The launch dialog enables this option by default for both external renderers. Clear it to compare one run. It is independent of Scene warmup. Steam launch and the stock comparison do not use the temporary pack.
+
+Desk checks the local search order, game archives, add-ons, loose files and embedded map assets. It creates references for missing first choices only when known model lookups agree on a stock common infected material. Conflicts are skipped. If the check times out, the order is uncertain or nothing qualifies, the game starts without a lookup pack. Reference counts do not measure performance.
+
+Leave the add-ons alone while playing. After the game closes, Desk checks and removes its temporary VPK and the matching entry in the current add-on list. It preserves other entries and their order. For interrupted runs, close the game and use the restore action for the same installation. Check any reported conflict before retrying. Do not delete files by prefix.
+
 ## v0.15.7 用户从哪里开始
 
 v0.15.7 沿用 0.15.6 的渲染组件。下文按开发阶段保留当时的测试条件和版本号。不同阶段的对照基线不同，各表的改善幅度不能累加。查看[本次完整更新记录](../CHANGELOG.md#v0157-zh)。

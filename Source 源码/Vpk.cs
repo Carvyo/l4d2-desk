@@ -158,20 +158,15 @@ namespace L4D2Desk
         internal string EmbeddedHint=>EmbeddedVpks==0?"":Ui.English?
             "Embedded VPKs: "+EmbeddedVpks+". These stay inside the original package.":
             "内嵌 VPK 共 "+EmbeddedVpks+" 个，随整包保留，不单独提取或停用。";
-        static string Word(BinaryReader b, long stop)
+        // The validated directory is already in memory. Search only within the
+        // name limit and decode the slice without seeking back or copying a word.
+        static string Word(MemoryStream tree,byte[] bytes)
         {
-            long start = b.BaseStream.Position;
-            while (b.BaseStream.Position < stop && b.BaseStream.Position - start <= 2048)
-            {
-                if (b.ReadByte() != 0) continue;
-                int n = (int)(b.BaseStream.Position - start - 1);
-                if (n == 0) return "";
-                b.BaseStream.Position = start;
-                var bytes = b.ReadBytes(n);
-                b.ReadByte();
-                return Library.Decode(bytes);
-            }
-            throw new InvalidDataException(Ui.T("VPK 索引字符串过长或不完整"));
+            int start=(int)tree.Position;
+            int end=Array.IndexOf(bytes,(byte)0,start,Math.Min(2049,bytes.Length-start));
+            if(end<0)throw new InvalidDataException(Ui.T("VPK 索引字符串过长或不完整"));
+            tree.Position=end+1;
+            return end==start?"":Library.DecodeRange(bytes,start,end-start);
         }
         void Record(string dir, string file, string ext)
         {
@@ -226,7 +221,11 @@ namespace L4D2Desk
             }
             return Library.Decode(blob);
         }
-        public static Vpk Read(string path, CancellationToken token, Action<string,uint,long> index = null, TexturePack textures = null)
+        // Metadata-only visitors share the exact same bounds checks as the library scan.
+        // The tree belongs to this call. A visitor that retains preload data must copy it.
+        internal delegate void Visit(string folder,string stem,string extension,byte[] tree,int front,
+                                     int preload,ushort volume,long offset,long length,uint crc);
+        public static Vpk Read(string path, CancellationToken token, Action<string,uint,long> index = null, TexturePack textures = null, Visit visit = null)
         {
             var info = new Vpk();
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -251,19 +250,19 @@ namespace L4D2Desk
                     for (;;)
                     {
                         token.ThrowIfCancellationRequested();
-                        string ext = Word(b, size).ToLowerInvariant();
+                        string ext = Word(tree,bytes).ToLowerInvariant();
                         if (ext.Length == 0) break;
                         if (++nodes > 300000) throw new InvalidDataException(Ui.T("索引过大"));
                         for (;;)
                         {
                             token.ThrowIfCancellationRequested();
-                            string dir = Word(b, size);
+                            string dir = Word(tree,bytes);
                             if (dir.Length == 0) break;
                             if (++nodes > 300000) throw new InvalidDataException(Ui.T("索引过大"));
                             for (;;)
                             {
                                 token.ThrowIfCancellationRequested();
-                                string name = Word(b, size);
+                                string name = Word(tree,bytes);
                                 if (name.Length == 0) break;
                                 if (++info.Assets > 250000) throw new InvalidDataException(Ui.T("VPK 资源条目过多"));
                                 uint crc = b.ReadUInt32();
@@ -286,6 +285,13 @@ namespace L4D2Desk
                                     long required;
                                     info.Volumes.TryGetValue(archive,out required);
                                     info.Volumes[archive] = Math.Max(required,(long)offset+length);
+                                }
+                                if(visit!=null)
+                                {
+                                    visit(dir,name,ext,bytes,(int)tree.Position,preload,archive,
+                                          archive==0x7fff?end+offset:offset,length,crc);
+                                    tree.Position+=preload;
+                                    continue;
                                 }
                                 string normalized = dir.Replace('\\','/');
                                 if (name.Contains("/") || name.Contains("\\") || name.Contains(":") || name == ".." || name == "." ||
@@ -316,6 +322,7 @@ namespace L4D2Desk
                             }
                         }
                     }
+                    if(visit!=null && tree.Position!=size) throw new InvalidDataException(Ui.T("VPK 文件条目不完整"));
                 }
             }
             return info;

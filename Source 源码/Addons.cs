@@ -68,6 +68,8 @@ namespace L4D2Desk
                     }
                     string key = (workshop ? "workshop/" : "") + name;
                     local.Add(key);
+                    if(!workshop && name.StartsWith(MaterialMount.Prefix,StringComparison.OrdinalIgnoreCase)
+                        && MaterialMount.Owned(r.Root,path))continue;
                     if (workshop) r.Workshop++; else r.LocalVpk++;
                     progress(Ui.T("索引 VPK · ") + (r.LocalVpk + r.Workshop) + "   " + name);
                     Entry e;

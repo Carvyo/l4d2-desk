@@ -1,4 +1,4 @@
-L4D2 Desk 0.15.7    ·    Left 4 Dead 2 manager    ·    Windows x64
+L4D2 Desk 0.15.9    ·    Left 4 Dead 2 manager    ·    Windows x64
 
 【Getting started】
 Extract the portable package to a permanent, writable folder outside the game folder. Double-click L4D2Desk.exe. You need 64-bit Windows and .NET Framework 4.8 or a compatible version. The app is unsigned, so check where you downloaded it from.
@@ -214,7 +214,17 @@ To check for resource buildup, revisit the same map in the same process several 
 
 Each game folder has separate records in L4D2Desk-Data. The manager saves progress to stability.latest about every five seconds and merges it into stability.log at the end. An interruption may lose the final few seconds. These records contain times, process IDs, values and modes. They omit game images and chat.
 
-When you open or refresh Local crashes, the manager reads only the required metadata from up to 24 of the newest standard-named .mdmp files in the game root. Dumps stay in place and are never uploaded. A crash is linked to a run only if both process ID and time match. Repeated crash locations are useful leads, but the location alone cannot establish the cause.
+After a crash
+
+For 64-bit D3D9, Vulkan or Stock baseline, wait for recovery to finish. Go to Launch & render > Stability log and select the affected run. Check the exception and its location, any renderer warning, the game exit code and the final sample. Choose Copy diagnosis to copy the summary and next steps. If recovery is pending, check the temporary files first.
+
+Desk links a dump only when a single result matches the process ID and falls close to exit. A repeated module and offset can help reproduce a problem. They cannot identify a responsible add-on by themselves. Without a dump the game exit code may still give a clue, even before the first sample. An unknown exit code can also follow a manual stop.
+
+Steam launch runs outside this monitor. You can still check Game dump files and choose Copy dump summary if the game left a local dump.
+
+Desk stores extra crash and renderer details in stability.exits for the same 18 runs as the main log. On exit or when viewing the log it reads only the necessary metadata from up to 24 recent standard-named .mdmp files in the game root. Dumps are never copied or uploaded. The summary omits chat, images and raw memory. Review it before sharing.
+
+If Desk itself encounters an unhandled managed exception, it tries to save the most recent version, time, stage, exception type, error code and application method to L4D2Desk-Data\manager-error.txt. A forced stop, an OS shutdown or a read-only folder may prevent logging.
 
 For Stack overflow (0xC00000FD), note the module, map, camera angle and horde density. Check the run for a 2 MiB stack record. If the crash occurs in a rendering module with many infected on screen, try Horde boost. Other modules, infinite recursion and threads with a fixed stack size need separate investigation.
 
@@ -226,9 +236,15 @@ A normal exit after a regular 64-bit rendering session launched from the manager
 
 The frame cap in the launch confirmation defaults to Game setting. If the frame rate repeatedly drops at a high cap, try 60 FPS and use the same cap when switching backends. This applies to one regular launch or Hotel test and leaves Steam launch options untouched. Horde scripts keep their 120 FPS cap. In-game settings or mods can still change the actual rate.
 
+Material lookup
+Leave Material lookup checked in the launch dialog for 64-bit D3D9 or 64-bit Vulkan. It works independently of Scene warmup and requires no downloads or manual imports. Clear the checkbox for a single comparison run. Steam launch and the stock renderer leave the add-on list alone.
+Before launch, Desk checks the stock files, local add-ons and assets embedded in maps. It creates short references for common infected materials only when the intended target is unambiguous. Conflicting entries are skipped. If the search order is unclear, the check takes too long, or no references qualify, the game can still start. The count shows how many references were created. It does not predict frame rate.
+The game sees a temporary desk_materials_<random ID>.vpk in left4dead2\addons. Wait for the game to exit and restoration to finish before changing add-ons. Desk removes its own pack and list entry and keeps the other entries in their current order. After an interruption, close the game and follow the recovery prompt on the rendering page. If a file has changed, inspect it first. Never delete a group of files just because their names share a prefix.
+
 If the picture freezes after a map change or on the first turn, choose 64-bit D3D9 in Launch & render, turn off HD textures on demand, then check Scene warmup when you launch. It is off by default, lasts one session and is unavailable with Vulkan or the stock renderer.
 The renderer prepares textures and meshes in idle gaps and can reuse identical shaders on the same device. When the game repeatedly evicts and redraws resources on a map change, it can draw from unchanged texture copies to avoid repeat uploads. The first appearance of health bars and teammate panels may still hitch.
 When you return to the menu between campaigns, unused texture slots expire on the usual schedule. The renderer briefly remembers dimensions, formats and mip counts. Once the next map starts creating textures in bulk, it can prepare matching slots during idle time. It draws from a slot only after writing all levels of the new texture. It also groups consecutive edits to the same HUD texture. The game still decides when health bars and teammate panels appear.
+During a map change, Scene warmup can release old textures in idle time when memory allows. The renderer may briefly retain references to an estimated 448 MiB of image data at most. With continuous drawing it spreads the remaining releases over the next four frames. It drains the queue on a reset or at shutdown. The game can still pause while preparing models and materials or displaying the HUD for the first time.
 Texture copies require a supported dedicated GPU with enough free memory. The renderer holds up to 2 GiB of image data and releases copies under pressure. This limit counts image sizes. Actual memory usage depends on the driver. Leave Scene warmup unchecked on your next launch to return to the usual behavior.
 Hover over the warmup status during a game for shader reuse and peak texture copy size. Each texture reused for drawing counts once per eviction. The texture and mesh warmup numbers count requests. The driver decides what stays resident.
 Skipped readback counts bytes the renderer avoided copying on the first complete write to new texture levels. It accumulates over the session and can exceed GPU memory capacity. Compare map load times and slow frames to judge the effect.

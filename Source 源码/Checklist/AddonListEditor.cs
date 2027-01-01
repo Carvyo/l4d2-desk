@@ -72,7 +72,19 @@ namespace L4D2Desk
         // Remove the two tokens only. Preserve comments and every unrelated byte including UTF-16 line endings.
         internal static byte[] Without(byte[] original, IEnumerable<string> keys, bool workshop=false)
         {
-            var doc = new Document(original);
+            return Remove(new Document(original),original,keys,workshop);
+        }
+
+        // A temporary add-on gets its own line in the game's normal rewrite. Drop
+        // that line only if it contains nothing else. Inline comments survive.
+        internal static byte[] WithoutSession(byte[] original,string leaf)
+        {
+            var doc=new Document(original,leaf);
+            if(!doc.States.ContainsKey(leaf)) return original;
+            return Remove(doc,original,new[]{leaf},false);
+        }
+        private static byte[] Remove(Document doc,byte[] original,IEnumerable<string> keys,bool workshop)
+        {
             var cut = new SortedDictionary<int,int>();
             foreach(string raw in keys)
             {
@@ -177,7 +189,7 @@ namespace L4D2Desk
             private readonly string indent, gap, ending;
             private readonly bool leadSpace;
 
-            internal Document(byte[] original)
+            internal Document(byte[] original,string session=null)
             {
                 text = Decode(original, out codec, out bytePos);
                 if (text.IndexOfAny(new[] { '\0', '\uFEFF', '\uFFFE', '\uFFFF', '\uFFFD' }) >= 0)
@@ -201,6 +213,7 @@ namespace L4D2Desk
                     int line = IndentationStart(keyStart);
                     if (line >= 0 && keyStart - line <= 128) lastIndent = text.Substring(line, keyStart - line);
                     if (pos - end <= 128 && IndentationStart(pos) == -1 && OnlySpaces(end, pos)) lastGap = text.Substring(end, pos - end);
+                    bool ownLine=line>=0 && Ignore.Equals(session,key) && OnlySpaces(end,pos);
                     int first=ByteOffset(keyStart), last=ByteOffset(end), value=ByteOffset(pos);
                     string state = Word(out start);
                     if (state != "0" && state != "1") throw new InvalidDataException(Ui.T("清单开关只能为单个 0 或 1：") + key);
@@ -209,7 +222,20 @@ namespace L4D2Desk
                     if (digit >= original.Length || original[digit] != (byte)state[0]) throw new InvalidDataException(Ui.T("无法可靠定位清单开关字节。"));
                     States.Add(key, state == "1");
                     Digits.Add(key, digit);
-                    Spans.Add(key,new[]{first,last,value,ByteOffset(pos)});
+                    var span=new[]{first,last,value,ByteOffset(pos)};
+                    if(ownLine)
+                    {
+                        int next=pos;
+                        while(next<text.Length && (text[next]==' ' || text[next]=='\t')) next++;
+                        if(next<text.Length && (text[next]=='\r' || text[next]=='\n'))
+                        {
+                            if(text[next++]=='\r' && next<text.Length && text[next]=='\n') next++;
+                            span[0]-=codec.GetByteCount(text.Substring(line,keyStart-line));
+                            span[1]=span[2];
+                            span[3]+=codec.GetByteCount(text.Substring(pos,next-pos));
+                        }
+                    }
+                    Spans.Add(key,span);
                     end = pos;
                     Skip();
                     if (pos == end && pos < text.Length && text[pos] != '}') throw new InvalidDataException(Ui.T("清单条目之间缺少分隔符。"));

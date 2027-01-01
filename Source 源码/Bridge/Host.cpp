@@ -3,6 +3,7 @@
 #include "SceneWarmup.h"
 #include "ReleasedShaders.h"
 #include "RedrawCopies.h"
+#include "RetiredTextures.h"
 #include <psapi.h>
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 extern "C" { __declspec(dllexport) DWORD NvOptimusEnablement=1; __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance=1; }
@@ -43,6 +44,7 @@ class Renderer {
     Transfers transfer;
     SceneWarmup hints{objects};
     ReleasedShaders programs;
+    RetiredTextures retired;
     RedrawCopies redraw{objects};
     std::unique_ptr<hd::Demand> demand;
     bool bypass=false;
@@ -128,8 +130,10 @@ class Renderer {
     }
     template<class T,class Fn> HRESULT give(Kind kind,Fn f,bool allocating=false){
         T* ptr=nullptr;HRESULT hr=f(&ptr);
-        if(allocating&&hints.enabled&&!ptr&&redraw.reclaim(hr))
-            hr=f(&ptr);
+        if(allocating&&hints.enabled&&!ptr&&FAILED(hr)){
+            bool released=retired.reclaim(hr);
+            if(redraw.reclaim(hr)||released)hr=f(&ptr);
+        }
         if(FAILED(hr)){if(ptr)ptr->Release();return hr;}
         return objects.publish(ptr,kind,out.obj);
     }
@@ -191,6 +195,10 @@ class Renderer {
             if(wire.primary==a[0])wire.primary=0;
             if(demand)demand->release(a[0]);
             if(hints.enabled){programs.release(objects,d,a[0]);redraw.release(a[0]);}
+            if(retired.accepting()&&!transfer.busy()&&!hints.recording)
+                retired.offer(objects.find(a[0]),stats.presents,[this]{
+                    return RetiredTextures::capacity(redraw.retirementBudget());
+                });
             transfer.forget(a[0]);objects.remove(a[0]);return S_OK;
         case Op::Swap:return give<IDirect3DSwapChain9>(Kind::Chain,[&](auto p){return d->GetSwapChain(a[0],p);});
         case Op::Back:return give<IDirect3DSurface9>(Kind::Surface,[&](auto p){
@@ -358,6 +366,8 @@ class Renderer {
         auto op=packet.op;auto& a=packet.args;
         if(op==Op::Init||op==Op::Reset||op==Op::Apply||op==Op::BeginState||op==Op::EndState||op==Op::Present)
             wire.primary=0;
+        if(op==Op::Quit||op==Op::Reset||op==Op::Evict||
+           (op==Op::Available&&retired.work()))retired.clear();
         if(op==Op::Init)return init(a,*in.get<Options>(),false);
         if(op==Op::Quit){stopping=true;return S_OK;}
         if(!d)return D3DERR_DEVICELOST;
@@ -391,7 +401,7 @@ class Renderer {
         case Op::Evict:{
             auto hr=d->EvictManagedResources();
             if(hints.enabled){
-                if(hr==D3D_OK){redraw.evicted();hints.evicted();}
+                if(hr==D3D_OK){redraw.evicted();hints.evicted();retired.evicted(stats.presents);}
                 else{redraw.reset();hints.cancel();}
             }
             return hr;
@@ -550,6 +560,7 @@ public:
         const auto commands=wire.commands+offset;
         if(wire.capture)wire.clock={ticks(),0,0};
         ++stats.batches;
+        if(hints.enabled)retired.start(stats.presents,n>=128*sizeof(Packet),!hints.recording&&!transfer.busy());
         if(hints.enabled)hints.beginBatch(wire.submitted);
         if(demand)demand->begin(commands,n);
         for(U at=0;at<n;){
@@ -565,6 +576,7 @@ public:
             catch(HRESULT hr){out.hr=hr;}
             catch(const std::bad_alloc&){out.hr=E_OUTOFMEMORY;}
             stats.lastHR=out.hr;
+            if(FAILED(out.hr)&&retired.work())retired.clear();
             if(FAILED(out.hr)){wire.primary=0;if(hints.enabled)redraw.failed(out.hr);}
             if(FAILED(out.hr)&&out.hr!=D3DERR_NOTFOUND&&out.hr!=D3DERR_WASSTILLDRAWING){
                 ++stats.failed;
@@ -587,11 +599,17 @@ public:
     bool waitingForGap()const{return hints.waitingForGap();}
     void grace(){hints.timeout();}
     bool canHint()const{
-        return hints.work()||(d&&hints.enabled&&!hints.recording&&!transfer.busy()&&redraw.canPrepare());
+        return hints.work()||(d&&hints.enabled&&!hints.recording&&!transfer.busy()&&
+            ((retired.work()&&!hints.waitingForGap())||redraw.canPrepare()));
     }
-    void hint(){if(hints.work())hints.idle(d);else redraw.prepareSlot(d);}
+    void hint(){
+        if(retired.work()&&!hints.recording&&!transfer.busy())retired.one();
+        else if(hints.work())hints.idle(d);
+        else redraw.prepareSlot(d);
+    }
     ~Renderer(){
         transfer.beforeDevice();
+        retired.clear();
         log.finish();
         if(demand)demand->finish();
         redraw.reset();report();programs.flush();demand.reset();transfer.clear();objects.clear();if(d)d->Release();if(root)root->Release();if(helper)DestroyWindow(helper);

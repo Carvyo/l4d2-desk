@@ -77,6 +77,7 @@ function Invoke-DeskCompiler([string]$ClassName,[string]$Executable) {
             'Source 源码\Plugins\PluginRuleChecks.cs','Source 源码\Checklist\AddonListChecks.cs')
         if ($ClassName -in 'LanguageChecks','SourceChecks','UpdateChecks') { $parameters += "Source 源码\Tests\$ClassName.cs" }
         if ($ClassName -in 'RenderChecks','RecoveryChecks','SessionChecks') { $parameters += "Source 源码\Tests\$ClassName.cs" }
+        if ($ClassName -eq 'RenderChecks') { $parameters += 'Source 源码\Tests\MaterialChecks.cs' }
         if ($ClassName -eq 'RemovalMirror') { $parameters += 'Source 源码\Tests\RemovalMirror.cs' }
         if ($ClassName -eq 'PhaseThree') { $parameters += @('Source 源码\Tests\PhaseThree.cs','Source 源码\Tests\PhaseFour.cs','Source 源码\Tests\PhaseFive.cs','Source 源码\Tests\PhaseSix.cs') }
     }
@@ -269,6 +270,7 @@ try {
                 throw "Unexpected released shader counters $programLog"
             }
             @($hintLog,$geometryLog,$programLog) | Add-Content -LiteralPath (Join-Path $out 'Warmup.log')
+            Invoke-DeskVerification $probe @('--drain-test','-insecure','-windowed','-vulkan','-desk-warmup') (Join-Path $out 'ManagedRelease.log')
             # Low-memory and unidentified adapters must pass the same pixel checks on the normal path.
             $redrawLog = Join-Path $out 'Redraw.log'
             Invoke-DeskVerification $probe @('--redraw-test','-insecure','-windowed','-vulkan','-desk-warmup') $redrawLog
@@ -389,6 +391,8 @@ try {
             '0.15.4'='B22D3E7D6F6C3CA235BBD6B08933CC4536B47DA9F80BFF3632AADCBA0E37CAE3'
             '0.15.5'='37D956473F4EE6ABB363BBAE30C9E5150C39776EFECA47CB2192B003DC05ADF1'
             '0.15.6'='DB3056E96350B96FB0278F8FD77C7C3413CFFB7523EBC917B7490E197BD7C267'
+            '0.15.7'='48D7B546CD51D713B4CAAAC04F8C25BEF59B21C10ED2F0A02F23949D97AD7D3D'
+            '0.15.8'='9FC89FA5B556A2AB60EF9E90A738BF35074078955BFCA273E5E0A206023D0786'
         }
         foreach($release in $originals.Keys) {
             $edition = if ($release -in '0.15.2','0.15.3','0.15.4','0.15.5','0.15.6') { 'Preview 预览版' } else { 'Release 发布版' }

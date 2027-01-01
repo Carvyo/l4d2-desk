@@ -292,7 +292,8 @@ namespace L4D2Desk
                 var baseDir=Path.Combine(home,"session-"+Guid.NewGuid().ToString("N").Substring(0,8));
                 Assert(home.StartsWith(Path.Combine(Environment.CurrentDirectory,"Scratch 临时")+"\\",StringComparison.OrdinalIgnoreCase)
                     &&Library.Plain(home)&&!Exists(baseDir),"isolated fixture required");
-                foreach(int code in new[]{2,RenderBridge.ScriptFailed,0,-1})CheckExit(code);
+                foreach(int code in new[]{2,3,4,RenderBridge.RenderWarnings,RenderBridge.StatsIncomplete,
+                    RenderBridge.DumpFound,RenderBridge.ScriptFailed,0,-1})CheckExit(code);
                 Directory.CreateDirectory(baseDir);
                 try
                 {

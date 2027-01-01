@@ -185,6 +185,7 @@ class RedrawCopies {
 public:
     explicit RedrawCopies(Objects& registry):objects(registry){}
     void select(const D3DADAPTER_IDENTIFIER9& id){enabled=budget.select(id);}
+    Wide retirementBudget()const{return enabled&&frame>=blocked?budget.available():0;}
     void forget(){mask=fresh=0;}
     Wide redraws()const{return replays;}
     Wide peakMiB()const{return (peak+MiB-1)/MiB;}

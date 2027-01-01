@@ -197,6 +197,7 @@ namespace L4D2Desk
         internal int Game, Host, Pool, Stack;
         internal TextureStatus Texture;
         internal WarmupStatus Warmup;
+        internal string Materials="";
         bool stackRegion;
         internal long Used, MaxFree, HostPrivate, Frames, Draws, Errors, Transfer, Resources, Created;
         internal bool HasAddress, Vulkan, Standalone, StockLab;
@@ -247,7 +248,7 @@ namespace L4D2Desk
             }
             HasAddress=true;Used=Limit-free;MaxFree=largest;
         }
-        internal static RenderSample Read(RenderBridge bridge)
+        internal static RenderSample Read(RenderBridge bridge,bool confirmAddons=false)
         {
             var sample=new RenderSample();
             var all=Process.GetProcessesByName("left4dead2");
@@ -271,7 +272,10 @@ namespace L4D2Desk
             {
                 CrowdPool pool;
                 GameStack stack;
-                var lab=bridge.Lab(out pool,out stack);
+                var lab=bridge.Lab(out pool,out stack,out var mount);
+                // Only the background monitor uses this for interactive comparisons.
+                // The separate guardian checks the final list once after exit.
+                if(confirmAddons)sample.Materials=mount?.Report()??"";
                 if(stack!=null)sample.Stack=sample.stackRegion&&stack.Active?2:1;
                 if(pool!=null)sample.Pool=pool.Loaded(sample.Game)?2:1;
                 if(lab!=null||pool!=null)

@@ -479,6 +479,50 @@ struct Bench {
 #include "../Tests/ProgramIdentity.h"
 #include "../Tests/RedrawProbe.h"
 #include "../Tests/FirstWrites.h"
+static void testAfterRelease(Bench& b){
+    using Image=ComPtr<IDirect3DTexture9>;
+    for(auto round=0u;round<10;++round){
+        const UINT total=round==0?10:round==1?100:round==2?420:342;
+        std::vector<Image> batch(total);
+        for(U i=0;i<total;++i){
+            TRY(b.dev->CreateTexture(256,256,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&batch[i],nullptr));
+            D3DLOCKED_RECT r{};
+            TRY(batch[i]->LockRect(0,&r,nullptr,0));
+            for(int row=0;row<256;++row)memset((Byte*)r.pBits+row*r.Pitch,(i+row+round)%251,1024);
+            TRY(batch[i]->UnlockRect(0));
+        }
+        TRY(b.dev->SetTexture(0,batch[total/2].Get()));
+        auto point=b.sync();
+        VERIFY(point.live==total&&point.mapped==0&&!point.failed);
+        TRY(b.dev->EvictManagedResources());
+        auto before=ticks();
+        for(auto& item:batch)item.Reset();
+        Image extra;
+        TRY(b.dev->CreateTexture(128,128,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&extra,nullptr));
+        auto after=ticks();
+        ComPtr<IDirect3DBaseTexture9> current;
+        TRY(b.dev->GetTexture(0,&current));
+        VERIFY(current!=nullptr);
+        Image same;
+        TRY(current.As(&same));
+        TRY(b.dev->SetTexture(0,nullptr));
+        D3DLOCKED_RECT r{};
+        TRY(same->LockRect(0,&r,nullptr,D3DLOCK_READONLY));
+        VERIFY(((Byte*)r.pBits)[19*r.Pitch+49]==(total/2+19+round)%251);
+        TRY(same->UnlockRect(0));
+        current.Reset();same.Reset();extra.Reset();
+        if(round%4==0)b.resetCheck();
+        if(round%4==1)TRY(b.dev->EvictManagedResources());
+        if(round%4==2)(void)b.dev->GetAvailableTextureMem();
+        for(U j=0;j<6;++j){
+            TRY(b.dev->Clear(0,nullptr,D3DCLEAR_TARGET,0xff003344,1,0));
+            TRY(b.dev->Present(nullptr,nullptr,nullptr,nullptr));
+        }
+        auto end=b.sync();
+        VERIFY(!end.live&&!end.mapped&&!end.failed);
+        printf("DRAIN n=%u mode=%u first=%.3f window=%.3f\n",total,round%4,(after-before)*1000.0/tickRate(),(ticks()-before)*1000.0/tickRate());
+    }
+}
 int wmain(int argc,wchar_t** argv){
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
     setvbuf(stdout,nullptr,_IONBF,0);
@@ -493,6 +537,12 @@ int wmain(int argc,wchar_t** argv){
         }
         HWND w=CreateWindowW(L"STATIC",L"L4D2 Desk test",WS_POPUP,0,0,320,240,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
         VERIFY(w);
+        if(argc>1&&!wcscmp(argv[1],L"--drain-test")){
+            Bench trial{};trial.start(factory(D3D_SDK_VERSION),w,info);
+            testAfterRelease(trial);
+            trial.draw();trial.close();
+            DestroyWindow(w);FreeLibrary(lib);return 0;
+        }
         if(argc>1&&!wcscmp(argv[1],L"--initial-test")){
             Bench trial{};trial.start(factory(D3D_SDK_VERSION),w,info);
             firstWrites(trial,option(L"-desk-warmup")&&!option(L"-desk-vulkan")&&!option(L"-desk-hd"));

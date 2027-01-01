@@ -44,6 +44,7 @@ namespace L4D2Desk
     {
         internal DateTime End;
         internal bool Vulkan,Warmup;
+        internal string Materials="";
         internal int Pool,Stack;
         internal TextureStatus Texture;
         internal int Scene; // 0 menu, 1 hotel, 2 marked interval, 3 hotel quick test
@@ -68,6 +69,7 @@ namespace L4D2Desk
         bool SameSetup(RenderRun other)
         {
             return RequestedLimit>=0&&(Scene!=2||Capture!=0)&&
+                Materials==other.Materials&&!Materials.StartsWith("-",StringComparison.Ordinal)&&
                 Pool!=1&&Stack!=1&&Texture.Mode!=1&&Texture.Errors==0&&other.Texture.Errors==0&&
                 Scene==other.Scene&&Pool==other.Pool&&Stack==other.Stack&&Texture.Mode==other.Texture.Mode&&
                 Texture.Prefetch==other.Texture.Prefetch&&RequestedLimit==other.RequestedLimit&&Capture==other.Capture&&
@@ -126,7 +128,7 @@ namespace L4D2Desk
             Minimum=Samples==0?sample.MaxFree:Math.Min(Minimum,sample.MaxFree);
             ++Samples;
         }
-        internal bool Valid=>(!Warmup||(!Vulkan&&Texture.Mode==0&&RequestedLimit>=0))&&
+        internal bool Valid=>MaterialMount.Valid(Materials)&&(!Warmup||(!Vulkan&&Texture.Mode==0&&RequestedLimit>=0))&&
             (RequestedLimit==-1||RenderBridge.FrameLimits.Contains(RequestedLimit))&&
             Capture>=0&&Capture<=2&&(Capture==0||Scene==2)&&Texture.Valid&&Pool>=0&&Pool<=2&&(Stack==0||(Pool!=0&&Stack>=1&&Stack<=2))&&End.Year>=2000&&End.Year<3000&&Scene>=0&&Scene<=3&&Total!=null&&Total.Valid&&
             Peak>=0&&Peak<=RenderSample.Limit&&Minimum>=0&&Minimum<=RenderSample.Limit&&
@@ -161,7 +163,16 @@ namespace L4D2Desk
         RenderSample start;
         FrameTotals kept;
         long lastPoll=-1,armedAt;
-        bool needBase,active,completed;
+        bool needBase,active,completed,sawMaterials;
+        void Observe(RenderSample sample)
+        {
+            // A timed interval can start after the menu, or resume after
+            // another add-on edit. Only compare one verified configuration.
+            if(!sawMaterials)Record.Materials=sample.Materials;
+            else if(Record.Materials!=sample.Materials)Record.Materials=MaterialMount.NotListed;
+            sawMaterials=true;
+            Record.Observe(sample);
+        }
         internal readonly RenderRun Record=new RenderRun{Scene=2};
         internal int Target {get; private set;}
         internal int Game=>start.Game;
@@ -175,7 +186,7 @@ namespace L4D2Desk
             Assert(seconds==0||seconds==30||seconds==60,Ui.T("无效的采样长度。"));
             start=first;Record.Vulkan=first.Vulkan;Target=seconds;Record.Capture=seconds>0?2:1;
             needBase=Waiting=seconds>0;armedAt=milliseconds;
-            if(!Waiting)Record.Observe(first);
+            if(!Waiting)Observe(first);
         }
         internal bool Ended(RenderSample next)=>!next.Running||next.Game!=start.Game||next.Paired&&next.Host!=start.Host;
         // Poll only during a timed capture. Losing foreground (including an
@@ -211,7 +222,7 @@ namespace L4D2Desk
                 // after every switch. The rolling window can include the desktop.
                 if(milliseconds-armedAt<5000||delta==null||delta.Us<5000000||sample.Performance==null)return false;
                 start=sample;Record.Vulkan=sample.Vulkan;Waiting=false;
-                Record.Observe(sample);return false;
+                Observe(sample);return false;
             }
             if(delta==null)return false;
             if(kept!=null)
@@ -222,7 +233,7 @@ namespace L4D2Desk
                 if(!delta.Valid)return false;
             }
             if(delta.Us<=Elapsed)return false;
-            Record.Total=delta;Record.Observe(sample);
+            Record.Total=delta;Observe(sample);
             if(Target==0||Elapsed<Target*1000000L)return false;
             Target=0;completed=true; // keep a stable result if the write needs a manual retry
             return true;
@@ -281,7 +292,7 @@ namespace L4D2Desk
         // Keep the original log byte-compatible with older releases. Optional
         // context is keyed by the entire row, never by a mutable row position.
         // A missing/stale companion must not affect recovery or the FPS log.
-        const string ContextHeader="L4D2Desk.RunContext/1",ContextWarm="L4D2Desk.RunContext/2";
+        const string ContextHeader="L4D2Desk.RunContext/1",ContextWarm="L4D2Desk.RunContext/2",ContextMaterials="L4D2Desk.RunContext/3";
         static string ContextFile(string path)=>Path.Combine(Path.GetDirectoryName(path),"render-context.log");
         static string Key(RenderRun row)=>Hash(Encoding.ASCII.GetBytes(row.Line()));
         static string ReadContext(string file,RenderRun[] rows)
@@ -289,31 +300,33 @@ namespace L4D2Desk
             try
             {
                 if(!Exists(file))return "-";
-                var bytes=Read(file,4096);
+                var bytes=Read(file,8192);
                 var lines=Encoding.ASCII.GetString(bytes).Split('\n');
-                bool extended=lines[0]==ContextWarm;
+                bool materials=lines[0]==ContextMaterials;
+                bool extended=materials||lines[0]==ContextWarm;
                 if(lines.Length>Limit+1||(!extended&&lines[0]!=ContextHeader))return null;
-                var tags=new Dictionary<string,Tuple<int,int,bool>>(StringComparer.Ordinal);
+                var tags=new Dictionary<string,Tuple<int,int,bool,string>>(StringComparer.Ordinal);
                 foreach(string line in lines.Skip(1))
                 {
                     var fields=line.Split(',');
                     int cap,source;
-                    if(fields.Length!=(extended?4:3)||!Regex.IsMatch(fields[0],@"\A[A-F0-9]{64}\z")||tags.ContainsKey(fields[0])||
+                    if(fields.Length!=(materials?5:extended?4:3)||(materials&&!MaterialMount.Valid(fields[4]))||
+                        !Regex.IsMatch(fields[0],@"\A[A-F0-9]{64}\z")||tags.ContainsKey(fields[0])||
                         !int.TryParse(fields[1],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out cap)||
                         (cap!=-1&&!RenderBridge.FrameLimits.Contains(cap))||cap.ToString(CultureInfo.InvariantCulture)!=fields[1]||
                         !int.TryParse(fields[2],NumberStyles.None,CultureInfo.InvariantCulture,out source)||
                         source>2||fields[2].Length!=1||(extended&&fields[3]!="0"&&fields[3]!="1"))return null;
-                    tags.Add(fields[0],Tuple.Create(cap,source,extended&&fields[3]=="1"));
+                    tags.Add(fields[0],Tuple.Create(cap,source,extended&&fields[3]=="1",materials?fields[4]:""));
                 }
                 // Older versions can rewrite the main log without touching the
                 // companion. Never attach a tag to ambiguous duplicate rows.
                 foreach(var group in rows.GroupBy(Key).Where(g=>g.Count()==1))
                 {
                     var row=group.First();
-                    Tuple<int,int,bool> tag;
+                    Tuple<int,int,bool,string> tag;
                     if(tags.TryGetValue(group.Key,out tag)&&(row.Scene==2||tag.Item2==0)&&
                         (!tag.Item3||(!row.Vulkan&&row.Texture.Mode==0&&tag.Item1>=0)))
-                    {row.RequestedLimit=tag.Item1;row.Capture=tag.Item2;row.Warmup=tag.Item3;}
+                    {row.RequestedLimit=tag.Item1;row.Capture=tag.Item2;row.Warmup=tag.Item3;row.Materials=tag.Item4;}
                 }
                 return Hash(bytes);
             }
@@ -323,12 +336,14 @@ namespace L4D2Desk
         {
             if(old==null)return; // preserve unknown or damaged metadata
             // Keep the v1 companion when there is no launch to mark.
-            bool extended=records.Any(x=>x.Warmup);
+            bool materials=records.Any(x=>x.Materials!="");
+            bool extended=materials||records.Any(x=>x.Warmup);
             var tags=records.GroupBy(Key)
                 .Where(g=>g.Count()==1&&(g.First().RequestedLimit>=0||g.First().Capture!=0)).Select(g=>g.Key+","+g.First().RequestedLimit.ToString(CultureInfo.InvariantCulture)+","+
-                    g.First().Capture.ToString(CultureInfo.InvariantCulture)+(extended?(g.First().Warmup?",1":",0"):"")).ToArray();
+                    g.First().Capture.ToString(CultureInfo.InvariantCulture)+(extended?(g.First().Warmup?",1":",0"):"")+
+                    (materials?","+g.First().Materials:"")).ToArray();
             if(tags.Length==0&&old=="-")return;
-            var payload=Encoding.ASCII.GetBytes(string.Join("\n",new[]{extended?ContextWarm:ContextHeader}.Concat(tags)));
+            var payload=Encoding.ASCII.GetBytes(string.Join("\n",new[]{materials?ContextMaterials:extended?ContextWarm:ContextHeader}.Concat(tags)));
             if(old!=Hash(payload))Publish(file,old,payload);
         }
         static void Publish(string dest,string old,byte[] payload)

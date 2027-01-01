@@ -61,7 +61,7 @@ internal static class UpgradeSmoke
             string dest=Path.Combine(content,"addons","upgrade.vpk");
             var sample=Fixture();
             product=Assembly.LoadFrom(Path.Combine(dir.FullName,"L4D2Desk.exe"));
-            Require(product.GetName().Version.ToString()==(before?parent.Parent.Name+".0":"0.15.7.0"),"version "+product.GetName().Version);
+            Require(product.GetName().Version.ToString()==(before?parent.Parent.Name+".0":"0.15.9.0"),"version "+product.GetName().Version);
             if(before)
             {
                 Require(!Directory.Exists(root) && !File.Exists(package),"empty scope");
@@ -79,10 +79,10 @@ internal static class UpgradeSmoke
                 var receipt=((IList)Call("Journal","History",root)).Cast<object>().Single();
                 string id=(string)Field(receipt,"Id");
                 var file=((IList)Field(scanned,"Items")).Cast<object>().Single(e=>(string)Field(e,"ImportId")==id);
-                Require((string)Field(file,"Path")==dest && (bool)Field(file,"Enabled"),"0.15.7 recognizes original receipt");
+                Require((string)Field(file,"Path")==dest && (bool)Field(file,"Enabled"),"0.15.9 recognizes original receipt");
                 Call("Journal","Undo",root,id);
                 Require(!File.Exists(dest) && File.ReadAllBytes(package).SequenceEqual(sample) && File.ReadAllBytes(list).SequenceEqual(Checklist),
-                    "0.15.7 undo restores original checklist and keeps download");
+                    "0.15.9 undo restores original checklist and keeps download");
                 Require(((IList)Call("Journal","History",root)).Count==0,"no remaining operation");
                 Console.WriteLine("UPGRADE SMOKE PASS");
             }

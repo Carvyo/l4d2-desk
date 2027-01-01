@@ -1,6 +1,7 @@
 // CPU-only. Simulated command timestamps make the response to pressure and
 // a late driver return repeatable without changing system or GPU settings.
 #include "../Bridge/SceneWarmup.h"
+#include "../Bridge/RetiredTextures.h"
 #include "../Bridge/RedrawBudget.h"
 #include "../Bridge/LoadingSlots.h"
 #include "../Bridge/LockSlots.h"
@@ -57,7 +58,177 @@ static bool exchanges(){
     return true;
 }
 
+struct CountedTexture final: IUnknown {
+    ULONG refs=1;
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID,void** v)override{
+        if(!v)return E_POINTER;
+        *v=nullptr;return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef()override{return ++refs;}
+    ULONG STDMETHODCALLTYPE Release()override{return --refs;}
+};
+static int retiredChecks(){
+    constexpr Wide MiB=1024*1024;
+    using T=RetiredTextures;
+    CHECK(!T::allowance(900*MiB,4096*MiB,4095*MiB));
+    CHECK(!T::allowance(900*MiB,2048*MiB,8192*MiB));
+    CHECK(!T::allowance(0,8192*MiB,8192*MiB));
+    CHECK(T::allowance(73*MiB,8192*MiB,8192*MiB)==73*MiB);
+    CHECK(T::allowance(905*MiB,4200*MiB,8192*MiB)==350*MiB);
+    CHECK(T::allowance(905*MiB,8192*MiB,8192*MiB)==448*MiB);
+    CountedTexture texture;
+    Resource r{};
+    r.ptr=&texture;
+    auto& m=r.info;
+    m.kind=Kind::Tex;m.levels=1;
+    m.surface={D3DFMT_A8R8G8B8,D3DRTYPE_SURFACE,0,D3DPOOL_MANAGED,
+               D3DMULTISAMPLE_NONE,0,512,512};
+    CHECK(T::footprint(m)==MiB);
+    auto s=m;
+    s.levels=2;CHECK(T::footprint(s)==MiB+MiB/4);
+    s.surface.Format=D3DFMT_DXT1;CHECK(T::footprint(s)==128*1024+32*1024);
+    s.levels=1;s.surface.Width=7;s.surface.Height=5;CHECK(T::footprint(s)==512);
+    s.surface.Format=D3DFMT_UNKNOWN;CHECK(!T::footprint(s));
+    s=m;s.surface.Width=0;CHECK(!T::footprint(s));
+    s=m;s.levels=17;CHECK(!T::footprint(s));
+    s=m;s.surface.Width=4096;s.surface.Height=4096;CHECK(!T::footprint(s));
+    s=m;s.surface.Pool=D3DPOOL_DEFAULT;CHECK(!T::footprint(s));
+    s=m;s.surface.Usage=D3DUSAGE_DYNAMIC;CHECK(!T::footprint(s));
+    s=m;s.kind=Kind::Cube;CHECK(!T::footprint(s));
+    U queries=0;
+    Wide allowed=2*MiB;
+    auto room=[&]{++queries;return allowed;};
+    {
+        T q;
+        auto submit=[&](U n,Wide frame){
+            for(U i=0;i<n;++i)q.offer(&r,frame,room);
+        };
+        q.start(30,true);submit(100,30);
+        CHECK(!queries&&!q.work()&&texture.refs==1);
+        q.evicted(30);q.start(30,false);submit(100,30);
+        q.start(94,true);submit(100,94);
+        CHECK(!queries&&!q.work());
+        q.evicted(100);q.start(110,true);submit(23,110);
+        CHECK(!queries&&!q.work());
+        r.plan.locked=1;submit(1,110);r.plan.locked=0;
+        r.plan.pending=1;submit(1,110);r.plan.pending=0;
+        CHECK(!queries&&!q.work());
+        submit(10,110);
+        CHECK(queries==1&&texture.refs==3&&q.work());
+        q.one();
+        CHECK(texture.refs==2&&q.work());
+        q.start(111,true);submit(80,111);
+        CHECK(queries==1&&texture.refs==2);
+        q.start(113,true);CHECK(q.work());
+        q.start(114,true);CHECK(!q.work()&&texture.refs==1);
+        q.evicted(155);allowed=0;q.start(156,true);submit(100,156);
+        CHECK(queries==2&&!q.work());
+        allowed=8*MiB;q.start(157,true);submit(60,157);
+        CHECK(queries==2&&!q.work());
+        q.evicted(175);q.start(176,true);submit(100,176);
+        CHECK(queries==3&&texture.refs==9);
+        CHECK(!q.reclaim(D3DERR_INVALIDCALL)&&q.work());
+        CHECK(q.reclaim(D3DERR_OUTOFVIDEOMEMORY)&&!q.work()&&texture.refs==1);
+        CHECK(!q.reclaim(E_OUTOFMEMORY));
+        q.evicted(180);q.start(180,true);submit(100,180);
+        CHECK(q.work());Sleep(280);q.start(180,true);
+        CHECK(!q.work()&&texture.refs==1);
+        q.evicted(190);q.start(190,true);submit(200,190);
+        CHECK(q.reclaim(E_OUTOFMEMORY)&&!q.work()&&texture.refs==1);
+        q.evicted(195);q.start(195,true);submit(100,195);
+        q.clear();q.clear();q.one();
+        CHECK(!q.work()&&texture.refs==1);
+        // With no idle time the debt falls in four steps, even in
+        // small batches. A partial idle drain must count toward the quota.
+        q.evicted(200);q.start(200,true);allowed=448*MiB;submit(600,200);
+        CHECK(texture.refs==385);
+        q.start(200,false);CHECK(texture.refs==385);
+        q.start(201,false,false);CHECK(texture.refs==385);
+        q.start(201,false);CHECK(texture.refs==289);
+        q.start(201,true);CHECK(texture.refs==289);
+        for(U i=0;i<100;++i)q.one();
+        q.start(202,true);CHECK(texture.refs==189);
+        q.start(203,false);CHECK(texture.refs==97);
+        q.start(204,false);CHECK(texture.refs==1&&!q.work());
+        // Smaller textures should not count as full-size ones. The
+        // first quarter only touches the thirteen newest small images.
+        q.evicted(205);q.start(205,true);submit(27,205);
+        CHECK(texture.refs==5);
+        m.surface.Width=128;m.surface.Height=128;submit(16,205);
+        CHECK(texture.refs==21);
+        q.start(206,false);CHECK(texture.refs==8);
+        q.start(207,false);CHECK(texture.refs==3);
+        q.start(208,false);CHECK(texture.refs==2);
+        q.start(209,false);CHECK(texture.refs==1);
+
+        // The same 256 small / 48 large textures in opposite orders.
+        // A byte-only quota can strand over 250 releases in one frame.
+        // The scheduling weights must not affect eligibility or the cap.
+        for(U reverse=0;reverse<2;++reverse){
+            const Wide f=220+10*reverse;
+            q.evicted(f);q.start(f,true);
+            allowed=448*MiB;
+            submit(23,f);
+            auto mix=[&](U size,U count){
+                m.surface.Width=m.surface.Height=size;
+                submit(count,f);
+            };
+            if(reverse){mix(1024,48);mix(64,256);}
+            else {mix(64,256);mix(1024,48);}
+            CHECK(texture.refs==305);
+            for(U j=1;j<=4;++j){
+                const auto before=texture.refs;
+                q.start(f+j,true);
+                const auto after=texture.refs;
+                CHECK(before>after&&before-after<=140);
+                q.start(f+j,true);
+                CHECK(texture.refs==after);
+            }
+            CHECK(!q.work()&&texture.refs==1);
+        }
+        // Idle work can take the group below the large-burst threshold.
+        // Re-entering this frame must not change its original split.
+        q.evicted(250);q.start(250,true);
+        m.surface.Width=m.surface.Height=512;submit(23+8,250);
+        m.surface.Width=m.surface.Height=64;submit(64,250);
+        CHECK(texture.refs==73);
+        for(U i=0;i<12;++i)q.one();
+        q.start(251,true);
+        CHECK(texture.refs==52);
+        q.start(251,true);
+        CHECK(texture.refs==52);
+        q.start(252,true);
+        CHECK(texture.refs==31);
+        q.start(253,true);
+        CHECK(texture.refs==11);
+        q.start(254,true);
+        CHECK(!q.work()&&texture.refs==1);
+        // The scheduler's per-object weight cannot consume the memory
+        // allowance. Cross its threshold with exactly enough storage,
+        // then interrupt the drain with a busy transfer and a reset.
+        m.surface.Width=m.surface.Height=128;
+        for(U count=63;count<=65;++count){
+            const Wide f=260+10*(count-63);
+            allowed=Wide(count)*64*1024;
+            q.evicted(f);q.start(f,true);submit(23+count+5,f);
+            CHECK(texture.refs==count+1);
+            q.start(f+1,false,false);
+            CHECK(texture.refs==count+1);
+            q.start(f+1,false);
+            CHECK(texture.refs==1+(count*3)/4);
+            q.clear();
+            CHECK(!q.work()&&texture.refs==1);
+        }
+        m.surface.Width=512;m.surface.Height=512;
+        q.evicted(290);q.start(290,true);allowed=448*MiB;submit(700,290);
+        CHECK(texture.refs==385);
+    }
+    CHECK(texture.refs==1);
+    return 0;
+}
+
 int main(){
+    if(retiredChecks())return 1;
     Handoff h{};
     CHECK(!h.post());
     h.open();CHECK(h.post()&&!h.post());CHECK(h.take(0));

@@ -67,14 +67,14 @@ namespace L4D2Desk
                 using(var ms=new MemoryStream()){resource.CopyTo(ms);return ms.ToArray();}
             }
         }
-        static void Put(string p,byte[] raw)
+        internal static void Put(string p,byte[] raw)
         {
             Dir(Path.GetDirectoryName(p));
             using(var fs=new FileStream(p,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {fs.Write(raw,0,raw.Length);fs.Flush(true);}
             Expect(p,Hash(raw));
         }
-        static void RemoveOwned(string path,string sum)
+        internal static void RemoveOwned(string path,string sum)
         {
             if(!Exists(path))return;
             Expect(path,sum);File.Delete(path);
@@ -96,7 +96,7 @@ namespace L4D2Desk
                 return Ui.T("检测到其他 D3D9 组件，暂不混用");
             return "";
         }
-        internal void Deploy(byte[] vk=null,HordeFiles lab=null,bool stock=false,CrowdPool pool=null,GameStack stack=null)
+        internal MaterialMount Deploy(byte[] vk=null,HordeFiles lab=null,bool stock=false,CrowdPool pool=null,GameStack stack=null,bool materials=false)
         {
             Journal.Guard(Root);
             var problem=Check();Assert(problem=="",problem);
@@ -105,12 +105,15 @@ namespace L4D2Desk
             Assert(pool==null||Library.Ignore.Equals(pool.Root,Root),Ui.T("骨骼池文件与游戏目录不匹配。"));
             Assert(stack==null||(pool!=null&&Library.Ignore.Equals(stack.Root,Root)),Ui.T("线程栈与骨骼池不属于同一游戏目录。"));
             Assert(lab?.Plan.Dense!=true||pool!=null,Ui.T("大尸潮档位需要先启用大尸潮增强。"));
+            Assert(!materials||!stock,Ui.T("原版对照不加载临时材质包。"));
+            var mount=materials?MaterialMount.Prepare(Root):null;
             var client=Payload(Client);var host=Payload(Host);
             string record=string.Join("\n",Root,Stock,Hash(client),Hash(host));
             if(vk!=null)record+="\n"+Hash(vk);
             if(lab!=null)record+="\n"+lab.Ticket;
             if(pool!=null)record+="\n"+pool.Ticket;
             if(stack!=null)record+="\n"+stack.Ticket;
+            if(mount!=null)record+="\n"+mount.Ticket;
             var note=ProtectedData.Protect(Encoding.UTF8.GetBytes(record),Salt,DataProtectionScope.CurrentUser);
             Make(Folder);
             try
@@ -124,13 +127,15 @@ namespace L4D2Desk
                 // directories while still under the launch lock, never the dense script.
                 if(lab?.Plan.Dense==true)lab.PrepareFolders();
                 else lab?.Install();
-                if(stock)return;
+                if(stock)return null;
+                mount?.Install();
                 Put(HostPath,host);Put(staging,client);
                 if(vk!=null)Put(VulkanPath,vk);
                 Journal.Guard(Root);Dir(Folder);Expect(Engine,Stock);Expect(StockPath,"-");
                 Expect(staging,Hash(client));Expect(HostPath,Hash(host));
                 File.Replace(staging,Engine,StockPath);
                 Expect(StockPath,Stock);Expect(Engine,Hash(client));
+                return mount;
             }
             catch
             {
@@ -141,22 +146,31 @@ namespace L4D2Desk
                 throw;
             }
         }
-        string[] ReadTicket(){HordeFiles unused;CrowdPool pool;GameStack stack;return ReadTicket(out unused,out pool,out stack);}
+        string[] ReadTicket(){HordeFiles unused;CrowdPool pool;GameStack stack;return ReadTicket(out unused,out pool,out stack,out _);}
         internal HordeFiles Lab(){CrowdPool pool;return Lab(out pool);}
         internal HordeFiles Lab(out CrowdPool pool){GameStack stack;return Lab(out pool,out stack);}
         internal HordeFiles Lab(out CrowdPool pool,out GameStack stack)
         {
-            pool=null;stack=null;
+            return Lab(out pool,out stack,out _);
+        }
+        internal HordeFiles Lab(out CrowdPool pool,out GameStack stack,out MaterialMount mount)
+        {
+            pool=null;stack=null;mount=null;
             HordeFiles lab;
             if(!Pending||!Exists(ticket))return null;
-            ReadTicket(out lab,out pool,out stack);return lab;
+            ReadTicket(out lab,out pool,out stack,out mount);return lab;
         }
-        string[] ReadTicket(out HordeFiles lab,out CrowdPool pool,out GameStack stack)
+        string[] ReadTicket(out HordeFiles lab,out CrowdPool pool,out GameStack stack,out MaterialMount mount)
         {
-            lab=null;pool=null;stack=null;
+            lab=null;pool=null;stack=null;mount=null;
             Dir(Root);Dir(Bin);Dir(Folder);
             Assert(Exists(ticket),Ui.T("bin\\DeskRender 已有其他文件，未改动。"));
             var fields=Encoding.UTF8.GetString(ProtectedData.Unprotect(Read(ticket,4096),Salt,DataProtectionScope.CurrentUser)).Split('\n');
+            if(fields.Length>=5&&fields.Last().StartsWith("MAT1|",StringComparison.Ordinal))
+            {
+                mount=MaterialMount.Decode(Root,fields.Last());
+                fields=fields.Take(fields.Length-1).ToArray();
+            }
             if(fields.Length>=6&&fields.Last().StartsWith("STACK1|",StringComparison.Ordinal))
             {
                 stack=GameStack.Decode(Root,fields.Last());
@@ -182,12 +196,13 @@ namespace L4D2Desk
             Journal.Guard(Root);
             Assert(!InUse("DeskRender64"),Ui.T("渲染进程仍在退出，请稍后重试。"));
             if(!Pending)return;
-            HordeFiles lab;CrowdPool pool;GameStack stack;var row=ReadTicket(out lab,out pool,out stack);var markerHash=Hash(ticket);
+            HordeFiles lab;CrowdPool pool;GameStack stack;var row=ReadTicket(out lab,out pool,out stack,out var mount);var markerHash=Hash(ticket);
             // Restore the launcher first. A conflict in one component should not prevent recovery of the others.
             // Retain the protected ticket for a second pass after any conflict.
-            Exception poolError=null,stackError=null;
+            Exception poolError=null,stackError=null,materialError=null;
             try{stack?.Restore();}catch(Exception e){stackError=e;}
             try{pool?.Clean();}catch(Exception e){poolError=e;}
+            try{mount?.Restore();}catch(Exception e){materialError=e;}
             string actual=Optional(Engine);
             if(actual==row[2])
             {
@@ -214,6 +229,7 @@ namespace L4D2Desk
                 File.Delete(path);
             }
             if(lab!=null)lab.Clean();
+            if(materialError!=null)throw new IOException(Ui.T("临时材质包或模组清单已变化，未覆盖。请检查后再次还原。"),materialError);
             if(stackError!=null)throw new IOException(GameStack.Conflict,stackError);
             if(poolError!=null)throw new IOException(Ui.T("请检查骨骼池临时文件，已保留还原记录。"),poolError);
             Assert(!Directory.EnumerateFileSystemEntries(Folder).Any(p=>!Library.Ignore.Equals(p,ticket)),
@@ -244,6 +260,7 @@ namespace L4D2Desk
         }
         internal const int StatsIncomplete=11;
         internal const int RenderWarnings=12;
+        internal const int DumpFound=14;
         // Live sampling can fall back to the previous complete row. At exit,
         // both final rows must belong to the same renderer. Only merge the
         // host's last error count after validating the entire pair.
@@ -280,6 +297,9 @@ namespace L4D2Desk
         }
         internal static int FinalResult(int result,Flight flight,bool logged)
         {
+            // A dump can also be written for a handled exception. Never turn
+            // a zero game exit into a crash on the strength of a dump alone.
+            if((result==0||result==4)&&flight.Exit==0&&flight.Evidence?.Dump!=null)return DumpFound;
             if(result!=0)return result;
             if(flight.ScriptFailure!=0)return ScriptFailed;
             if(!logged)return 6;
@@ -326,7 +346,7 @@ namespace L4D2Desk
                 (hotel?" +sv_lan 1"+HotelWait(limit)+" +map c1m1_hotel":"")+(quick?HotelWait(limit)+" +quit":"");
         }
         // A separate copy of the manager acts as a session guardian. It outlives the WPF window.
-        static FileStream Pin(string path,byte[] expected)
+        internal static FileStream Pin(string path,byte[] expected)
         {
             if(expected==null)return null;
             Regular(path);
@@ -351,7 +371,7 @@ namespace L4D2Desk
             if(lab!=null)args+=" +fps_max 120"+lab.Plan.Commands(lab.Id);
             return args;
         }
-        internal int Run(bool hotel,string archive=null,bool quick=false,bool stock=false,HordePlan plan=null,bool crowd=false,bool expandStack=false,bool texture=false,int limit=0,bool warmup=false)
+        internal int Run(bool hotel,string archive=null,bool quick=false,bool stock=false,HordePlan plan=null,bool crowd=false,bool expandStack=false,bool texture=false,int limit=0,bool warmup=false,bool materials=false)
         {
             Assert(!warmup||(!stock&&archive==null&&!texture),Ui.T("场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。"));
             Assert(FrameLimits.Contains(limit)&&(limit==0||plan==null),Ui.T("启动参数不正确。"));
@@ -376,7 +396,8 @@ namespace L4D2Desk
                 var stack=expandStack?new GameStack(Root):null;
                 string args=BuildArgs(hotel,vk!=null,quick,stock,lab,crowd,texture,limit,warmup);
                 bool deployed=!stock||lab!=null||pool!=null;
-                if(deployed)Deploy(vk,lab,stock,pool,stack);
+                MaterialMount mount=null;
+                if(deployed)mount=Deploy(vk,lab,stock,pool,stack,materials);
                 else {string problem=Check();Assert(problem=="",problem);}
                 bool exited=false;
                 var late=lab?.Plan.Dense==true?new DeferredHorde(lab.Install,()=>Pin(lab.Script,lab.Plan.Script(lab.Id))):null;
@@ -388,6 +409,7 @@ namespace L4D2Desk
                     if(lab!=null&&late==null)Expect(lab.Script,lab.HashValue);
                     var start=new ProcessStartInfo(Executable,args){UseShellExecute=false,WorkingDirectory=Root};
                     using(var locked=Pin(VulkanPath,vk))
+                    using(var pinnedMaterials=mount?.Pin())
                     using(var pinnedOriginal=stack?.PinBackup())
                     using(var pinnedLauncher=stack?.Pin())
                     using(var pinnedClient=pool?.Pin())
@@ -426,6 +448,7 @@ namespace L4D2Desk
                         }
                         record.End=DateTime.UtcNow;exited=true;code=p.ExitCode;
                         flight.WorkshopGap=WorkshopGap(workshop,Root);
+                        record.Materials=mount?.Report()??"";
                         if(late!=null)
                         {
                             late.Finish();
@@ -442,17 +465,16 @@ namespace L4D2Desk
                     late?.Dispose();
                     for(int i=0;i<120&&(InUse("left4dead2")||InUse("DeskRender64"));i++)Thread.Sleep(150);
                     bool restored=false,statsComplete=true;
+                    string host=null,client=null;
                     try
                     {
                         // The render child drains pending telemetry before closing.
-                        string host=null;
                         if(exited&&!stock)
                         {
-                            try
-                            {
-                                host=Tail(Path.Combine(Folder,"host.log"));
-                                record.Total=FinalTotals(Tail(Path.Combine(Folder,"client.log")),host,record.Vulkan,flight);
-                            }
+                            // Either side may have failed before the other opened its log.
+                            try{host=Tail(Path.Combine(Folder,"host.log"));}catch(Exception){}
+                            try{client=Tail(Path.Combine(Folder,"client.log"));}catch(Exception){}
+                            try{if(host!=null&&client!=null)record.Total=FinalTotals(client,host,record.Vulkan,flight);}
                             catch(Exception){ /* Missing evidence never blocks restoration. */ }
                         }
                         if(result==0&&!stock)
@@ -479,7 +501,7 @@ namespace L4D2Desk
                         if(exited)
                         {
                             flight.Seal(code,record.End,restored,statsComplete);
-                            try{logged=book!=null&&book.Finish(flight);}catch(Exception){}
+                            logged=RecordExit(Root,book,flight,client,host,result==4||!statsComplete);
                         }
                     }
                 }
@@ -490,7 +512,27 @@ namespace L4D2Desk
                 try{RenderRuns.Add(Root,record);}
                 catch(Exception){return 5;}
             }
+            if(result==3||result==4||flight.Evidence!=null)
+            {
+                var e=flight.Evidence??new ExitEvidence();
+                string brief=e.Dump!=null?e.Dump.Cause+" · "+e.Dump.Location:
+                    e.Fault!=ExitEvidence.Link.None?e.Renderer:result==4?Ui.T("请检查窗口模式和本机显卡。"):
+                    e.Title(flight)+" · "+ExitEvidence.Hex(unchecked((uint)flight.Exit));
+                WriteWorkerError(brief+(logged?Ui.T("  详情见「稳定性记录」。"):Ui.T("  诊断未完整保存，请检查数据目录。")));
+            }
             return FinalResult(result,flight,logged);
+        }
+        // Run only after the restoration attempt. Either log may be missing.
+        // Diagnostic I/O must not change the result or block saving the exit code.
+        internal static bool RecordExit(string root,FlightBook book,Flight flight,string client,string host,bool incomplete)
+        {
+            var evidence=new ExitEvidence();
+            try{evidence.Dump=CrashStamp.AtExit(CrashStamp.ReadSince(root,flight.Start),flight);}
+            catch(Exception){ /* Missing, damaged or inaccessible dump. */ }
+            if(flight.Backend!=0&&(flight.Exit!=0||evidence.Dump!=null||incomplete||flight.Errors>0))
+                try{evidence.Inspect(client,host);}catch(Exception){}
+            flight.Evidence=evidence.Present?evidence:null;
+            try{return book!=null&&book.Finish(flight);}catch(Exception){return false;}
         }
         internal const int ScriptFailed=13;
         static void WriteWorkerError(string message)
@@ -600,6 +642,8 @@ namespace L4D2Desk
                 process.WaitForExit(50);
             }
         }
+        internal static bool HasDiagnostic(int result)=>result==2||result==3||result==4||
+            result==ScriptFailed||result==StatsIncomplete||result==RenderWarnings||result==DumpFound;
         internal static int WaitForWorker(Process worker,out string reason)
         {
             // .NET Framework leaves requested standard streams open after Process.Dispose().
@@ -609,7 +653,7 @@ namespace L4D2Desk
             });
             log.Accept('\n');
             int result=worker.ExitCode;
-            reason=result==2||result==ScriptFailed?log.Diagnostic:"";
+            reason=HasDiagnostic(result)?log.Diagnostic:"";
             return result;
         }
         internal static string ReadProbe(Process probe,out string detail)
@@ -631,6 +675,8 @@ namespace L4D2Desk
             try
             {
                 int limit=ReadLimit(ref argv);
+                bool materials=argv.Length>=5&&argv.Last()=="--materials";
+                if(materials)argv=argv.Take(argv.Length-1).ToArray();
                 bool warmup=argv.Length>=5&&argv.Last()=="--warmup";
                 if(warmup)argv=argv.Take(argv.Length-1).ToArray();
                 bool texture=argv.Length>=5&&argv.Last()=="--hd";
@@ -641,12 +687,13 @@ namespace L4D2Desk
                 bool stock=argv.Length==5&&argv[4]=="--stock";
                 Assert((argv.Length==4||stock||(argv.Length==6&&argv[4]=="--vulkan"))&&argv[1]=="--desk-render",Ui.T("启动参数不正确。"));
                 Assert(!warmup||(argv.Length==4&&!texture),Ui.T("场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。"));
+                Assert(!stock||!materials,Ui.T("原版对照不加载临时材质包。"));
                 Assert(!stock||!texture,Ui.T("原版对照不支持纹理按需加载。"));
                 string key=argv[3];
                 bool lab=key!=null&&key.StartsWith("horde-",StringComparison.Ordinal);
                 Assert(lab||key=="menu"||key=="hotel"||key=="quick",Ui.T("启动参数不正确。"));
                 var plan=lab?HordePlan.Decode(key):null;
-                return new RenderBridge(argv[2]).Run(key=="hotel"||key=="quick",argv.Length==6?argv[5]:null,key=="quick",stock,plan,crowd,expanded,texture,limit,warmup);
+                return new RenderBridge(argv[2]).Run(key=="hotel"||key=="quick",argv.Length==6?argv[5]:null,key=="quick",stock,plan,crowd,expanded,texture,limit,warmup,materials);
             }
             catch(Exception e)
             {

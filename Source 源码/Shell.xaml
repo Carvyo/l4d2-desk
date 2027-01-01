@@ -269,7 +269,7 @@
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Ellipse x:Name="UpdateDot" Width="7" Height="7" Fill="{DynamicResource Gold}" Stroke="{DynamicResource Surface}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed"/>
                   </Grid>
-                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.7" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.9" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </StackPanel>
               </Button>
               <Button x:Name="SwitchLanguage" Style="{StaticResource Small}" Padding="6,0" MinWidth="36" Height="30" FontSize="12" Content="English"/>
@@ -1673,7 +1673,7 @@
                     <StackPanel Orientation="Horizontal"><TextBlock Text="诊断工具"/><TextBlock x:Name="RenderMoreIcon" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11" Margin="7,1,0,0"/></StackPanel>
                   </Button>
                   <Button x:Name="RenderClip" Content="查看片段" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="6,0,0,0" Foreground="{DynamicResource Info}" Visibility="Collapsed"/>
-                  <Button x:Name="RenderTrace" Content="稳定性记录" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="6,0,0,0" ToolTip="查看最近 90 秒采样、异常退出和本地崩溃记录"/>
+                  <Button x:Name="RenderTrace" Content="稳定性记录" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="6,0,0,0" ToolTip="查看崩溃原因、复制诊断，或检查最近 90 秒的读数"/>
                   <Button x:Name="RenderHorde" Content="尸潮控制" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="6,0,0,0" IsEnabled="False" ToolTip="本地守护、分批尸潮与阶梯压测"/>
                   <Button x:Name="RenderRecover" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="还原原版组件" Visibility="Collapsed" Margin="8,0"/>
                   <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">

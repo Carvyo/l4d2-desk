@@ -94,12 +94,18 @@ namespace L4D2Desk
             }
             return true;
         }
-        public static string Decode(byte[] bytes)
+        static readonly Encoding StrictUtf8=new UTF8Encoding(false,true);
+        public static string Decode(byte[] bytes)=>DecodeRange(bytes,0,bytes.Length);
+        internal static string DecodeRange(byte[] bytes,int start,int length)
         {
-            if (bytes.Length >= 2 && bytes[0] == 255 && bytes[1] == 254) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-            if (bytes.Length >= 2 && bytes[0] == 254 && bytes[1] == 255) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
-            try { return new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF'); }
-            catch (DecoderFallbackException) { return Encoding.GetEncoding(936).GetString(bytes); }
+            if (length >= 2 && bytes[start] == 255 && bytes[start+1] == 254) return Encoding.Unicode.GetString(bytes,start+2,length-2);
+            if (length >= 2 && bytes[start] == 254 && bytes[start+1] == 255) return Encoding.BigEndianUnicode.GetString(bytes,start+2,length-2);
+            try
+            {
+                var value=StrictUtf8.GetString(bytes,start,length);
+                return value.Length>0&&value[0]=='\uFEFF'?value.TrimStart('\uFEFF'):value;
+            }
+            catch (DecoderFallbackException) { return Encoding.GetEncoding(936).GetString(bytes,start,length); }
         }
         public static string Clean(string text, int max)
         {

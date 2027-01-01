@@ -190,7 +190,11 @@ namespace L4D2Desk
                 if(observed!=null)DrawHordeStrip(observed);
             };
             Button("RenderHorde").Click+=delegate{if(Ready)Attempt(OpenHorde);};
-            Button("RenderTrace").Click+=delegate{if(Ready)OpenTrace();};
+            Button("RenderTrace").Click+=delegate{
+                if(!Ready)return;
+                MarkDiagnosis(false);
+                OpenTrace();
+            };
             Button("RenderTextures").Click+=delegate{if(Ready)Attempt(OpenTextures);};
             Button("RenderCompare").Click+=delegate{if(Ready)Attempt(()=>OpenRuns(null));};
             Button("RenderClip").Click+=delegate{if(Ready&&lastClip!=null)Attempt(()=>OpenRuns(lastClip));};
@@ -288,6 +292,13 @@ namespace L4D2Desk
                         plan==null?hd.Info(true):plan.Label+"   ·   "+plan.Cap+Ui.T(" 只")+hd.Label;
                     Text("RenderIntro").ToolTip=hd.Info(true)+hd.Detail+Ui.T("\n按核对过的贴图数据量计算。实际内存请看渲染进程私有占用。");
                 }
+                if(current.Materials!="")
+                {
+                    var intro=Text("RenderIntro");
+                    string lookup=Ui.T("材质查找优化")+" · "+MaterialMount.Describe(current.Materials);
+                    if(plan==null&&current.Warmup==null&&current.Texture.Mode==0)intro.Text=lookup;
+                    intro.ToolTip=lookup+(intro.ToolTip==null?"":"\n"+intro.ToolTip);
+                }
                 return;
             }
             Text("RenderApiName").Text=UseStock?Ui.T("原版 D3D9"):UseVulkan?"Vulkan · DXVK":"Direct3D 9";
@@ -357,7 +368,7 @@ namespace L4D2Desk
             ++renderGeneration;renderNextCheck=DateTime.MinValue;
             if(changed)
             {
-                ClearPlot();renderNote=renderNoteDetail=renderCheckIssue="";renderFailed=false;
+                ClearPlot();MarkDiagnosis(false);renderNote=renderNoteDetail=renderCheckIssue="";renderFailed=false;
                 LoadChoices();DrawBackendTitle();
                 RenderButtons(false,false,false);RenderStatus(Ui.T("正在检查游戏目录"),Ui.T("检查原版组件及运行状态。"));
             }
@@ -398,6 +409,14 @@ namespace L4D2Desk
             line.Points=points;
             var fill=new PointCollection(points);
             fill.Add(new Point(w-1,h));fill.Add(new Point(points[0].X,h));area.Points=fill;
+        }
+        // Highlight the existing entry until the user opens it, starts a new run
+        // or changes games. Never interrupt recovery with a modal notification.
+        void MarkDiagnosis(bool pending)
+        {
+            var trace=Button("RenderTrace");
+            if(pending)trace.SetResourceReference(Control.ForegroundProperty,"Accent");
+            else trace.ClearValue(Control.ForegroundProperty);
         }
         void RenderStatus(string title,string detail,bool warning=false)
         {
@@ -493,7 +512,7 @@ namespace L4D2Desk
                 var selected=vulkanArchive;
                 bool wantsVulkan=UseVulkan;
                 var state=await Task.Run(()=>{
-                    var now=RenderSample.Read(bridge);
+                    var now=RenderSample.Read(bridge,true);
                     bool busy=now.Running||RenderBridge.Busy;
                     string issue=check&&!busy&&!pending?bridge.Check():null;
                     return new{Sample=now,Busy=busy,Steam=RenderBridge.InUse("steam"),Issue=issue,
@@ -559,12 +578,12 @@ namespace L4D2Desk
             renderNote=title;renderNoteDetail=description;renderFailed=problem;renderNextCheck=DateTime.MinValue;
             if(!closed){Tell(title);RenderStatus(title,description,problem);UpdateStockLaunch();RefreshRender();}
         }
-        internal static int RenderChild(string root,bool hotel,bool quick,string archive,out string explanation,bool stock=false,HordePlan plan=null,bool crowd=false,bool texture=false,int limit=0,bool warmup=false)
+        internal static int RenderChild(string root,bool hotel,bool quick,string archive,out string explanation,bool stock=false,HordePlan plan=null,bool crowd=false,bool texture=false,int limit=0,bool warmup=false,bool materials=false)
         {
             var app=Assembly.GetExecutingAssembly().Location;
             if(archive!=null)SafeFiles.Regular(archive);
             var psi=new ProcessStartInfo(app,"--desk-render \""+root+"\" "+(plan!=null?plan.Key:quick?"quick":hotel?"hotel":"menu")+
-                (stock?" --stock":archive==null?"":" --vulkan \""+archive+"\"")+(crowd?" --large-horde":"")+(texture?" --hd":"")+(warmup?" --warmup":"")+RenderBridge.LimitArgument(limit)){
+                (stock?" --stock":archive==null?"":" --vulkan \""+archive+"\"")+(crowd?" --large-horde":"")+(texture?" --hd":"")+(warmup?" --warmup":"")+(materials?" --materials":"")+RenderBridge.LimitArgument(limit)){
                 WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory,CreateNoWindow=true,UseShellExecute=false,RedirectStandardError=true};
             using(var worker=Process.Start(psi))return RenderBridge.WaitForWorker(worker,out explanation);
         }
@@ -583,19 +602,21 @@ namespace L4D2Desk
             string archive;
             if(!ResolveBackend(out archive))return;
             bool crowd=ExpandPool||plan?.Dense==true,texture=UseTexture;
-            int limit;bool warmup;
-            if(!ConfirmLaunch(stock,plan,hotel,quick,archive,crowd,out limit,out warmup))return;
+            int limit;bool warmup,materials;
+            if(!ConfirmLaunch(stock,plan,hotel,quick,archive,crowd,out limit,out warmup,out materials))return;
             launchWarmup=warmup;
             launchLimit=plan==null?limit:120;
             var watch=processorWatch=stock||plan!=null?null:new ProcessorWatch();
+            MarkDiagnosis(false);
             renderWorker=true;int epoch=BeginRenderTask();ClearPlot();RenderButtons(false,false,false);
-            RenderStatus(Ui.T("正在准备渲染组件"),Ui.T("正在校验安装目录和原版文件。"));
+            RenderStatus(Ui.T("正在准备渲染组件"),materials?Ui.T("正在核对游戏文件，并为本局准备材质引用。"):Ui.T("正在校验安装目录和原版文件。"));
             string reason="";int result=-1;
-            try{result=await Task.Run(()=>RenderChild(path,hotel,quick,archive,out reason,stock,plan,crowd,texture,limit,warmup));}
+            try{result=await Task.Run(()=>RenderChild(path,hotel,quick,archive,out reason,stock,plan,crowd,texture,limit,warmup,materials));}
             catch(Exception ex){reason=ex.GetBaseException().Message;}
             finally{watch?.Dispose();processorWatch=null;renderWorker=false;launchLimit=-1;launchWarmup=false;}
             if(!FinishRenderTask(epoch,path))return;
             ResetRunChoices(result);
+            if(result!=2&&RenderBridge.HasDiagnostic(result))MarkDiagnosis(true);
             if(result==0&&watch?.Seen==true)RenderNote(Ui.T("已还原并保存记录 · 本局曾持续掉帧"),ProcessorAdvice(limit),true);
             else if(result==0&&crowd)RenderNote(Ui.T("已还原原版文件"),Ui.T("在「稳定性记录」查看本局骨骼池、线程栈和内存记录。"));
             else if(result==RenderBridge.ScriptFailed)RenderNote(Ui.T("尸潮脚本准备失败"),reason==""?Ui.T("请在「稳定性记录」核对安装或锁定状态。"):reason,true);
@@ -604,13 +625,14 @@ namespace L4D2Desk
             else if(result==9)RenderNote(Ui.T("原版客户端文件发生变化"),Ui.T("本次扩容副本已清理。请检查是否有 Steam 更新，暂时不要启用扩容。"),true);
             else if(result==0&&(stock||plan!=null))RenderNote(Ui.T("本局结束，记录已保存"),Ui.T("打开「稳定性记录」可查看本轮读数和历史。"));
             else if(result==6)RenderNote(Ui.T("本局已结束，稳定性记录未完整保存"),Ui.T("请检查管理器旁的数据目录，原文件保留。"),true);
-            else if(result==RenderBridge.RenderWarnings)RenderNote(Ui.T("本局检测到渲染错误"),Ui.T("原版组件已还原。「稳定性记录」中保留了错误次数，本局不参与性能和尸潮对比。"),true);
-            else if(result==RenderBridge.StatsIncomplete)RenderNote(Ui.T("本局统计未完整"),Ui.T("原版组件已还原。已保留采样记录，本局不参与性能和尸潮对比。"),true);
+            else if(result==RenderBridge.RenderWarnings)RenderNote(Ui.T("本局检测到渲染错误"),reason!=""?reason:Ui.T("原版组件已还原。「稳定性记录」中保留了错误次数，本局不参与性能和尸潮对比。"),true);
+            else if(result==RenderBridge.StatsIncomplete)RenderNote(Ui.T("本局统计未完整"),reason!=""?reason:Ui.T("原版组件已还原。已保留采样记录，本局不参与性能和尸潮对比。"),true);
             else if(result==7&&plan==null)RenderNote(Ui.T("本局数据待核对"),Ui.T("请在「稳定性记录」查看本局的组件和纹理状态。"),true);
             else if(result==7)RenderNote(Ui.T("本次尸潮未完整结束"),Ui.T("请在「稳定性记录」核对脚本读数。确认已加载战役、处于本地模式且没有其他玩家加入。"),true);
             else if(result==0)RenderNote(quick?Ui.T("已还原并保存旅馆快测记录"):Ui.T("原版组件已还原，整局数据已保存"),Ui.T("打开「性能对比」，可查看最近 30 条整局与片段记录。"));
             else if(result==5)RenderNote(Ui.T("原版组件已还原，性能记录未保存"),Ui.T("可能是运行时间过短、数据不完整或本地记录文件不可写。"),true);
-            else if(result==3||result==4)RenderNote(result==3?Ui.T("游戏异常退出，已核对原版组件"):Ui.T("未检测到完整画面提交"),result==3?Ui.T("打开「稳定性记录」，核对最近一次读数和本地崩溃位置。"):Ui.T("请检查窗口模式和本机显卡。"),true);
+            else if(result==RenderBridge.DumpFound)RenderNote(Ui.T("检测到游戏转储"),reason!=""?reason:Ui.T("游戏退出码为零。请在「稳定性记录」查看异常位置。"),true);
+            else if(result==3||result==4)RenderNote(result==3?Ui.T("游戏异常退出，已核对原版组件"):Ui.T("未检测到完整画面提交"),reason!=""?reason:result==3?Ui.T("打开「稳定性记录」，核对最近一次读数和本地崩溃位置。"):Ui.T("请检查窗口模式和本机显卡。"),true);
             else RenderNote(Ui.T("未能完成渲染会话"),reason==""?Ui.T("请检查运行环境和还原提示。"):reason,true);
         }
         async void RestoreRenderer()

@@ -1,5 +1,47 @@
 # 版本记录
 
+## 未发布 · D3D9 场景预热 / Unreleased
+
+- 换图清理大量贴图时，64 位 D3D9 渲染器可以利用两批绘制命令之间的空闲时间分批释放旧贴图，缩短游戏等待下一张贴图的时间。若绘制持续占满空闲时间，就把剩余工作分给接下来四帧。遇到大量小贴图时，同时考虑释放次数与贴图大小，减少单帧连续释放数百张贴图的情况。沿用「场景预热」，默认关闭。Steam 启动、原版对照、Vulkan 和高清纹理按需加载的行为保持原样。
+- 检查设备、显存、系统内存和提交余量，限制暂留贴图的数量、估算大小和等待时间。设备重置、内存不足、显存查询或退出时会优先清空。扩展 32 位和 64 位测试，覆盖大小贴图的两种排列顺序、空闲回收后同一帧反复提交、内存上限、贴图回读和设备重置。
+- 本机前台对照中，部分换图阶段的资源等待缩短了。集中重画仍可能出现长帧，开局首次显示 HUD 时也可能停顿。不同功耗限制下的测试结果不宜直接比较。管理器保留游戏原有的武器栏和队友状态栏。
+
+With **Scene warmup** enabled, the 64-bit D3D9 renderer can release a batch of old textures between command submissions. During continuous drawing, it spreads the remaining work over four frames. For large batches it gives more weight to the number of releases so that hundreds of small textures are less likely to fall on the same frame. It checks available memory and drains the batch before a reset, a memory query, a retry under allocation pressure or shutdown. The option remains off by default. This change targets the wait for the next texture during a map change. The game can still pause during material processing, a burst of draw calls or the first HUD update. Compare runs with the same power limits. Weapon and teammate panels remain unchanged.
+
+## v0.15.9 · 本地验证版 / Local preview
+
+### 异常退出与启动准备
+
+- 「启动与渲染 → 稳定性记录」增加本局诊断和「复制诊断」。先看异常类型、位置、游戏退出码和渲染提示，再结合最后一次采样与还原状态复测。没有采样的异常会话也能显示线索，正常游戏不显示异常卡片。
+- 区分游戏异常退出、渲染器启动失败、通信等待超时、子进程提前退出、设备和命令错误。缺少转储时，只按退出码提示可能的类型。未知退出码保留原值，零退出码遇到游戏转储会单独提示。
+- 转储须在退出附近、进程号一致且只有一个匹配结果。只保存异常码、已识别的模块名、相对偏移及有限的分类信息。手动刷新仍能查看本机游戏转储，直接用 Steam 启动时可单独复制转储摘要。
+- 新增 `stability.exits`，跟随同目录最近 18 局的主记录。保留原版主记录格式。无法读取的诊断文件原样保留，诊断失败不阻塞还原。管理器自身遇到未处理的托管异常时，尝试写入独立的 `manager-error.txt`。两者均为本地记录。详见[崩溃诊断](Docs%20文档/RENDERING.md#exit-diagnosis)。
+- 缩短启动前材质查找的准备工作。读取 VPK 目录时直接解码当前字段，同一文件内的相邻小读取复用一小段数据。每次启动重新检查本机资源，保持原有冲突检测、大小上限与还原规则。
+
+### Exit diagnosis and launch preparation
+
+- **Launch & render → Stability log** shows a diagnosis for the affected run. **Copy diagnosis** includes the available exit details, last sample, recovery status and next steps. Early exits still have a summary. Clean runs keep the regular charts.
+- Game exceptions, renderer startup failures, timeouts, child exits, device errors and command failures have distinct messages. A missing dump falls back to the exit code. Unrecognized codes remain visible and a dump with a zero exit code is labeled separately.
+- Only a unique dump close to exit with the matching process ID can be linked. The summary retains the exception code, recognized module, relative offset and limited categories. **Copy dump summary** also works with a local dump from Steam launch.
+- `stability.exits` follows the last 18 runs per game folder, preserving the original main log format. Desk keeps unreadable files intact and prioritizes recovery. Unhandled managed exceptions in Desk itself can leave a separate `manager-error.txt`. Both stay local. See [Reading and sharing a diagnosis](Docs%20文档/RENDERING.md#exit-diagnosis-en).
+- Material lookup decodes VPK directory fields in place and reuses nearby reads within a single file. Each launch checks the current add-ons again, retaining conflict checks, size limits and recovery rules.
+
+## v0.15.8 · 本地验证版 / Local preview
+
+### 材质查找优化
+
+- 选择 64 位 D3D9 或 Vulkan 后，启动确认框默认勾选「材质查找优化」。本局可单独取消，不影响场景预热、高清纹理按需加载和下一次启动。Steam 启动和原版对照保持原样。
+- 每次启动都在本机核对模型、材质、散装文件、地图内嵌资源和模组。只为缺失且去向一致的普通感染者材质路径生成临时引用。遇到替换、歧义或无法可靠检查的资源时跳过相应引用或本局优化。
+- 退出后清理本局生成的包和对应的清单记录，保留其他 MOD 的开关、顺序和注释。中断后可从「启动与渲染」还原。遇到文件变动时保留有冲突的文件和恢复记录。
+- 本局信息和对比记录显示引用数量或跳过原因。仅比较材质引用相同且已核实的记录。参见[使用和还原](Docs%20文档/RENDERING.md#material-lookup)。
+
+### Material lookup
+
+- The launch dialog enables material lookup by default for external 64-bit D3D9 and Vulkan. Turn it off for a single run to compare results. Steam launch and the stock control are unchanged.
+- Desk checks the local game, maps and add-ons before launch. It creates temporary references only for missing paths that lead to the same original common infected material. Conflicts are skipped. If the search order cannot be verified, Desk skips the optimization.
+- After exit, Desk removes its own temporary pack and its entry from the current add-on list. Other entries, changes and comments are preserved. Recovery keeps conflicting files for review after an interrupted run.
+- Session details and comparisons show the reference count or the reason Desk skipped the optimization. Runs with different or unconfirmed references are excluded from automatic rankings.
+
 ## [v0.15.7](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.7) · 2027-01-01
 
 **[中文便携包](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-win-x64.zip) · [English portable ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-win-x64-en.zip)** · [源码 / Source](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-source.zip) · [SHA-256](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/SHA256SUMS.txt) · [English release notes](#v0157-en) · [完整代码差异 / Compare](https://github.com/Carvyo/l4d2-desk/compare/v0.15.1...v0.15.7)

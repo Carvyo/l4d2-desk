@@ -449,6 +449,73 @@ internal static class RenderSmoke
     {
         const BindingFlags instance=BindingFlags.Instance|BindingFlags.NonPublic;
         const BindingFlags shared=BindingFlags.Static|BindingFlags.NonPublic;
+        var markButton=type.GetMethod("MarkDiagnosis",instance);
+        var traceButton=ButtonFor("RenderTrace");
+        markButton.Invoke(ui,new object[]{true});
+        Check(traceButton.ReadLocalValue(Control.ForegroundProperty)!=DependencyProperty.UnsetValue&&
+            traceButton.Foreground==traceButton.FindResource("Accent"),"highlight the existing log button after an incident");
+        markButton.Invoke(ui,new object[]{false});
+        Check(traceButton.ReadLocalValue(Control.ForegroundProperty)==DependencyProperty.UnsetValue,
+            "clear the diagnosis marker without changing the button style");
+        // Synthetic rows keep UI verification independent of personal sessions and dumps.
+        var flightType=asm.GetType("L4D2Desk.Flight");
+        var crashType=asm.GetType("L4D2Desk.CrashStamp");
+        var evidenceType=asm.GetType("L4D2Desk.ExitEvidence");
+        var sessions=Array.CreateInstance(flightType,4);
+        var localDumps=Array.CreateInstance(crashType,1);
+        var empty=Array.CreateInstance(crashType,0);
+        Action<object,string,object> set=(obj,key,value)=>obj.GetType().GetField(key,instance).SetValue(obj,value);
+        var when=new DateTime(2026,12,31,12,0,0,DateTimeKind.Utc);
+        for(int i=0;i<sessions.Length;i++)
+        {
+            var row=Activator.CreateInstance(flightType,true);
+            set(row,"Pid",371+i);set(row,"Backend",1);set(row,"Finished",true);set(row,"Restored",true);
+            set(row,"Start",when.AddMinutes(-10-i));set(row,"End",when.AddMinutes(-i));
+            if(i==0)
+            {
+                set(row,"Exit",unchecked((int)0xC0000005));
+                var d=Activator.CreateInstance(crashType,true);
+                set(d,"Utc",when);set(d,"Pid",371);set(d,"Module","client.dll");set(d,"Code",0xC0000005u);
+                set(d,"Offset",0x35FE1Cu);set(d,"Access",0);set(d,"NullRead",true);
+                var evidence=Activator.CreateInstance(evidenceType,true);set(evidence,"Dump",d);set(row,"Evidence",evidence);
+                localDumps.SetValue(d,0);
+            }
+            else if(i==2)set(row,"Exit",unchecked((int)0xC0000017));
+            else if(i==3)
+            {
+                var e=Activator.CreateInstance(evidenceType,true);
+                set(e,"Fault",Enum.Parse(evidenceType.GetField("Fault",instance).FieldType,"Timeout"));
+                set(e,"Detail",258u);set(row,"Evidence",e);
+            }
+            sessions.SetValue(row,i);
+        }
+        var trace=(Window)type.GetMethod("TraceDialog",instance).Invoke(ui,new object[]{sessions,empty,""});
+        ShowOffscreen(trace);
+        var action=Find<Button>(trace,"TraceCopy");
+        Check(action.IsVisible&&action.Content.ToString()==(en?"Copy diagnosis":"复制诊断")&&
+            Find<TextBlock>(trace,"TraceClues").Text.Contains("client.dll + 0x35FE1C")&&
+            Find<TextBlock>(trace,"TraceAdvice").Text.Contains(en?"pool":"骨骼池"),"stored crash card without original dump");
+        Snapshot("exit-diagnosis",trace);
+        var choices=Find<ComboBox>(trace,"TraceSession");
+        choices.SelectedIndex=1;trace.UpdateLayout();
+        Check(!action.IsVisible&&Find<TextBlock>(trace,"TraceClues").Text=="","clear prior diagnosis on clean session");
+        choices.SelectedIndex=2;trace.UpdateLayout();
+        Check(action.IsVisible&&Find<TextBlock>(trace,"TraceClues").Text.Contains("0xC0000017")&&
+            Find<TextBlock>(trace,"TraceCause").Text.Contains(en?"Memory allocation":"内存分配失败"),"exit-code fallback without minidump");
+        choices.SelectedIndex=3;trace.UpdateLayout();
+        Check(action.IsVisible&&Find<TextBlock>(trace,"TraceClues").Text.Contains(en?"Renderer response timed out":"等待渲染器响应超时")&&
+            !Find<TextBlock>(trace,"TraceClues").Text.Contains("0xC0000017"),"renderer timeout does not reuse a previous game exit");
+        choices.SelectedIndex=0;trace.Width=724;trace.Height=464;trace.UpdateLayout();
+        Check(action.IsVisible&&Find<Button>(trace,"TraceClose").IsVisible,"small crash view keeps its controls");
+        Snapshot("exit-compact",trace);trace.Close();
+        var standalone=(Window)type.GetMethod("TraceDialog",instance).Invoke(ui,new object[]{Array.CreateInstance(flightType,0),localDumps,""});
+        ShowOffscreen(standalone);
+        var copyFile=Find<Button>(standalone,"TraceCopyDump");
+        Check(copyFile.IsVisible&&copyFile.Content.ToString()==(en?"Copy dump summary":"复制转储摘要")&&
+            Find<TextBlock>(standalone,"TraceRepeats").Text.Contains("0xC0000005"),"game dump without a monitored session");
+        Check(Find<TextBlock>(standalone,"TraceRepeats").Text.Contains(en?"locally. Matches":"摘要。与密集"),
+            "standalone summary and suggestion use locale spacing");
+        Snapshot("exit-standalone",standalone);standalone.Close();
         var archives=type.GetMethod("ArchiveControls",instance);
         var page=ButtonFor("RenderRelease");var picker=ButtonFor("RenderPackage");
         archives.Invoke(ui,new object[]{true,null});
@@ -471,6 +538,7 @@ internal static class RenderSmoke
         Check(play.IsEnabled&&!play.IsDefault&&Find<Button>(cap,"LaunchCancel").IsCancel,
             "never auto-confirm a launch");
         Check(Find<CheckBox>(cap,"LaunchWarmup")==null,"Vulkan has no extra texture warmup");
+        Check(Find<CheckBox>(cap,"LaunchMaterials")?.IsChecked==true,"Vulkan enables lookup by default");
         Snapshot("confirm-default",cap);
         drop.SelectedIndex=-1;
         Check(!play.IsEnabled,"missing cap disables approval");
@@ -489,12 +557,20 @@ internal static class RenderSmoke
         hdToggle.IsChecked=false;
         Func<bool,Window> nativeReview=stock=>(Window)review.Invoke(ui,new object[]{stock,null,false,false,false,false});
         var native=nativeReview(false);
+        var lookup=LogicalTreeHelper.FindLogicalNode(native,"LaunchMaterials") as CheckBox;
+        Check(lookup?.IsChecked==true,"D3D9 enables lookup");
+        lookup.IsChecked=false;
         var idle=LogicalTreeHelper.FindLogicalNode(native,"LaunchWarmup") as CheckBox;
         Check(idle!=null&&idle.IsChecked==false,"native warmup is opt-in and reachable before confirmation");
         ShowOffscreen(native);
         Check(System.Windows.Automation.AutomationProperties.GetName(idle).Contains(en?"Scene warmup":"场景预热")&&
             System.Windows.Automation.AutomationProperties.GetHelpText(idle).Contains(en?"video memory":"显存"),
             "localized warmup and memory hint");
+        Check(System.Windows.Automation.AutomationProperties.GetName(lookup).Contains(en?"Material lookup":"材质查找优化")&&
+            System.Windows.Automation.AutomationProperties.GetHelpText(lookup).Contains("addons")&&
+            System.Windows.Automation.AutomationProperties.GetHelpText(lookup).Contains(en?"exit":"退出"),
+            "localized lookup scope and removal hint");
+        Check(lookup.ActualWidth>=330&&lookup.ActualHeight>=30&&lookup.IsVisible,"lookup row visible and selectable");
         Check(idle.ActualWidth>=330&&idle.ActualHeight>=30&&idle.IsVisible,"warmup row fits");
         Snapshot("confirm-warmup",native);
         idle.IsChecked=true;
@@ -506,10 +582,12 @@ internal static class RenderSmoke
             (!en||detail.ActualHeight>=35),"the memory warning wraps inside a narrow confirmation");
         native.Close();
         var next=nativeReview(false);
+        Check(((CheckBox)LogicalTreeHelper.FindLogicalNode(next,"LaunchMaterials")).IsChecked==true,"lookup opt-out is per launch");
         Check(((CheckBox)LogicalTreeHelper.FindLogicalNode(next,"LaunchWarmup")).IsChecked==false,
             "warmup only applies to one launch");
         next.Close();
         var stockReview=nativeReview(true);
+        Check(LogicalTreeHelper.FindLogicalNode(stockReview,"LaunchMaterials")==null,"stock has no lookup");
         Check(LogicalTreeHelper.FindLogicalNode(stockReview,"LaunchWarmup")==null,"stock has no warmup");
         stockReview.Close();
         hdToggle.IsChecked=true;

@@ -428,6 +428,8 @@ namespace L4D2Desk
                     edge.SetResourceReference(Border.BorderBrushProperty,"LineSoft");
                     table.Children.Add(edge);
                 };
+                if(a.Materials!=""||pair&&b.Materials!="")
+                    line(Ui.T("材质查找优化"),MaterialMount.Describe(a.Materials),pair?MaterialMount.Describe(b.Materials):"—","—","Quiet",false);
                 if(a.Warmup||pair&&b.Warmup)
                 {
                     Func<RenderRun,string> picked=r=>r.RequestedLimit<0?"—":r.Warmup?Ui.T("已选"):Ui.T("未选");
@@ -495,6 +497,7 @@ namespace L4D2Desk
                     a.Texture.Errors>0||b.Texture.Errors>0?Ui.T("有贴图恢复失败。请先检查稳定性记录。"):
                     a.RequestedLimit<0||a.Scene==2&&a.Capture==0?Ui.T("旧记录缺少限帧或采样方式。仅显示差值，建议重新采样。"):
                     a.Pool==1||b.Pool==1||a.Stack==1||b.Stack==1||a.Texture.Mode==1?Ui.T("有增强选项未确认。请先检查稳定性记录。"):
+                    a.Materials!=b.Materials||a.Materials.StartsWith("-",StringComparison.Ordinal)?Ui.T("材质引用不同或未确认启用。请核对本局设置和模组，暂不评优。"):
                     a.WarmupPair(b)?Ui.T("两局场景预热设置不同。请同时比较首次转向和前几秒的慢帧。"):
                     a.Warmup!=b.Warmup?Ui.T("除了场景预热，还有其他设置不同。请核对渲染方式、分辨率和场景。"):
                     mixed?Ui.T("场景、增强选项或分辨率不同。星号表示途中改过分辨率，比较时请核对设置。"):

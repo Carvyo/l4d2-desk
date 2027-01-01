@@ -18,6 +18,10 @@ Click **Launcher →** on an enabled campaign to bring the selected chapter to t
 
 In **Related files**, press **Ctrl + F** to search package paths. Hold Ctrl or Shift to select multiple rows, then press **Ctrl + C** to copy their paths. Use **Text view** to copy part of a name or include file sizes.
 
+**Material lookup (v0.15.8 source preview)** · Desk checks your maps and add-ons before each 64-bit D3D9 or Vulkan launch. It creates temporary references to common infected materials and removes the pack on exit. Leave the option enabled or clear it for one run in the launch dialog. [How it works and how to recover](RENDERING.md#material-lookup)
+
+**Crash diagnosis (v0.15.9 source preview)** · Open **Launch & render → Stability log**, select the affected run and choose **Copy diagnosis**. A matched game dump provides the exception type and any recognized module and offset. Otherwise, check the exit code and available renderer clues. For Steam launches, check **Game dump files**. [Reading and sharing a diagnosis](RENDERING.md#exit-diagnosis-en)
+
 **Scene warmup** · To try preparing resources before a turn or a campaign switch, select **64-bit D3D9**, turn off **HD textures on demand** and check **Scene warmup** at launch. For this session, the renderer remembers texture sizes and formats and waits for the next map to start creating textures before allocating space. Resource loading and the first HUD frame can still hitch. [Setup and measurements](RENDERING.md#warmup-en-0156)
 
 You can also use the manager on its own to browse campaigns inside VPKs, check SourceMod dependencies and roll back supported file changes.

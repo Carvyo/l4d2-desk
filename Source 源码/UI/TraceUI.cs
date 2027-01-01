@@ -23,7 +23,9 @@ namespace L4D2Desk
                 {
                     string warning="";
                     var history=await Task.Run(()=>new FlightBook(root).List(out warning));
-                    var stamps=await Task.Run(()=>CrashStamp.Recent(root));
+                    CrashStamp[] stamps;
+                    try{stamps=await Task.Run(()=>CrashStamp.Recent(root));}
+                    catch(Exception){stamps=Array.Empty<CrashStamp>();warning=Ui.T("无法检查游戏转储，仍可查看已保存的诊断。");}
                     if(closed||!Ready||!Library.Ignore.Equals(root,data.Root))return;
                     var dialog=TraceDialog(history,stamps,warning);
                     if(dialog.ShowDialog()!=true)return;
@@ -101,14 +103,20 @@ namespace L4D2Desk
             var reload=Place(heading,MetricButton(Ui.T("刷新"),"TraceReload","Small"),Dock.Right);
             reload.Click+=delegate{dialog.Tag="refresh";dialog.DialogResult=true;};
             heading.Children.Add(MetricText(Ui.T("稳定性记录"),"Ink",22,true));
-            var lead=Place(body,ReviewText(issue.Length>0?issue:Ui.T("最近 18 局。默认显示末尾 90 秒，勾选「整局趋势」可对比连续换图前后的资源。"),issue.Length>0?"Danger":"Quiet",12.5),Dock.Top);
+            string trendHelp=Ui.T("最近 18 局。默认显示末尾 90 秒，勾选「整局趋势」可对比连续换图前后的资源。");
+            var lead=Place(body,ReviewText(issue.Length>0?issue:rows.Length==0?
+                Ui.T("记录按游戏目录分开保存。直接从 Steam 启动时，仅能查看游戏留下的转储。"):trendHelp,
+                issue.Length>0?"Danger":"Quiet",12.5),Dock.Top);
             lead.Margin=new Thickness(0,4,0,14);
             var foot=Place(body,new DockPanel {Margin=new Thickness(0,14,0,0)},Dock.Bottom);
             var close=Place(foot,MetricButton(Ui.T("关闭"),"TraceClose","",true),Dock.Right);
             close.MinWidth=88;
             var export=Place(foot,MetricButton(Ui.T("导出本局 CSV"),"TraceExport","Primary"),Dock.Right);
             export.Margin=new Thickness(8,0,10,0);
-            foot.Children.Add(ReviewText(Ui.T("仅保存在本机。导出只含数值和方案，不含转储、账号或聊天内容。"),"Quiet",12));
+            string exportHelp=Ui.T("仅保存在本机。导出只含数值和方案，不含转储、账号或聊天内容。");
+            string copyHelp=Ui.T("管理器不会上传诊断或转储。分享前请先核对摘要。");
+            var privacy=ReviewText(rows.Length==0?copyHelp:exportHelp,"Quiet",12);
+            foot.Children.Add(privacy);
             var view=new StackPanel();
             body.Children.Add(new ScrollViewer{Content=view,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
             var section=new StackPanel();
@@ -132,8 +140,28 @@ namespace L4D2Desk
                 Grid.SetColumn(band,j);grid.Children.Add(band);
             }
             var info=ReviewText("","Sub",13);info.Name="TraceSummary";info.Margin=new Thickness(0,10,0,10);section.Children.Add(info);
+            // Give the selected session one diagnosis. The list of loose dumps
+            // below remains separate, including for launches outside the guardian.
+            var detailBox=new StackPanel();
+            var card=MetricBand(detailBox,"Warm");card.Name="TraceIncident";
+            card.Margin=new Thickness(0,0,0,11);card.Visibility=Visibility.Collapsed;
+            section.Children.Add(card);
+            var headingRow=new DockPanel();detailBox.Children.Add(headingRow);
+            var copy=Place(headingRow,MetricButton(Ui.T("复制诊断"),"TraceCopy","Small"),Dock.Right);
+            copy.ToolTip=Ui.T("仅复制本局摘要，不包含路径、账号、聊天或转储文件。");
+            var cause=MetricText("","Ink",16,true);cause.Name="TraceCause";cause.VerticalAlignment=VerticalAlignment.Center;
+            headingRow.Children.Add(cause);
+            var clues=ReviewText("","Sub",12.5);clues.Name="TraceClues";clues.Margin=new Thickness(0,4,0,6);
+            var advice=ReviewText("","Ink",13);advice.Name="TraceAdvice";
+            detailBox.Children.Add(clues);detailBox.Children.Add(advice);
+            string summary="";
+            copy.Click+=delegate{
+                if(summary.Length==0||card.Visibility!=Visibility.Visible)return;
+                try{Clipboard.SetText(summary);copy.Content=Ui.T("已复制");}
+                catch(System.Runtime.InteropServices.ExternalException){copy.Content=Ui.T("复制失败，重试");}
+            };
             var plot=new StackPanel();
-            section.Children.Add(MetricBand(plot));
+            var plotBand=MetricBand(plot);section.Children.Add(plotBand);
             var top=new DockPanel();plot.Children.Add(top);
             int[] columns={1,2,3,4,5,6,11,13,14,15};
             var detailAxes=new[]{Ui.T("游戏地址占用"),Ui.T("最大连续空闲"),Ui.T("渲染端私有内存"),Ui.T("帧率"),Ui.T("低 1% 帧率"),Ui.T("P99 帧时间"),Ui.T("普通感染者存活"),Ui.T("前方感染者估算"),Ui.T("近期减员预留"),Ui.T("累计生成成功")};
@@ -153,29 +181,44 @@ namespace L4D2Desk
                 var label=crashes.Length>0?Ui.T("暂无管理器采样。可单独查看游戏保留的崩溃记录。"):Ui.T("暂无记录。从「启动与渲染」启动一局或运行阶梯压测即可采集。");
                 view.Children.Add(MetricBand(ReviewText(label,"Sub",13.5)));
             }
-            var title=MetricText(Ui.T("本机崩溃记录    ")+crashes.Length,"Ink",15,true);
+            var title=MetricText(Ui.T("游戏转储文件    ")+crashes.Length,"Ink",15,true);
             title.Name="TraceDumpLabel";title.Margin=new Thickness(0,15,0,5);view.Children.Add(title);
-            if(crashes.Length==0)view.Children.Add(ReviewText(Ui.T("游戏根目录中暂无可识别的崩溃转储。"),"Quiet",13));
+            if(crashes.Length==0)view.Children.Add(ReviewText(Ui.T("游戏目录中没有可读的转储文件。已保存的诊断会随对应的会话保留。"),"Quiet",13));
             else
             {
                 var pick=new ComboBox{Name="TraceDump",ItemsSource=crashes.Select(x=>x.Display).ToArray()};
                 System.Windows.Automation.AutomationProperties.SetName(pick,Ui.T("游戏崩溃转储"));
                 var repeat=ReviewText("","Quiet",12.5);repeat.Name="TraceRepeats";repeat.Margin=new Thickness(0,7,0,0);
-                view.Children.Add(pick);view.Children.Add(repeat);
+                var files=new DockPanel();
+                var copyDump=Place(files,MetricButton(Ui.T("复制转储摘要"),"TraceCopyDump","Small"),Dock.Right);
+                copyDump.Margin=new Thickness(8,0,0,0);
+                copyDump.ToolTip=Ui.T("仅复制时间、异常类型、已知模块和建议，不复制转储文件。");
+                copyDump.Click+=delegate{
+                    if(pick.SelectedIndex<0)return;
+                    var d=crashes[pick.SelectedIndex];
+                    try
+                    {
+                        Clipboard.SetText(d.Display+Environment.NewLine+Ui.T("异常码 ")+ExitEvidence.Hex(d.Code)+Environment.NewLine+d.Hint);
+                        copyDump.Content=Ui.T("已复制");
+                    }
+                    catch(System.Runtime.InteropServices.ExternalException){copyDump.Content=Ui.T("复制失败，重试");}
+                };
+                files.Children.Add(pick);view.Children.Add(files);view.Children.Add(repeat);
                 CrashStamp matched=null;
                 Action updateDump=()=>{
                     if(pick.SelectedIndex<0)return;
+                    copyDump.Content=Ui.T("复制转储摘要");
                     var hit=crashes[pick.SelectedIndex];
-                    title.Text=Ui.T("本机崩溃记录    ")+crashes.Length+(rows.Length==0?"":hit==matched?Ui.T("    ·    与所选记录匹配"):Ui.T("    ·    未关联到所选记录"));
+                    title.Text=Ui.T("游戏转储文件    ")+crashes.Length+(rows.Length==0?"":hit==matched?Ui.T("    ·    与所选记录匹配"):Ui.T("    ·    未关联到所选记录"));
                     int count=crashes.Count(x=>x.SameAs(hit));
                     repeat.Text=Ui.T("异常码 0x")+hit.Code.ToString("X8",CultureInfo.InvariantCulture)+"    ·    "+
-                        (count>1?Ui.T("最近 ")+crashes.Length+Ui.T(" 份中有 ")+count+Ui.T(" 份位置与异常类型一致。"):Ui.T("仅在本机读取转储摘要。"))+hit.Hint;
+                        (count>1?Ui.T("最近 ")+crashes.Length+Ui.T(" 份中有 ")+count+Ui.T(" 份位置与异常类型一致。"):Ui.T("仅在本机读取转储摘要。"))+Ui.Gap+hit.Hint;
                 };
                 pick.SelectionChanged+=delegate{updateDump();};
                 pick.SelectedIndex=0;
                 choose.SelectionChanged+=delegate{
                     if(choose.SelectedIndex<0)return;
-                    var sel=rows[choose.SelectedIndex];matched=CrashStamp.Match(crashes,sel.Pid,sel.Start,sel.End);
+                    var sel=rows[choose.SelectedIndex];matched=sel.HasExitCode?CrashStamp.AtExit(crashes,sel):null;
                     if(matched!=null)pick.SelectedIndex=Array.IndexOf(crashes,matched);
                     updateDump();
                 };
@@ -219,21 +262,33 @@ namespace L4D2Desk
                 values[2].Text=row.Plan!=null?(pulse==null?"—":pulse.Peak+Ui.T(" 只")):row.Host>0?MemoryText(row.Host):"—";
                 values[2].ToolTip=row.Plan==null?null:Ui.T("脚本约每 0.25 秒统计一次峰值，比每秒一次的曲线采样更密。");
                 captions[3].Text=row.HasExitCode?Ui.T("游戏退出码"):Ui.T("记录状态");
-                values[3].Text=row.HasExitCode?row.Exit.ToString(CultureInfo.InvariantCulture):live?Ui.T("采集中"):Ui.T("中断");
-                var detail=row.Plan==null?(row.Backend==0?Ui.T("原版不记录桥接帧率"):Ui.T("渲染错误 ")+row.Errors.ToString("N0")+Ui.T(" 次")):
+                values[3].Text=row.HasExitCode?(row.Exit==0?"0":ExitEvidence.Hex(unchecked((uint)row.Exit))):live?Ui.T("采集中"):Ui.T("中断");
+                values[3].ToolTip=row.HasExitCode?row.Exit.ToString(CultureInfo.InvariantCulture):null;
+                var detail=row.Plan==null?(row.Backend==0?Ui.T("原版不记录桥接帧率"):row.RenderErrorCount):
                     pulse==null?Ui.T("未收到场景读数"):(row.Starved?Ui.T("读数已停止更新"):!live&&!pulse.Terminal?Ui.T("末次状态 · ")+pulse.Text:pulse.Text)+Ui.T("    ·    预算 ")+row.Plan.Cap+
                         (row.Plan.Mode==1?Ui.T("    ·    导演上限 ")+pulse.Target:
                         Ui.T("    ·    生成成功 ")+pulse.Accepted+(row.Plan.Goal>0?" / "+row.Plan.Goal:"")+Ui.T("    ·    等待 ")+pulse.Held+Ui.T(" 次"));
                 info.Text=Ui.T("记录时长 ")+Math.Max(0,(long)(row.End-row.Start).TotalSeconds)+Ui.T(" 秒    ·    ")+(row.Texture.Mode!=0&&row.Plan==null?row.Texture.Info(false):detail);
                 info.ToolTip=row.Texture.Mode==0?null:row.Texture.Info(false)+row.Texture.Detail+"\n"+detail+Ui.T("\n释放量是贴图数据量，并非实测显存。");
-                var hit=CrashStamp.Match(crashes,row.Pid,row.Start,row.End);
+                var evidence=ExitEvidence.For(row,crashes);
+                var showPlots=evidence==null||row.Rows.Count>0||row.Trend.Count>0;
+                if(issue.Length==0)lead.Text=evidence!=null?Ui.T("选中异常的一局，核对退出线索。使用「复制诊断」可分享这一局的摘要。"):trendHelp;
+                privacy.Text=evidence!=null?copyHelp:exportHelp;
+                plotBand.Visibility=showPlots?Visibility.Visible:Visibility.Collapsed;
+                export.Visibility=showPlots?Visibility.Visible:Visibility.Collapsed;
+                grid.Visibility=showPlots||row.Peak>0||row.Minimum>=0?Visibility.Visible:Visibility.Collapsed;
+                card.Visibility=evidence==null?Visibility.Collapsed:Visibility.Visible;
+                copy.Content=Ui.T("复制诊断");
+                cause.Text=evidence?.Title(row)??"";
+                clues.Text=evidence?.Clues(row)??"";
+                advice.Text=evidence?.Advice(row)??"";
+                summary=evidence?.Summary(row)??"";
                 bool tight=row.Minimum>=0&&row.Minimum<64L*1048576||row.Peak>0.9*(1L<<32);
-                string note=hit!=null?Ui.T("同一进程和时间段发现 ")+hit.Location+Ui.T("（")+hit.Cause+Ui.T("）。")+hit.Hint:
+                string note=evidence!=null?"":
                     live?Ui.T("本局仍在采集，点「刷新」查看最新记录。"):
                     row.StatsIncomplete?Ui.T("未确认最终统计写入完整。已保留采样，本局不参与性能和尸潮对比。"):
                     !row.Finished?Ui.T("未收到正常收尾记录。这里保留的是最近一次保存的采样。"):
                     !row.Restored?Ui.T("请先在「启动与渲染」检查临时文件还原状态。"):
-                    row.Exit!=0?Ui.T("游戏异常退出，未找到可按进程和时间匹配的转储。"):
                     row.WorkshopGap?Ui.T("未能核对启动前启用的全部工坊条目。本局保留读数，不参与自动对照。请检查附加内容和工坊下载。"):
                     pulse?.State==10?Ui.T("已手动停止本局脚本。记录只统计停止前的尸潮读数。"):
                     row.Pool==1||row.Stack==1?Ui.T("未确认所有增强组件生效。请检查游戏版本及还原状态。"):
@@ -244,14 +299,15 @@ namespace L4D2Desk
                     row.Plan!=null?Ui.T("峰值来自实际存活读数。前方为方向估计，预留包含近期减员，生成成功不代表同时在场。"):
                     Ui.T("地址占用是游戏进程使用的虚拟地址空间。分配大块资源时还要看最大连续空闲。");
                 var other=row.Counterpart(rows);
-                if(other!=null&&hit==null)
+                if(other!=null&&evidence==null)
                 {
                     var delta=row.Peak-other.Peak;
                     string diff=Math.Abs(delta)<1048576?Ui.T("相近"):(delta<0?Ui.T("少 "):Ui.T("多 "))+MemoryText(Math.Abs(delta));
                     note=Ui.T("同档参考    ")+other.Start.ToLocalTime().ToString("MM/dd HH:mm",CultureInfo.InvariantCulture)+"    "+other.Api+
                         Ui.T("    ·    峰值 ")+other.Pulse.Peak+Ui.T(" 只，地址占用 ")+MemoryText(other.Peak)+Ui.T("。本局地址峰值")+diff+Ui.T("。请核对模组和画质是否一致。");
                 }
-                diagnosis.Text=note+(tight?Ui.T(" 本局曾出现地址空间紧张。"):"");
+                diagnosis.Text=(note+(tight?Ui.T(" 本局曾出现地址空间紧张。"):"")).Trim();
+                explain.Visibility=diagnosis.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
                 trend.IsEnabled=row.Trend.Count!=0;
                 if(!trend.IsEnabled)trend.IsChecked=false;
                 resetAxis();

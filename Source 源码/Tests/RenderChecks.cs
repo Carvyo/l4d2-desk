@@ -7,7 +7,7 @@ using static L4D2Desk.SafeFiles;
 
 namespace L4D2Desk
 {
-    internal static class RenderChecks
+    internal static partial class RenderChecks
     {
         static int count;
         static void ExpectStop(Action body,string title)
@@ -589,6 +589,118 @@ namespace L4D2Desk
             var next=new FlightBook(root);
             Test(!next.Finish(b)&&next.List(out issue).Length==1&&issue!=""&&File.ReadAllText(log)=="unknown format","preserve invalid history and retain a valid pending record");
         }
+        static void CheckManagerError(string tests)
+        {
+            string home=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            Assert(Library.Ignore.Equals(home,Path.GetFullPath(tests).TrimEnd('\\')),"Dedicated application folder required");
+            string note=Path.Combine(home,"L4D2Desk-Data",ManagerFailure.Name);
+            Assert(!Exists(note),"No manager errors can be overwritten by a test");
+            Exception error=null;
+            try{throw new InvalidOperationException(@"private-message D:\private\person\test");}
+            catch(Exception e){error=new Exception("also-private",e);}
+            Test(ManagerFailure.Record(error,ManagerFailure.Stage.Window),"record a managed failure");
+            var text=File.ReadAllText(note);
+            Test(text.Contains("InvalidOperationException")&&text.Contains("RenderChecks.CheckManagerError")&&
+                text.Contains("0x80131509")&&!text.Contains("private")&&!text.Contains(home),"retain only manager type, code, stage and application method");
+            Test(ManagerFailure.Record(error,ManagerFailure.Stage.Background)&&File.ReadAllText(note).Contains("Stage = Background"),
+                "the last manager report replaces its own previous copy");
+            File.WriteAllText(note,text+"unrelated");
+            Test(!ManagerFailure.Record(error,ManagerFailure.Stage.Startup)&&File.ReadAllText(note)==text+"unrelated",
+                "keep edited and unrelated error files");
+            File.Delete(note);
+        }
+
+        static void CheckEvidence(string parent,CrashStamp d)
+        {
+            var root=Directory.CreateDirectory(Path.Combine(parent,"Exit details")).FullName;
+            var code=unchecked((int)0xC0000005);
+            var f=new Flight{Pid=d.Pid,Start=d.Utc.AddSeconds(-20),Backend=1};
+            var book=new FlightBook(root);
+            Test(ExitEvidence.For(f,new[]{d})==null,"a live checkpoint is not a crash");
+            f.Seal(code,d.Utc.AddSeconds(1),true);
+            Test(CrashStamp.AtExit(new[]{d},f)==d&&CrashStamp.AtExit(new[]{d,d},f)==null,
+                "ambiguous or unrelated dumps do not identify the exit");
+            var later=new Flight{Pid=d.Pid,Start=f.Start,End=f.End.AddMinutes(3)};
+            Test(!d.ValidFor(later)&&!d.ValidFor(new Flight{Pid=f.Pid+1,Start=f.Start,End=f.End})&&
+                !d.ValidFor(new Flight{Pid=f.Pid,Start=f.End.AddMinutes(2),End=f.End.AddMinutes(3)}),
+                "a dump must be close to the end of the same process");
+            var v1=f.Encode();
+            var e=f.Evidence=ExitEvidence.For(f,new[]{d});
+            e.Inspect("12:30:59.004 connection stopped wait=258 exit=259 serial=12 complete=11\r\n",null);
+            Test(e.Fault==ExitEvidence.Link.Timeout&&e.Detail==258&&!e.Renderer.Contains("259"),"timeout does not report a process exit");
+            Test(book.Finish(f),"publish crash detail independently");
+            string issue;
+            var saved=new FlightBook(root).List(out issue).Single();
+            var kept=ExitEvidence.For(saved,Array.Empty<CrashStamp>());
+            var copy=kept.Summary(saved);
+            Test(issue==""&&kept.Dump.SameAs(d)&&kept.Fault==ExitEvidence.Link.Timeout&&
+                copy.Contains("client.dll + 0x42")&&copy.Contains("0xC0000005")&&!copy.Contains("test\\")&&!copy.Contains(root),
+                "restart with no dump preserves a path-free diagnosis");
+            Test(saved.Encode()==v1&&Flight.Decode(saved.Encode()).Exit==code,"v1 remains byte compatible");
+            string note=Path.Combine(Journal.Store(root),"stability.exits");
+            var text=File.ReadAllText(note);
+            Test(text.Length<300&&!text.Contains("\\")&&!text.Contains("serial"),"no raw dump or renderer log stored");
+            ExpectStop(()=>ExitEvidence.Unpack(e.Pack().Replace("client.dll",@"other\private.dll"),f),"reject arbitrary module path in saved evidence");
+            ExpectStop(()=>ExitEvidence.Unpack(e.Pack(),later),"saved evidence must match a closed session");
+            var tid=new ExitEvidence();
+            tid.Inspect("12:30:59.004 connection stopped wait=1 exit=3221225477 serial=12 complete=11\r\n","");
+            Test(tid.Fault==ExitEvidence.Link.ChildExit&&tid.Renderer.Contains("0xC0000005"),"render child exited before reply");
+            tid=new ExitEvidence();
+            tid.Inspect("12:30:59.004 x64 host could not start error=5\r\n",null);
+            Test(tid.Fault==ExitEvidence.Link.Start&&tid.Detail==5&&tid.Renderer.Contains("访问被拒绝"),"capture host launch failure without a host log");
+            tid=new ExitEvidence();
+            tid.Inspect(null,"12:30:59.004 device hr=00000000\r\nuntrusted text 12:30:59.004 device hr=80070005\r\n");
+            Test(!tid.Present,"ignore successful and embedded log fragments");
+            tid.Inspect(null,"12:30:59.004 device hr=80070005\r\n");
+            Test(tid.Fault==ExitEvidence.Link.Device&&tid.Detail==0x80070005,"read only a device failure result");
+            tid.Inspect(null,"12:30:59.004 failed op=12 hr=8876086c args=1,2,3,4,5,6,7 size=52\r\n");
+            Test(tid.Fault==ExitEvidence.Link.Command&&tid.Detail==0x8876086c&&tid.Renderer.Contains("参数无效")&&!tid.Pack().Contains("args"),"no command payload in diagnosis");
+            f.Evidence=null;
+            var fallback=ExitEvidence.For(f,Array.Empty<CrashStamp>());
+            Test(fallback.Dump==null&&fallback.Title(f).Contains("退出码")&&fallback.Title(f).Contains("访问异常"),
+                "no dump, report only a code-based clue");
+            var gpu=new ExitEvidence{Fault=ExitEvidence.Link.Command,Detail=0x8876017C};
+            Test(gpu.Renderer.Contains("显存分配失败")&&gpu.Advice(f).Contains("显存"),"recognize a D3D memory error in the renderer domain");
+            f.Exit=unchecked((int)0xC0000017);
+            Test(fallback.Advice(f).Contains("没有内存读数"),"no instruction to inspect a missing memory plot");
+            f.Exit=unchecked((int)0xC0000135);
+            Test(fallback.Title(f).Contains("找不到所需")&&fallback.Advice(f).Contains("渲染自检"),"explain a missing component separately");
+            f.Exit=1;
+            Test(fallback.Title(f).Contains("未确定")&&fallback.Advice(f).Contains("手动")&&ExitEvidence.Key(f)!=ExitEvidence.Key(saved),
+                "do not infer a crash from manual termination or reuse a different exit");
+            f.Exit=0;
+            Test(ExitEvidence.For(f,Array.Empty<CrashStamp>())==null,"no diagnosis on a clean exit");
+            var normal=new Flight{Start=d.Utc.AddMinutes(-1),Pid=d.Pid,Backend=1};
+            normal.Seal(0,d.Utc.AddSeconds(10),true);
+            Test(ExitEvidence.For(normal,new[]{d})==null,"handled older dump must not taint a clean exit");
+            normal.Seal(0,d.Utc.AddSeconds(1),true);
+            normal.Evidence=ExitEvidence.For(normal,new[]{d});
+            Test(normal.Status=="检测到游戏转储"&&!normal.CanCompare&&
+                RenderBridge.FinalResult(0,normal,true)==RenderBridge.DumpFound&&RenderBridge.FinalResult(4,normal,true)==RenderBridge.DumpFound&&
+                RenderBridge.FinalResult(9,normal,true)==9,"report a dump without claiming a nonzero exit or hiding an integrity warning");
+            Test(new[]{2,3,4,11,12,13,14}.All(RenderBridge.HasDiagnostic)&&
+                 !new[]{0,1,5,6,7,8,9,10}.Any(RenderBridge.HasDiagnostic),"surface guardian diagnoses for game or renderer exits only");
+            f.Errors=3;
+            var countOnly=ExitEvidence.For(f,Array.Empty<CrashStamp>());
+            Test(countOnly!=null&&countOnly.Title(f).Contains("渲染")&&countOnly.Summary(f).Contains("渲染错误 3 次")&&
+                 !countOnly.Title(f).Contains("崩溃"),"retain a renderer count even without an individual error line");
+            f.Errors=0;
+            f.Evidence=tid;
+            Test(!f.CanCompare,"a renderer incident excludes the session even with zero game exit code");
+            f.Evidence=null;
+            for(int i=1;i<=FlightBook.Limit;i++)
+            {
+                f.Start=d.Utc.AddMinutes(i);
+                f.Seal(0,f.Start.AddSeconds(1),true);
+                if(!new FlightBook(root).Finish(f))throw new Exception("valid session after a crash");
+            }
+            Test(!File.ReadAllText(note).Contains("client.dll")&&book.List(out issue).All(x=>x.Evidence==null),
+                "evict old evidence with the matching session");
+            File.WriteAllText(note,"foreign bytes");
+            f.Start=f.Start.AddMinutes(1);f.Seal(1,f.Start.AddSeconds(2),true);f.Evidence=tid;
+            Test(!new FlightBook(root).Finish(f)&&book.List(out issue).First().Exit==1&&issue!=""&&File.ReadAllText(note)=="foreign bytes",
+                "an unreadable evidence file does not erase the primary log or get replaced");
+        }
         static void CheckStamps(string root)
         {
             var raw=new byte[512];
@@ -606,6 +718,12 @@ namespace L4D2Desk
                 stream.Position=256;w.Write(12);w.Write(1);w.Write(713);
                 stream.Position=304;var title=Encoding.Unicode.GetBytes(@"test\bin\CLIENT.DLL");w.Write(title.Length);w.Write(title);
             }
+            var duplicate=(byte[])raw.Clone();
+            duplicate[56]=6;duplicate[60]=56;
+            var shortPid=(byte[])raw.Clone();
+            shortPid[60]=11;
+            Test(CrashStamp.ReadHeader(new MemoryStream(duplicate))==null&&CrashStamp.ReadHeader(new MemoryStream(shortPid))==null,
+                "ignore ambiguous exception streams and partial PID entries");
             var hit=CrashStamp.ReadHeader(new MemoryStream(raw));
             Test(hit.Pid==713&&hit.Location=="client.dll + 0x42"&&hit.NullRead&&hit.Access==0&&hit.Code==0xc0000005,"read only exception, module and optional PID");
             var file=Path.Combine(root,"left4dead2_crash_20261227000000_1.mdmp");
@@ -614,12 +732,41 @@ namespace L4D2Desk
             File.WriteAllBytes(Path.Combine(root,"left4dead2_crash_random.mdmp"),raw);
             var recent=CrashStamp.Recent(root);
             Test(recent.Length==1&&recent[0].SameAs(hit)&&Hash(file)==Hash(raw),"ignore malformed and unrelated dumps without modifying source");
-            Test(CrashStamp.Match(recent,713,hit.Utc.AddMinutes(-3),hit.Utc)!=null&&
-                CrashStamp.Match(recent,714,hit.Utc,hit.Utc)==null&&CrashStamp.Match(recent,713,hit.Utc.AddSeconds(8),hit.Utc.AddSeconds(11))==null,
+            var sample=new Flight{Pid=713,Start=hit.Utc.AddMinutes(-3),End=hit.Utc,Finished=true,Exit=-1};
+            Test(CrashStamp.AtExit(recent,sample)!=null&&
+                CrashStamp.AtExit(recent,new Flight{Pid=714,Start=hit.Utc,End=hit.Utc})==null&&
+                CrashStamp.AtExit(recent,new Flight{Pid=713,Start=hit.Utc.AddSeconds(8),End=hit.Utc.AddSeconds(11)})==null,
                 "matching requires PID and time");
+            CheckEvidence(root,hit);
+            // Exercise the same post-restore entry as the guardian, without
+            // starting a game, writing a real dump or terminating a process.
+            string post=Directory.CreateDirectory(Path.Combine(root,"Guardian record")).FullName;
+            var dumpPath=Path.Combine(post,Path.GetFileName(file));
+            File.WriteAllBytes(dumpPath,raw);
+            File.SetLastWriteTimeUtc(dumpPath,hit.Utc);
+            var run=new Flight{Pid=713,Start=hit.Utc.AddSeconds(-2),Backend=2};
+            run.Seal(unchecked((int)0xC0000005),hit.Utc.AddSeconds(1),true);
+            const string timeout="01:02:03.010 connection stopped wait=258 exit=259 serial=3 complete=2\r\n";
+            Test(RenderBridge.RecordExit(post,new FlightBook(post),run,timeout,null,true)&&
+                run.Evidence?.Dump?.SameAs(hit)==true,"guardian reads the matching game dump with only the client log");
+            File.Delete(dumpPath);
+            var recovered=new FlightBook(post).List(out var issue).Single();
+            Test(issue==""&&recovered.Evidence?.Fault==ExitEvidence.Link.Timeout&&
+                recovered.Evidence.Dump.SameAs(hit)&&recovered.Exit==run.Exit&&recovered.Restored,
+                "a second reader can display the original incident after the source is gone");
+            var clean=new Flight{Pid=713,Start=hit.Utc.AddMinutes(1),Backend=1};
+            clean.Seal(0,clean.Start.AddSeconds(1),true);
+            Test(RenderBridge.RecordExit(post,new FlightBook(post),clean,timeout,null,false)&&clean.Evidence==null&&
+                new FlightBook(post).List(out issue).First().CanCompare,"clean exit ignores stale renderer lines");
+            var stock=new Flight{Pid=713,Start=hit.Utc.AddMinutes(2),Backend=0};
+            stock.Seal(1,stock.Start.AddSeconds(1),true);
+            Test(RenderBridge.RecordExit(post,new FlightBook(post),stock,timeout,null,true)&&stock.Evidence==null,
+                "stock runs never inherit an external renderer clue");
+            Test(!RenderBridge.RecordExit(post,null,run,timeout,null,true)&&run.Evidence.Fault==ExitEvidence.Link.Timeout,
+                "flight book unavailable still permits an immediate diagnosis");
             raw[260]=0;raw[128]=1;
             var other=CrashStamp.ReadHeader(new MemoryStream(raw));
-            Test(!other.NullRead&&other.Pid==0&&!other.SameAs(hit)&&CrashStamp.Match(new[]{other},0,hit.Utc,hit.Utc)==null,
+            Test(!other.NullRead&&other.Pid==0&&!other.SameAs(hit)&&CrashStamp.AtExit(new[]{other},new Flight{Start=hit.Utc,End=hit.Utc})==null,
                 "unknown PID and different access never imply a match");
             using(var stream=new MemoryStream(raw))
             using(var w=new BinaryWriter(stream))
@@ -765,6 +912,14 @@ namespace L4D2Desk
             Action<RunSampler,long,long> focusFor=(timer,from,to)=>{
                 for(long t=from;t<=to;t+=125)timer.Focus(true,t);
             };
+            var packSample=snapshot(1);
+            packSample.Materials="8:"+new string('D',64);
+            var withPack=new RunSampler(packSample,0,0);
+            Test(withPack.Record.Materials==packSample.Materials,"marked interval carries verified material setting");
+            withPack.Advance(snapshot(2),1000);
+            var resumed=snapshot(3);resumed.Materials=packSample.Materials;
+            withPack.Advance(resumed,2000);
+            Test(withPack.Record.Materials==MaterialMount.NotListed,"changed material state is not rated even if switched back");
             var timed=new RunSampler(snapshot(10),30,1234);
             Test(!timed.Advance(snapshot(21),12234)&&timed.Waiting,"background never starts a timed capture");
             timed.Focus(true,12500);
@@ -961,6 +1116,30 @@ namespace L4D2Desk
             Test(marked[0].Warmup&&!marked[1].Warmup&&marked[1].RequestedLimit==60&&marked[0].Capture==2&&
                  File.ReadLines(context).First()=="L4D2Desk.RunContext/2"&&marked[0].Line()==warm.Line(),
                  "v2 companion preserves both preferences without changing the primary records");
+            // Same count alone is insufficient. The digest binds the actual references.
+            var tag="12:"+new string('B',64);
+            warm.Materials=tag;
+            control.RequestedLimit=60;
+            Test(!warm.WarmupPair(control),"a different material set is not a warmup control");
+            control.Materials=tag;vkControl.Materials=tag;
+            Test(warm.WarmupPair(control)&&control.Matches(vkControl),"same references permit comparable runs");
+            vkControl.Materials="12:"+new string('A',64);
+            Test(!control.Matches(vkControl),"equal reference counts do not imply equal packs");
+            vkControl.Materials=control.Materials="-4";
+            Test(!control.Matches(vkControl),"unverified material activation is never rated");
+            control.Materials="12:bad";
+            Test(!control.Valid,"malformed material identity is invalid");
+            var companion=Path.Combine(folder,"lookup");
+            Directory.CreateDirectory(companion);
+            RenderRuns.Add(companion,warm);
+            var loaded=RenderRuns.ReadAll(companion).Single();
+            Test(loaded.Warmup&&loaded.Materials==tag&&loaded.Line()==warm.Line(),"v3 keeps warmup and exact lookup tag");
+            string markedFile=Path.Combine(Path.GetDirectoryName(RenderRuns.Location(companion)),"render-context.log");
+            string rawTag=File.ReadAllText(markedFile);
+            File.WriteAllText(markedFile,rawTag.Replace(tag,"12:bad"),Encoding.ASCII);
+            loaded=RenderRuns.ReadAll(companion).Single();
+            Test(loaded.Materials==""&&loaded.RequestedLimit<0&&!loaded.Warmup,"failed v3 metadata cannot label a primary row");
+            warm.Materials="";
             string savedContext=File.ReadAllText(context);
             File.WriteAllText(context,savedContext+",2",Encoding.ASCII);
             Test(RenderRuns.ReadAll(folder).All(x=>!x.Warmup&&x.RequestedLimit<0),"malformed v2 cannot tag a different run");
@@ -1027,6 +1206,7 @@ namespace L4D2Desk
                 CheckStreaming();
             CheckFlights(root);
                 CheckStamps(root);
+                CheckManagerError(args[0]);
                 string acf=Path.Combine(root,"appmanifest_550.acf");
                 Test(!DeskIndex.MatchesManifest(acf),"no Steam manifest");
                 string manifest="\"AppState\"\r\n{\r\n\t\"appid\"\t\"550\"\r\n\t\"installdir\"\t\"Left 4 Dead 2\"\r\n}";
@@ -1056,6 +1236,7 @@ namespace L4D2Desk
                 ExpectStop(()=>RenderBridge.Arguments(false,false,true),"quick test cannot run in the normal menu");
                 const string member="dxvk-3.2.1/x64/d3d9.dll";
                 var fixture=MockPackage(member,true);var selected=VulkanPackage.TestExtract(fixture);
+                CheckMaterials(root,selected);
                 CheckCrowd(root,b,selected);
                 CheckStack(root,b,selected);
                 Test(selected.Length==1024&&selected[0]=='M',"only the named x64 provider is read, no tar paths extracted");

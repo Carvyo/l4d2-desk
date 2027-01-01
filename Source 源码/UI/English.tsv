@@ -804,7 +804,7 @@ Left 4 DHooks 附加内容	Left 4 DHooks add-ons
 成功应用或重新扫描后，将丢弃尚未保存的配置、管理员或预设草稿。继续吗？	Applying changes or rescanning will discard unsaved settings, admin edits or preset drafts. Continue?
 
 # CrashStamp
-与密集尸潮的骨骼池耗尽样本位置相同。可在匹配版本勾选「大尸潮增强」复测。	Matches a known bone pool exhaustion sample in a large horde. On supported builds, try Horde boost.
+与密集尸潮的骨骼池耗尽样本位置相同。可在匹配版本勾选「大尸潮增强」复测。	Matches a known case of bone pool exhaustion. Try Horde boost on supported builds.
 渲染时线程栈耗尽。请核对本局是否已启用「大尸潮增强」的 2 MiB 栈，并记录当时的地图和视角。	Stack exhausted during rendering. Check whether Horde boost enabled the 2 MiB stack. Note the map and camera angle.
 线程栈耗尽。需核对崩溃模块和复现条件，默认栈扩容不一定适用。	Thread stack exhausted. Check the module and reproduction steps. A larger default stack may not help.
 异常位置不能单独确定根因。	The exception location alone cannot identify the cause.
@@ -2491,6 +2491,7 @@ Vulkan 需要官方 DXVK 组件	Vulkan needs the official DXVK archive
 暂时无法读取运行状态	Runtime status unavailable
 正在准备渲染组件	Preparing renderer
 正在校验安装目录和原版文件。	Checking installation and original files.
+正在核对游戏文件，并为本局准备材质引用。	Checking game files and preparing material references for this run.
 已还原原版文件	Original files restored
 在「稳定性记录」查看本局骨骼池、线程栈和内存记录。	See Stability log for this run’s bone pool, thread stack and memory.
 工坊清单待核对	Review Workshop list
@@ -2982,7 +2983,7 @@ P99 帧时间	P99 frame
 最近\s	Latest\s
 \s份中有\s	\sdumps,\s
 \s份位置与异常类型一致。	\swith matching location and exception type.
-仅在本机读取转储摘要。	Dump summaries read locally only.
+仅在本机读取转储摘要。	Read locally.
 导出趋势 CSV	Export trend
 导出末尾 CSV	Export end
 \s  ·   含已释放对象	\s  ·   Includes released objects
@@ -3184,7 +3185,7 @@ DXVK 包中未找到可用的 64 位 Direct3D 9 组件。	No usable 64-bit Direc
 无法安装尸潮脚本。	Could not install the horde script.
 无法锁定尸潮脚本。	Could not lock the horde script.
 尸潮脚本准备失败	Horde script setup failed
-请在「稳定性记录」核对安装或锁定状态。	Check installation and locking in Stability history.
+请在「稳定性记录」核对安装或锁定状态。	Check installation and locking in Stability log.
 脚本安装失败	Script installation failed
 脚本锁定失败	Script lock failed
 脚本状态无效。	Invalid script status.
@@ -3457,3 +3458,75 @@ Esc  关闭	Esc  Close
 
 # Selected rows
 选中 {0} 行	{0} selected
+
+# Per-session material lookup
+材质查找优化	Material lookup
+减少换图时的感染者材质查找。启动时在 addons 生成临时包，跳过冲突，退出后自动清理。	Reduce material searches on map changes. Desk creates a temporary pack in addons, skips conflicts and removes it on exit.
+无法确认材质查找顺序，已跳过优化。	Material search order could not be verified. Optimization skipped.
+临时材质包或模组清单已变化，未覆盖。请检查后再次还原。	The temporary pack or add-on list changed. Check the files and retry recovery.
+原版对照不加载临时材质包。	The stock comparison does not load temporary material packs.
+已跳过，没有可用引用	Skipped · no eligible references
+已跳过，检查超时	Skipped · scan timed out
+未确认清单已启用	Enablement not confirmed
+已跳过，无法确认资源顺序	Skipped · uncertain resource order
+ 条临时引用	 temporary references
+材质引用不同或未确认启用。请核对本局设置和模组，暂不评优。	Material references differ or could not be confirmed. Check settings and add-ons before comparing.
+\s\s诊断未完整保存，请检查数据目录。	\s\sSome details could not be saved. Check the data folder.
+\s\s详情见「稳定性记录」。	\s\sSee Stability log for details.
+64 位渲染器启动失败，系统错误\s	64-bit renderer failed to start. System error\s
+64 位渲染器在应答前退出，退出码\s	64-bit renderer exited before replying. Exit code\s
+仅复制本局摘要，不包含路径、账号、聊天或转储文件。	Copy only this session summary. Excludes paths, accounts, chat and dump files.
+先看下方连续空闲空间曲线，再减少高清材质包对照。单凭退出码无法确认是哪项资源占满。	Check the largest free memory block below, then compare with fewer HD texture packs. The exit code alone cannot identify the resource involved.
+内存分配失败	Memory allocation failed
+图形设备操作失败，返回码\s	Graphics device operation failed. Result\s
+复制失败，重试	Retry copy
+复制诊断	Copy diagnosis
+已复制	Copied
+异常位置只能定位出错点。请在同一地图复测，检查是否重复出现在同一位置。	The location shows where the fault occurred. Try the same map again and check whether the same location appears.
+异常码\s	Exception\s
+无法检查游戏转储，仍可查看已保存的诊断。	Could not check game dumps. Saved diagnoses are still available.
+末次采样\s	Last sample at\s
+查看崩溃原因、复制诊断，或检查最近 90 秒的读数	Review crash details, copy a diagnosis or inspect the last 90 seconds of readings.
+检测到堆损坏	Heap corruption detected
+检测到渲染异常	Renderer issue detected
+没有匹配的转储。仅凭退出码无法判断具体原因，也可能是手动结束。	No matching dump. The exit code alone cannot tell why the game stopped. It may have been closed manually.
+渲染命令失败，返回码\s	Render command failed. Result\s
+渲染异常	Renderer issue
+渲染通信中断，等待结果\s	Renderer connection interrupted. Wait result\s
+游戏崩溃	Game crash
+游戏已退出，原因未确定	Game closed for an unknown reason
+游戏目录中没有可读的转储文件。已保存的诊断会随对应的会话保留。	No readable dump files in the game folder. Saved diagnoses remain with their sessions.
+游戏转储 ·\s	Game dump ·\s
+游戏转储文件\s\s\s\s	Game dump files\s\s\s\s
+游戏退出码\s	Game exit code\s
+等待渲染器响应超时	Renderer response timed out
+请用原版对照或另一个渲染后端复测同一场景。渲染异常和游戏退出可能有不同原因。	Repeat this scene with the stock renderer or the other backend. The renderer issue and game exit may have separate causes.
+进程收到中止信号。若你主动结束了游戏，无需处理。	The process received a stop signal. If you closed the game yourself, no action is needed.
+进程被中止	Process interrupted
+退出前没有采样	No samples before exit
+退出码提示 ·\s	Exit code suggests ·\s
+部分诊断无法读取，原文件已保留。	Some diagnostic details were unreadable. The original file has been kept.
+复制转储摘要	Copy dump summary
+仅复制时间、异常类型、已知模块和建议，不复制转储文件。	Copy the time, fault, known module and guidance only. Excludes the dump file.
+检测到游戏转储	Game dump found
+游戏退出码为零。请在「稳定性记录」查看异常位置。	The game returned a zero exit code. See the exception location in Stability log.
+管理器错误摘要已保存至\s	Manager error summary saved to\s
+非法指令	Illegal instruction
+程序或组件格式不兼容	Incompatible program or component format
+整数除零	Integer division by zero
+找不到所需的动态链接库	Required DLL missing
+找不到所需的函数入口	Required entry point missing
+动态链接库初始化失败	DLL initialization failed
+找不到文件或目录	File or folder missing
+访问被拒绝	Access denied
+显存分配失败	Video memory allocation failed
+显卡驱动内部错误	Internal graphics driver error
+图形设备暂时不可用	Graphics device temporarily unavailable
+图形设备需要重置	Graphics device needs a reset
+图形调用参数无效	Invalid graphics call
+退出前没有内存读数。可减少高清材质包对照，检查能否进入同一场景。	There are no memory samples. Try fewer high-resolution textures and check the same scene again.
+先确认文件已还原，再做原版对照和渲染自检，检查组件是否齐全、版本是否匹配。	Confirm recovery first. Run Stock baseline and the renderer self-test, then check for missing or incompatible components.
+尝试减少高清材质或降低纹理细节，再复测同一场景。游戏地址空间与显存需分开检查。	Try fewer high-resolution textures or lower texture detail in the same scene. Check video memory separately from the game address space.
+记录按游戏目录分开保存。直接从 Steam 启动时，仅能查看游戏留下的转储。	Records are separate for each game folder. For Steam launches, only local game dumps are available.
+管理器不会上传诊断或转储。分享前请先核对摘要。	Desk never uploads diagnoses or dumps. Review the summary before sharing.
+选中异常的一局，核对退出线索。使用「复制诊断」可分享这一局的摘要。	Select the affected run to check what happened. Use Copy diagnosis to share a summary of that run.

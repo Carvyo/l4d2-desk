@@ -21,6 +21,8 @@ namespace L4D2Desk
         internal HordePlan Plan;
         internal HordePulse Pulse;
         internal bool Starved;
+        // Stored separately so previous releases can still read every v1 flight.
+        internal ExitEvidence Evidence;
         internal readonly List<long[]> Rows=new List<long[]>();
         // A second, bounded series survives level changes and the 90-second rolling window.
         // Keep the last real sample of each bucket, merging older buckets in pairs.
@@ -54,12 +56,13 @@ namespace L4D2Desk
         // Checkpoints have neither flag. A restored session can lack its final
         // telemetry while still having a real game exit code. Keep the v1 layout.
         internal bool StatsIncomplete=>!Finished&&Restored;
+        internal string RenderErrorCount=>Ui.T("渲染错误 ")+Errors.ToString("N0",CultureInfo.InvariantCulture)+(Ui.English?"":Ui.T(" 次"));
         internal bool HasExitCode=>Finished||StatsIncomplete;
         internal bool ScriptIncomplete=>ScriptFailure!=0||Plan!=null&&(Pulse==null||Starved||Pulse.State>=5||(Plan.Mode>=2&&Pulse.State!=3)||(Plan.Mode==2&&Pulse.Accepted<Plan.Goal));
         internal bool Incomplete=>StatsIncomplete||Texture.Mode==1||Texture.Errors!=0||WorkshopGap||Pool==1||Stack==1||ScriptIncomplete;
         // Rendering errors are valid telemetry. Keep the actual exit code and
         // final statistics, but do not use this run as a performance baseline.
-        internal bool CanCompare=>Finished&&Restored&&!Incomplete&&Exit==0&&Errors==0;
+        internal bool CanCompare=>Evidence==null&&Finished&&Restored&&!Incomplete&&Exit==0&&Errors==0;
         bool CompletedStep=>Plan?.Mode==3&&CanCompare&&Peak>0&&Pulse?.Peak>0;
         internal Flight Counterpart(IEnumerable<Flight> sessions)
         {
@@ -68,7 +71,7 @@ namespace L4D2Desk
                 .OrderBy(x=>Math.Abs((x.Start-Start).Ticks)).FirstOrDefault();
         }
         internal string ScriptProblem=>ScriptFailure==1?Ui.T("脚本安装失败"):ScriptFailure==2?Ui.T("脚本锁定失败"):"";
-        string ExitStatus=>StatsIncomplete?Ui.T("统计未完整"):!Finished?Ui.T("记录中断"):!Restored?Ui.T("待还原"):Exit!=0?Ui.T("异常退出"):WorkshopGap?Ui.T("工坊待核对"):Pulse?.State==10?Ui.T("手动停止"):Incomplete?Ui.T("未完成"):Ui.T("正常退出");
+        string ExitStatus=>Evidence!=null&&Restored?(Evidence.Dump!=null?(Exit==0?Ui.T("检测到游戏转储"):Ui.T("游戏崩溃")):Ui.T("渲染异常")):StatsIncomplete?Ui.T("统计未完整"):!Finished?Ui.T("记录中断"):!Restored?Ui.T("待还原"):Exit!=0?Ui.T("异常退出"):WorkshopGap?Ui.T("工坊待核对"):Pulse?.State==10?Ui.T("手动停止"):Incomplete?Ui.T("未完成"):Ui.T("正常退出");
         internal string Status
         {
             get
@@ -234,19 +237,21 @@ namespace L4D2Desk
     {
         const string Header="L4D2Desk-Flight/1\n";
         internal const int Limit=18;
-        readonly string dir,log,pending;
+        const string ExitHeader="L4D2Desk-Exit/1\n";
+        readonly string dir,log,pending,incidents;
         string owned;
         internal FlightBook(string root)
         {
             dir=Journal.Store(root);
             log=Path.Combine(dir,"stability.log");
             pending=Path.Combine(dir,"stability.latest");
+            incidents=Path.Combine(dir,"stability.exits");
         }
         static byte[] Pack(IEnumerable<Flight> rows)=>Encoding.ASCII.GetBytes(Header+string.Join("\n",rows.Select(x=>x.Encode())));
-        Flight[] ReadFile(string file,out string hash)
+        byte[] ReadData(string file,int limit,out string hash)
         {
             hash="-";
-            if(!Exists(file))return new Flight[0];
+            if(!Exists(file))return null;
             Dir(dir);
             // The guardian atomically replaces its checkpoint. Observing a live
             // session must not make the next replacement fail with a sharing error.
@@ -255,10 +260,16 @@ namespace L4D2Desk
             using(var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete))
             using(var reader=new BinaryReader(stream))
             {
-                Assert(stream.Length<=1024*1024,Ui.T("记录超出限制。"));
+                Assert(stream.Length<=limit,Ui.T("记录超出限制。"));
                 data=reader.ReadBytes((int)stream.Length);
             }
             hash=Hash(data);
+            return data;
+        }
+        Flight[] ReadFile(string file,out string hash)
+        {
+            var data=ReadData(file,1024*1024,out hash);
+            if(data==null)return new Flight[0];
             string value=Encoding.ASCII.GetString(data);
             Assert(value.StartsWith(Header,StringComparison.Ordinal),Ui.T("记录格式未知，原文件已保留。"));
             var lines=value.Substring(Header.Length).Split('\n');
@@ -291,12 +302,59 @@ namespace L4D2Desk
                 try{string h;rows.AddRange(ReadFile(source,out h));}
                 catch(Exception){issue=Ui.T("有一份记录不可读，已保留原文件。");}
             }
-            return rows.OrderByDescending(x=>x.Start).ThenByDescending(x=>x.Finished)
+            var list=rows.OrderByDescending(x=>x.Start).ThenByDescending(x=>x.Finished)
                 .GroupBy(x=>x.Start).Select(x=>x.First()).Take(Limit).ToArray();
+            try
+            {
+                var details=ReadEvidence(out _);
+                foreach(var f in list)
+                    if(f.HasExitCode&&details.TryGetValue(ExitEvidence.Key(f),out var evidence))f.Evidence=evidence;
+            }
+            catch(Exception){issue=Ui.T("部分诊断无法读取，原文件已保留。");}
+            return list;
         }
-        void Put(string file,string before,Flight[] rows)
+        Dictionary<string,ExitEvidence> ReadEvidence(out string hash)
         {
-            var raw=Pack(rows);
+            var result=new Dictionary<string,ExitEvidence>(StringComparer.Ordinal);
+            var raw=ReadData(incidents,16384,out hash);
+            if(raw==null)return result;
+            string text=Encoding.ASCII.GetString(raw);
+            if(!text.StartsWith(ExitHeader,StringComparison.Ordinal))throw new InvalidDataException();
+            string body=text.Substring(ExitHeader.Length);
+            if(body=="")return result;
+            foreach(string line in body.Split('\n'))
+            {
+                var halves=line.Split(';');
+                if(halves.Length!=2||result.Count>=Limit)throw new InvalidDataException();
+                var v=halves[0].Split(',');
+                if(v.Length!=5)throw new InvalidDataException();
+                var inv=CultureInfo.InvariantCulture;
+                var f=new Flight{Start=new DateTime(long.Parse(v[0],inv),DateTimeKind.Utc),
+                    End=new DateTime(long.Parse(v[1],inv),DateTimeKind.Utc),Pid=int.Parse(v[2],inv),
+                    Backend=int.Parse(v[3],inv),Exit=int.Parse(v[4],inv),Finished=true};
+                if(f.Start.Ticks==0||f.End<f.Start||f.Pid<=0||f.Backend<0||f.Backend>2||
+                   ExitEvidence.Key(f)!=halves[0])throw new InvalidDataException();
+                result.Add(halves[0],ExitEvidence.Unpack(halves[1],f));
+            }
+            return result;
+        }
+        void Remember(Flight current,Flight[] history)
+        {
+            // Publish the optional summary only after the primary flight is safe.
+            // Prune in step with the last 18 flights. Don't touch a damaged file.
+            if(current.Evidence==null&&!Exists(incidents))return;
+            var details=ReadEvidence(out var before);
+            if(current.Evidence!=null)
+            {
+                var encoded=current.Evidence.Pack();
+                details[ExitEvidence.Key(current)]=ExitEvidence.Unpack(encoded,current);
+            }
+            var keys=history.Where(f=>f.HasExitCode).Select(ExitEvidence.Key).Where(details.ContainsKey);
+            var data=Encoding.ASCII.GetBytes(ExitHeader+string.Join("\n",keys.Select(k=>k+";"+details[k].Pack())));
+            if(Hash(data)!=before)Put(incidents,before,data);
+        }
+        void Put(string file,string before,byte[] raw)
+        {
             Assert(raw.Length<=1024*1024,Ui.T("记录超出限制。"));
             Directory.CreateDirectory(dir);Dir(dir);
             string tmp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".flight");
@@ -309,11 +367,13 @@ namespace L4D2Desk
             }
             finally{if(Exists(tmp)&&Optional(tmp)==Hash(raw))File.Delete(tmp);}
         }
-        void Append(Flight one)
+        Flight[] Append(Flight one)
         {
             string previous;
             var rows=ReadFile(log,out previous);
-            Put(log,previous,new[]{one}.Concat(rows.Where(x=>x.Start!=one.Start)).OrderByDescending(x=>x.Start).Take(Limit).ToArray());
+            var next=new[]{one}.Concat(rows.Where(x=>x.Start!=one.Start)).OrderByDescending(x=>x.Start).Take(Limit).ToArray();
+            Put(log,previous,Pack(next));
+            return next;
         }
         internal void Checkpoint(Flight current)
         {
@@ -324,15 +384,16 @@ namespace L4D2Desk
                 owned=first;
             }
             var rows=new[]{current};
-            Put(pending,owned,rows);owned=Hash(Pack(rows));
+            var bytes=Pack(rows);Put(pending,owned,bytes);owned=Hash(bytes);
         }
         internal bool Finish(Flight current)
         {
             try{Checkpoint(current);}catch(Exception){ /* still try the primary log */ }
             try
             {
-                Append(current);
+                var history=Append(current);
                 if(owned!=null&&owned!="-"&&Exists(pending)&&Optional(pending)==owned)File.Delete(pending);
+                try{Remember(current,history);}catch(Exception){return current.Evidence==null;}
                 return true;
             }
             catch(Exception){return false;}

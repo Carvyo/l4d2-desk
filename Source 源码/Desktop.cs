@@ -19,7 +19,7 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("L4D2 Desk")]
 [assembly: AssemblyDescription("64-bit external rendering and mod management for Left 4 Dead 2")]
 [assembly: AssemblyProduct("L4D2 Desk")]
-[assembly: AssemblyVersion("0.15.7.0")]
+[assembly: AssemblyVersion("0.15.9.0")]
 namespace L4D2Desk
 {
     internal sealed partial class Desktop
@@ -48,10 +48,16 @@ namespace L4D2Desk
         [STAThread]
         static int Main()
         {
+            var phase=ManagerFailure.Stage.Startup;
+            bool desktop=false;
             try
             {
                 var argv=Environment.GetCommandLineArgs();
                 if(argv.Length>1 && argv[1]=="--desk-render")return RenderBridge.Worker(argv);
+                desktop=true;
+                AppDomain.CurrentDomain.UnhandledException+=delegate(object sender,UnhandledExceptionEventArgs e) {
+                    if(e.IsTerminating)ManagerFailure.Record(e.ExceptionObject as Exception,ManagerFailure.Stage.Background);
+                };
                 Ui.SetCulture();
                 var app = new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
                 var controller = new Desktop(true);
@@ -62,7 +68,9 @@ namespace L4D2Desk
                     try { await controller.FinishCleanup(); }
                     finally { app.Shutdown(); }
                 };
+                phase=ManagerFailure.Stage.Window;
                 int result = app.Run(controller.Window);
+                phase=ManagerFailure.Stage.Restart;
                 if (controller.reopen)
                     Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location) {
                         UseShellExecute=false, WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory
@@ -71,7 +79,9 @@ namespace L4D2Desk
             }
             catch (Exception ex)
             {
-                MessageBox.Show(Ui.T("程序未能继续运行。")+ex.GetBaseException().Message, "L4D2 Desk", MessageBoxButton.OK, MessageBoxImage.Error);
+                bool recorded=desktop&&ManagerFailure.Record(ex,phase);
+                string location=recorded?Environment.NewLine+Ui.T("管理器错误摘要已保存至 ")+@"L4D2Desk-Data\"+ManagerFailure.Name:"";
+                MessageBox.Show(Ui.T("程序未能继续运行。")+ex.GetBaseException().Message+location, "L4D2 Desk", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
