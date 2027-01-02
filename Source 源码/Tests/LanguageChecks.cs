@@ -117,6 +117,7 @@ namespace L4D2Desk
             {
                 Fixtures(ui,home,english);
                 if (english) CampaignParts(ui,home);
+                MapPicker(ui,home,english);
                 Check(!Directory.Exists(data),"first launch and preview do not create portable data");
                 prefs.Save("",true,packages);
                 before=SafeFiles.Hash(desktop);
@@ -296,22 +297,22 @@ namespace L4D2Desk
             click("NavCampaign");click("Reset");
             rows.SelectedItem=local;
             Check(ui.StageChapter() && ui.Get<TextBlock>("PlanCommand").Text=="map demo_local" &&
-                ui.Get<Border>("PlannedMap").Visibility==Visibility.Visible,"enabled map produces a manual reminder");
+                ui.Get<Border>("PlannedMap").Visibility==Visibility.Visible,"enabled chapter sets launch map without launching");
             click("NavWorkshopNav");click("BackToMap");
             Check(scope.SelectedIndex==6 && rows.SelectedItem==local && (string)ui.Get<Button>("CopyMap").ToolTip=="map demo_local",
                 "return to selected chapter even after changing sections");
             click("DismissPlan");
             Check(ui.Get<Border>("PlannedMap").Visibility==Visibility.Collapsed && ui.Get<TextBlock>("PlanCommand").Text=="",
                 "dismissed chapter clears the command");
-            Check(ui.StageChapter(),"a dismissed reminder can be staged again");
+            Check(ui.StageChapter(),"a dismissed map can be set again");
             root.Text=data.Root+"_other";
             Check(ui.Get<Button>("RestoreRoot").Visibility==Visibility.Visible &&
-                ui.Get<Border>("PlannedMap").Visibility==Visibility.Collapsed && !ui.StageChapter(),"path edit invalidates the reminder");
+                ui.Get<Border>("PlannedMap").Visibility==Visibility.Collapsed && !ui.StageChapter(),"path edit clears the selected map");
             click("RestoreRoot");
             Check(root.Text==data.Root && ui.Get<Button>("RestoreRoot").Visibility==Visibility.Collapsed,"restore scanned path");
             Check(find("").Destination=="Campaign" && hits.Items.Count==16 &&
                 hits.Items.OfType<Desktop.QuickHit>().Select(h=>h.Destination).Distinct().Count()==16 &&
-                (string)ui.Get<Button>("PlanMap").Content==(en?"Launcher →":"去启动页 →"),"localized quick routes and map handoff");
+                (string)ui.Get<Button>("PlanMap").Content==(en?"Set launch map":"设为启动地图"),"localized quick routes and map handoff");
             Check(find("uid").Destination=="Admins" && find("vulkan").Destination=="Render" &&
                 find("尸潮控制").Destination=="Render" && find("64 位渲染 + 大尸潮增强").Destination=="Presets" &&
                 find("清理残留").Destination=="Outputs" && find("JSGME").Destination=="Install","feature aliases in both languages");
@@ -448,6 +449,145 @@ namespace L4D2Desk
             }
             Check(Directory.GetFiles(root,"*",SearchOption.AllDirectories).Length==before.Count &&
                 before.All(x=>SafeFiles.Hash(x.Key)==x.Value),"synthetic files unchanged after browsing and preview");
+        }
+
+        static void MapPicker(Desktop ui,string home,bool en)
+        {
+            var root=Path.Combine(home,"Picker");
+            string game=Path.Combine(root,"left4dead2"),addons=Path.Combine(game,"addons");
+            var workshop=Directory.CreateDirectory(Path.Combine(addons,"workshop")).FullName;
+            var valid=new byte[1036];Encoding.ASCII.GetBytes("VBSP").CopyTo(valid,0);
+            string bsp(string folder,string id,byte[] bytes=null)
+            {
+                var dir=Directory.CreateDirectory(Path.Combine(root,folder,"maps")).FullName;
+                var file=Path.Combine(dir,id+".bsp");
+                File.WriteAllBytes(file,bytes??valid);
+                return file;
+            }
+            bsp("left4dead2","c1m2_streets");
+            bsp("left4dead2","c1m1_hotel");
+            bsp("left4dead2","c1m3_mall",new byte[1036]);
+            bsp("left4dead2","credits");
+            bsp("left4dead2_dlc3","c13m2_southpinestream");
+            bsp("left4dead2_dlc1","extra_custom");
+            bsp("update","c14m2_lighthouse");
+            bsp(@"left4dead2\downloads","downloaded");
+            bsp("left4dead2","bad;quit");
+            bsp("left4dead2","short",new byte[4]);
+            var manifest=Path.Combine(game,"addonlist.txt");
+            string states=@"AddonList { ""740.vpk"" ""1"" ""workshop\469986973.vpk"" ""1"" ""off.vpk"" ""0"" ""broken.vpk"" ""1"" }";
+            File.WriteAllText(manifest,states);
+            File.WriteAllBytes(Path.Combine(addons,"740.vpk"),CampaignChecks.Pack("AddonInfo { addontitle \"River +quit\" }",
+                "mission { modes { coop { 1 { Map river_z DisplayName Bridge } 2 { Map river_a } 3 { Map phantom } } } }",
+                new[]{"river_a","river_z","fail;quit"}));
+            File.WriteAllBytes(Path.Combine(workshop,"469986973.vpk"),CampaignChecks.Pack("AddonInfo { addontitle 13 }",null,new[]{"range"}));
+            File.WriteAllBytes(Path.Combine(addons,"off.vpk"),CampaignChecks.Pack("AddonInfo { addontitle Off }",null,new[]{"off"}));
+            File.WriteAllBytes(Path.Combine(addons,"broken.vpk"),CampaignChecks.Pack(
+                "AddonInfo { addontitle \"Bay Part 1/2\" addonauthor Tester }",null,new[]{"bay"}));
+            var token=CancellationToken.None;
+            LaunchMap[] maps()=>LaunchMap.Discover(root,token);
+            void rejects(Action action,string name)
+            {
+                try{action();}catch(InvalidDataException){Check(true,name);return;}
+                throw new InvalidOperationException(name);
+            }
+            var index=maps();
+            Check(index.Where(x=>x.Source==LaunchMap.Origin.Official).Select(x=>x.Id).SequenceEqual(
+                new[]{"c1m1_hotel","c1m2_streets","c13m2_southpinestream","c14m2_lighthouse"}),
+                "only installed BSP headers from base, DLC and update in campaign order");
+            Check(index.Count(x=>x.Available)==9&&index.Length==11&&
+                index.Where(x=>x.Owner?.AddonKey=="740.vpk").Select(x=>x.Id).SequenceEqual(new[]{"river_z","river_a"})&&
+                index.Any(x=>x.Id=="extra_custom"&&x.Source==LaunchMap.Origin.Local)&&
+                index.Any(x=>x.Id=="downloaded"&&x.Available)&&index.Single(x=>x.Id=="range").Campaign!="13",
+                "detected imports, Workshop catalog, manifest order, unsupported and missing names excluded");
+            Check(index.Where(x=>x.Available).All(x=>LaunchMap.IsKey(x.Key))&&
+                index.Where(x=>!x.Available).All(x=>x.Key==null&&x.Problem!=""),"disabled and incomplete sets cannot be launched");
+            var river=index.Single(m=>m.Id=="river_z");
+            Check(LaunchMap.Resolve(root,river.Key).Command=="map river_z"&&
+                LaunchMap.SteamUrl(null)=="steam://rungameid/550"&&
+                Uri.UnescapeDataString(LaunchMap.SteamUrl(river))=="steam://run/550//+sv_lan 1 +wait 9000 +map river_z/",
+                "Steam launch uses only the actual map ID and leaves menu launches unchanged");
+            var args=RenderBridge.BuildArgs(false,false,false,false,null,true,false,60,false,river);
+            Check(args=="-insecure -windowed -vulkan -novid +fps_max 60 +sv_lan 1 +wait 1200 +wait 1200 +map river_z"&&
+                RenderBridge.BuildArgs(false,true,false,false,null,map:river).EndsWith(" +map river_z")&&
+                !RenderBridge.BuildArgs(false,false,false,true,null,map:river).Contains("-vulkan"),
+                "D3D9, Vulkan and stock comparison share literal map only, no quick exit or title injection");
+            rejects(()=>RenderBridge.Arguments(true,false,true,0,river),"Hotel test cannot inherit the selected map");
+            rejects(()=>LaunchMap.Resolve(root,"map river_z"),"no raw map command reaches launch worker");
+            var saved=SynchronizationContext.Current;
+            var dispatcher=ui.Window.Dispatcher;
+            void click(string id)=>ui.Get<Button>(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var levels=ui.Get<ListBox>("MapLevels");
+            var search=ui.Get<TextBox>("MapSearch");
+            var apply=ui.Get<Button>("MapApply");
+            void open()
+            {
+                click("StartPlace");click("PickMap");
+                var sw=Stopwatch.StartNew();
+                while(!apply.IsEnabled&&sw.ElapsedMilliseconds<5000)
+                {
+                    var frame=new DispatcherFrame();
+                    dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>frame.Continue=false));
+                    Dispatcher.PushFrame(frame);Thread.Sleep(3);
+                }
+                Check(ui.Get<Grid>("MapLayer").Visibility==Visibility.Visible&&apply.IsEnabled&&
+                    (string)apply.Content==(en?"Use this map":"选定地图"),"asynchronous map picker loaded and localized");
+            }
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
+                using(var data=Library.Scan(root,s=>{},token))
+                {
+                    ui.Display(data,0);
+                    Check(ui.Window.FindName("RenderMap")==null&&ui.Get<TextBlock>("PlaceLabel").Text==(en?"Main menu":"主菜单"),
+                        "sidebar destination replaces renderer drop-down");
+                    click("StartPlace");click("PickMap");click("MapCancel");
+                    open();
+                    click("MapsOfficial");search.Text="map c1m2_streets coop";
+                    Check(levels.Items.Count==1&&((LaunchMap)levels.SelectedItem).Id=="c1m2_streets","paste console command in picker");
+                    search.Clear();click("MapsWorkshop");
+                    Check(levels.Items.Count==1&&((LaunchMap)levels.SelectedItem).Id=="range","Workshop filter");
+                    click("MapsLocal");search.Text=@"maps\river_z.bsp";
+                    Check(levels.Items.Count==1&&((LaunchMap)levels.SelectedItem).Name=="Bridge","local VPK and chapter label");
+                    search.Text="unknown_726201";
+                    Check(!apply.IsEnabled&&levels.Items.Count==0&&ui.Get<StackPanel>("MapsEmpty").Visibility==Visibility.Visible,
+                        "empty search clears previous selection");
+                    click("ShowBlocked");
+                    Check(!apply.IsEnabled&&!ui.Get<Button>("MapCopy").IsEnabled&&((LaunchMap)levels.SelectedItem).Problem!="",
+                        "unavailable view explains the reason without a launch action");
+                    click("ShowBlocked");
+                    search.Text="river_z";click("MapApply");
+                    Check(ui.Get<TextBlock>("PlanCommand").Text=="map river_z"&&ui.Get<Grid>("MapLayer").Visibility==Visibility.Collapsed,
+                        "apply updates only the destination");
+                    ui.Display(data,0);
+                    Check(ui.Get<TextBlock>("PlanCommand").Text=="map river_z","same-folder refresh keeps an unchanged choice");
+                    var fresh=bsp("left4dead2","freshly_added");
+                    open();search.Text="freshly_added";
+                    Check(levels.Items.Count==1&&((LaunchMap)levels.SelectedItem).Id=="freshly_added","new file recognized without full library refresh");
+                    var key=((LaunchMap)levels.SelectedItem).Key;
+                    click("MapCancel");
+                    Check(ui.Get<TextBlock>("PlanCommand").Text=="map river_z","cancel preserves previous destination");
+                    File.Delete(fresh);
+                    rejects(()=>LaunchMap.Resolve(root,key),"removed map rejected at launch");
+                    click("StartPlace");click("PickMenu");
+                    Check(ui.Get<TextBlock>("PlanCommand").Text=="","menu clears destination");
+                    var duplicate=bsp("left4dead2","river_z");
+                    Check(maps().Count(m=>m.Id=="river_z"&&!m.Available)==2,"conflicting map IDs blocked on both sides");
+                    rejects(()=>LaunchMap.Resolve(root,river.Key),"new duplicate invalidates a selected chapter");
+                    File.Delete(duplicate);
+                    File.WriteAllText(manifest,states.Replace("\"740.vpk\" \"1\"","\"740.vpk\" \"0\""));
+                    rejects(()=>LaunchMap.Resolve(root,river.Key),"disabling a pack invalidates a previous choice");
+                    open();search.Text="downloaded";click("MapApply");
+                    File.Delete(Path.Combine(game,@"downloads\maps\downloaded.bsp"));
+                    using(var rescanned=Library.Scan(root,s=>{},token))
+                    {
+                        ui.Display(rescanned,0);
+                        Check(ui.Get<TextBlock>("PlanCommand").Text==""&&ui.Get<TextBlock>("PlaceLabel").Text==(en?"Main menu":"主菜单"),
+                            "rescan drops a vanishing map instead of switching to another chapter");
+                    }
+                }
+            }
+            finally{SynchronizationContext.SetSynchronizationContext(saved);}
         }
 
         static void CampaignParts(Desktop ui,string home)

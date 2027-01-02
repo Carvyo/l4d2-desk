@@ -84,6 +84,7 @@ namespace L4D2Desk
         }
         private void Shortcuts(object sender,KeyEventArgs e)
         {
+            if(launcherOpen){LauncherKey(e);return;}
             if(QuickKeys(e)){e.Handled=true;return;}
             if(QuickActive)return;
             if(ViewKeys(e)){e.Handled=true;return;}
@@ -227,6 +228,7 @@ namespace L4D2Desk
             Button("QuickOpen").Padding=slim?new Thickness(16,0,0,0):new Thickness(10,0,8,0);
             Get<StackPanel>("RailFooter").Margin=shortWindow?new Thickness(0,3,0,6):new Thickness(0,10,0,17);
             Button("Launch").MinHeight=shortWindow?34:42;
+            LayoutLaunchBar(slim,shortWindow);
             Get<Border>("IdentityCard").Padding=shortWindow?new Thickness(13,7,12,8):new Thickness(17,13,15,14);
             foreach(DockPanel row in Get<StackPanel>("MyIdRows").Children)row.Height=shortWindow?26:32;
             ((Grid)Window.Content).ColumnDefinitions[0].Width=new GridLength(slim?83:Ui.English?224:204);
@@ -303,11 +305,6 @@ namespace L4D2Desk
             Window.SourceInitialized+=delegate {TitleBar();};
             Window.SizeChanged+=delegate {Adapt();KeepNavVisible();};
             Button("Theme").Click+=delegate {ChangeTheme();SavePreferences();};
-            Button("Launch").Click+=delegate {
-                if(!Ready || !DeskIndex.Game(data.Root))return;
-                if(!StockLaunchSafe()){OpenPage("Render");Tell(Ui.T("请先退出游戏并核对启动程序与临时组件是否已还原。"));return;}
-                Attempt(()=>Process.Start(new ProcessStartInfo("steam://rungameid/550"){UseShellExecute=true}));
-            };
             foreach(var pair in Categories)Button("Nav"+pair.Key).Click+=delegate {
                 if(pair.Value>=0)VisitCategory(pair.Value);
                 else OpenPage(pair.Key);

@@ -556,6 +556,13 @@ int wmain(int argc,wchar_t** argv){
             trial.close();
             DestroyWindow(w);FreeLibrary(lib);return 0;
         }
+        if(argc>1&&!wcscmp(argv[1],L"--history-test")){
+            Bench trial{};trial.start(factory(D3D_SDK_VERSION),w,info);
+            testMapLifetime(trial);
+            testProgramIdentity(trial,true);testProgramIdentity(trial);
+            trial.draw();trial.resetCheck();trial.close();
+            DestroyWindow(w);FreeLibrary(lib);return 0;
+        }
         if(argc>1&&!wcscmp(argv[1],L"--warmup-test")){
             Bench trial{};
             trial.start(factory(D3D_SDK_VERSION),w,info);

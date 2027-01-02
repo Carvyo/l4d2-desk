@@ -43,10 +43,16 @@ namespace L4D2Desk
             bottom.Children.Add(ReviewText(Ui.T("运行中请勿更新或验证游戏文件。"),"Quiet",12.5));
             var list=new StackPanel();
             body.Children.Add(new ScrollViewer {Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-            var place=plan!=null?plan.Start.Title:hotel?Ui.T("死亡中心 · 旅馆"):Ui.T("游戏主菜单");
+            var place=plan!=null?plan.Start.Title:hotel?Ui.T("死亡中心 · 旅馆"):DestinationTitle;
             var summary=ReviewText(place+(plan!=null?Ui.T("   ·   同场预算 ")+plan.Cap+Ui.T(" 只"):"")+
                 (quick||plan?.Mode==3?Ui.T("   ·   测试后自动退出"):"")+(vulkan?Ui.T("   ·   启动前自检"):""),"Sub",14);
+            summary.Name="LaunchDestination";
             summary.Margin=new Thickness(0,5,0,12);list.Children.Add(summary);
+            if(plan==null&&!hotel&&selectedMap!=null)
+            {
+                var wait=ReviewText(Ui.T("游戏会先在主菜单等待附加内容加载，再自动进入所选地图。"),"Sub",13);
+                wait.Margin=new Thickness(0,0,0,10);list.Children.Add(wait);
+            }
             var caution=MetricBand(ReviewText(Ui.T("本局以窗口模式运行，仅限未启用 VAC 的服务器。进入受 VAC 保护的服务器前，请退出游戏，等原版文件还原后再通过 Steam 启动。"),"Accent",13),"Warm");
             caution.Padding=new Thickness(13,9,13,9);list.Children.Add(caution);
             if(plan==null)

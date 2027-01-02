@@ -1140,6 +1140,24 @@ namespace L4D2Desk
             loaded=RenderRuns.ReadAll(companion).Single();
             Test(loaded.Materials==""&&loaded.RequestedLimit<0&&!loaded.Warmup,"failed v3 metadata cannot label a primary row");
             warm.Materials="";
+            var mapDir=Path.Combine(folder,"chosen");
+            Directory.CreateDirectory(mapDir);
+            var map=RenderRun.Decode(first.Line());
+            map.Scene=1;map.StartMap="river_2";map.RequestedLimit=60;map.Materials=tag;
+            RenderRuns.Add(mapDir,map);
+            var savedMap=RenderRuns.ReadAll(mapDir).Single();
+            var sidecar=Path.Combine(Path.GetDirectoryName(RenderRuns.Location(mapDir)),"render-context.log");
+            Test(savedMap.Kind=="river_2"&&savedMap.Materials==tag&&savedMap.Matches(map)&&
+                File.ReadLines(sidecar).First()=="L4D2Desk.RunContext/4"&&savedMap.Line()==map.Line(),
+                "v4 persists only map ID alongside launch context and retains legacy frame rows");
+            map.StartMap="river_1";
+            Test(!savedMap.Matches(map),"different maps cannot be rated as equivalent");
+            map.StartMap="";
+            Test(!savedMap.Matches(map)&&!map.Matches(savedMap),"unlabelled old launches are not rated as the selected map");
+            map.StartMap="river_2;quit";
+            Test(!map.Valid,"map IDs reject command separators");
+            File.WriteAllText(sidecar,File.ReadAllText(sidecar).Replace("river_2",map.StartMap),Encoding.ASCII);
+            Test(RenderRuns.ReadAll(mapDir).Single().StartMap=="","invalid map context never discards or relabels a performance record");
             string savedContext=File.ReadAllText(context);
             File.WriteAllText(context,savedContext+",2",Encoding.ASCII);
             Test(RenderRuns.ReadAll(folder).All(x=>!x.Warmup&&x.RequestedLimit<0),"malformed v2 cannot tag a different run");

@@ -327,7 +327,7 @@ namespace L4D2Desk
             }
             throw new InvalidDataException(Ui.T("帧率上限不在可选范围内。"));
         }
-        static string HotelWait(int rate)
+        static string MapWait(int rate)
         {
             // Default runs retain their original wait. A lower explicit cap
             // must not turn a 9000-iteration wait into minutes at the menu.
@@ -335,15 +335,17 @@ namespace L4D2Desk
             string step=" +wait "+(rate*20).ToString(CultureInfo.InvariantCulture);
             return step+step;
         }
-        internal static string Arguments(bool hotel,bool vulkan=false,bool quick=false,int limit=0)
+        internal static string Arguments(bool hotel,bool vulkan=false,bool quick=false,int limit=0,LaunchMap map=null)
         {
+            Assert(map==null||(!hotel&&!quick),Ui.T("启动参数不正确。"));
             Assert(!quick||hotel,Ui.T("快测只支持本地旅馆地图。"));
             // This is an explicit, fixed in-engine run. Never send a close signal
             // from the manager or pass through arbitrary commands or config files.
             Assert(FrameLimits.Contains(limit),Ui.T("帧率上限不在可选范围内。"));
             return "-insecure -windowed -vulkan -novid"+(vulkan?" -desk-vulkan":"")+
                 (limit>0?" +fps_max "+limit.ToString(CultureInfo.InvariantCulture):"")+
-                (hotel?" +sv_lan 1"+HotelWait(limit)+" +map c1m1_hotel":"")+(quick?HotelWait(limit)+" +quit":"");
+                (hotel||map!=null?" +sv_lan 1"+MapWait(limit)+" +"+(map?.Command??"map c1m1_hotel"):"")+
+                (quick?MapWait(limit)+" +quit":"");
         }
         // A separate copy of the manager acts as a session guardian. It outlives the WPF window.
         internal static FileStream Pin(string path,byte[] expected)
@@ -357,22 +359,23 @@ namespace L4D2Desk
             }
             catch{file.Dispose();throw;}
         }
-        internal static string BuildArgs(bool hotel,bool vulkan,bool quick,bool stock,HordeFiles lab,bool crowd=false,bool texture=false,int limit=0,bool warmup=false)
+        internal static string BuildArgs(bool hotel,bool vulkan,bool quick,bool stock,HordeFiles lab,bool crowd=false,bool texture=false,int limit=0,bool warmup=false,LaunchMap map=null)
         {
             Assert(!warmup||(!stock&&!vulkan&&!texture),Ui.T("场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。"));
             Assert(!stock||(!vulkan&&!texture),Ui.T("原版对照不能选用外置渲染或按需加载。"));
-            Assert(lab==null||(!quick&&!hotel),Ui.T("尸潮不能与旅馆模式同时运行。"));
+            Assert(lab==null||(!quick&&!hotel&&map==null),Ui.T("脚本模式使用独立的起点。"));
             Assert(lab==null||limit==0,Ui.T("尸潮脚本使用固定的 120 FPS 上限。"));
-            var args=Arguments(hotel,vulkan,quick,limit);
+            var args=Arguments(hotel,vulkan,quick,limit,map);
             if(stock)args=args.Replace(" -vulkan","");
             if(texture)args=args.Replace(" -novid"," -novid -desk-hd");
             if(warmup)args=args.Replace(" -novid"," -novid -desk-warmup");
-            if(crowd&&!hotel&&lab==null)args+=" +sv_lan 1";
+            if(crowd&&!hotel&&map==null&&lab==null)args+=" +sv_lan 1";
             if(lab!=null)args+=" +fps_max 120"+lab.Plan.Commands(lab.Id);
             return args;
         }
-        internal int Run(bool hotel,string archive=null,bool quick=false,bool stock=false,HordePlan plan=null,bool crowd=false,bool expandStack=false,bool texture=false,int limit=0,bool warmup=false,bool materials=false)
+        internal int Run(bool hotel,string archive=null,bool quick=false,bool stock=false,HordePlan plan=null,bool crowd=false,bool expandStack=false,bool texture=false,int limit=0,bool warmup=false,bool materials=false,string mapKey=null)
         {
+            Assert(mapKey==null||(!hotel&&!quick&&plan==null&&LaunchMap.IsKey(mapKey)),Ui.T("启动参数不正确。"));
             Assert(!warmup||(!stock&&archive==null&&!texture),Ui.T("场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。"));
             Assert(FrameLimits.Contains(limit)&&(limit==0||plan==null),Ui.T("启动参数不正确。"));
             Assert(Library.Ignore.Equals(Root,DeskIndex.Locate()),Ui.T("请使用 Steam 登记的游戏目录。"));
@@ -382,7 +385,7 @@ namespace L4D2Desk
             var vk=archive==null?null:VulkanPackage.Load(archive);
             if(vk!=null)ProbeVulkan(Root,vk);
             int result=0;
-            var record=new RenderRun {Vulkan=vk!=null,Scene=quick?3:hotel?1:0,RequestedLimit=limit,Warmup=warmup};
+            var record=new RenderRun {Vulkan=vk!=null,Scene=quick?3:hotel||mapKey!=null?1:0,RequestedLimit=limit,Warmup=warmup};
             crowd=crowd||expandStack||plan?.Dense==true;
             var flight=new Flight {Backend=stock?0:vk!=null?2:1,Scene=record.Scene,Plan=plan,Pool=crowd?1:0,Stack=expandStack?1:0};
             if(texture){flight.Texture.Mode=1;record.Texture.Mode=1;}
@@ -390,11 +393,13 @@ namespace L4D2Desk
             var logged=false;
             Journal.Exclusive(Root,()=>{
                 Journal.HeadId(Root);
-                var workshop=hotel||plan!=null?EnabledWorkshop(Root):Array.Empty<string>();
+                var selected=mapKey==null?null:LaunchMap.Resolve(Root,mapKey);
+                record.StartMap=selected?.Id??(hotel&&!quick?"c1m1_hotel":"");
+                var workshop=hotel||selected!=null||plan!=null?EnabledWorkshop(Root):Array.Empty<string>();
                 var lab=plan==null?null:HordeFiles.Prepare(Root,plan);
                 var pool=crowd?CrowdPool.Prepare(Root):null;
                 var stack=expandStack?new GameStack(Root):null;
-                string args=BuildArgs(hotel,vk!=null,quick,stock,lab,crowd,texture,limit,warmup);
+                string args=BuildArgs(hotel,vk!=null,quick,stock,lab,crowd,texture,limit,warmup,selected);
                 bool deployed=!stock||lab!=null||pool!=null;
                 MaterialMount mount=null;
                 if(deployed)mount=Deploy(vk,lab,stock,pool,stack,materials);
@@ -691,9 +696,10 @@ namespace L4D2Desk
                 Assert(!stock||!texture,Ui.T("原版对照不支持纹理按需加载。"));
                 string key=argv[3];
                 bool lab=key!=null&&key.StartsWith("horde-",StringComparison.Ordinal);
-                Assert(lab||key=="menu"||key=="hotel"||key=="quick",Ui.T("启动参数不正确。"));
+                bool map=LaunchMap.IsKey(key);
+                Assert(map||lab||key=="menu"||key=="hotel"||key=="quick",Ui.T("启动参数不正确。"));
                 var plan=lab?HordePlan.Decode(key):null;
-                return new RenderBridge(argv[2]).Run(key=="hotel"||key=="quick",argv.Length==6?argv[5]:null,key=="quick",stock,plan,crowd,expanded,texture,limit,warmup,materials);
+                return new RenderBridge(argv[2]).Run(key=="hotel"||key=="quick",argv.Length==6?argv[5]:null,key=="quick",stock,plan,crowd,expanded,texture,limit,warmup,materials,map?key:null);
             }
             catch(Exception e)
             {

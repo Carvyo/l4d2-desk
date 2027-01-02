@@ -25,15 +25,20 @@ namespace L4D2Desk
             var opts=Path.GetDirectoryName(Journal.Store(a.Root));
             SessionChecks.Check(!RememberChoices&&!ExpandPool&&(!Directory.Exists(opts)||!Directory.GetFiles(opts,"launch-*.txt").Any()),
                 "opening presets leaves portable settings untouched");
-            Box("RenderBackend").SelectedIndex=2;Box("RenderMap").SelectedIndex=2;
+            SessionChecks.Check(!managedRoute&&Text("LaunchLabel").Text.Contains("Steam")&&selectedMap==null&&
+                (!Directory.Exists(opts)||!Directory.GetFiles(opts,"route-*.txt").Any()),"first launch stays on Steam without writing a route");
+            Click("LaunchMode");Click("PickDesk");
+            string routeFile=Directory.GetFiles(opts,"route-*.txt").Single();
+            SessionChecks.Check(managedRoute&&!launcherOpen&&new Preferences.LaunchRoute(a.Root).Managed&&!RememberChoices&&
+                File.ReadAllText(routeFile)=="L4D2Desk.Route.1\ndesk","Desk selection persists immediately with no renderer preset, map or command");
+            Box("RenderBackend").SelectedIndex=2;
             Click("OpenCrowdPreset");
-            SessionChecks.Check(page=="Render"&&!UseStock&&!QuickTest&&ExpandPool&&!renderWorker&&Text("RenderHeading").Text.Contains("大尸潮"),
+            SessionChecks.Check(page=="Render"&&!UseStock&&!quickRunning&&ExpandPool&&!renderWorker&&Text("RenderHeading").Text.Contains("大尸潮"),
                 "built-in preset leads to 64-bit renderer without launching the game or a test");
             ResetRunChoices(0);
             SessionChecks.Check(!ExpandPool&&!RememberChoices,"default is still a single session");
             Box("RenderBackend").SelectedIndex=1;
             Click("OpenCrowdPreset");Click("RememberRender",true);Click("RenderTexture",true);
-            Box("RenderMap").SelectedIndex=2;
             var saved=new Preferences.LaunchOptions(a.Root);
             var file=Directory.GetFiles(opts,"launch-*.txt").Single();
             SessionChecks.Check(ChoicesSaved&&saved.Enabled&&saved.Backend==1&&saved.Pool&&saved.Texture&&
@@ -41,20 +46,28 @@ namespace L4D2Desk
             ResetRunChoices(0);
             SessionChecks.Check(ExpandPool&&UseTexture,"opted-in choices survive the end of a session");
             Display(b,0);
-            SessionChecks.Check(!RememberChoices&&!ExpandPool&&!UseTexture&&!UseVulkan&&!QuickTest,"saved options never carry into another game");
+            SessionChecks.Check(!managedRoute&&!RememberChoices&&!ExpandPool&&!UseTexture&&!UseVulkan&&!quickRunning,"saved options never carry into another game");
             Display(a,0);
-            SessionChecks.Check(RememberChoices&&ExpandPool&&UseTexture&&UseVulkan&&!QuickTest,
+            SessionChecks.Check(managedRoute&&RememberChoices&&ExpandPool&&UseTexture&&UseVulkan&&!quickRunning,
                 "return to the original game restores just its saved settings");
             Box("RenderBackend").SelectedIndex=2;
             SessionChecks.Check(!new Preferences.LaunchOptions(a.Root).Texture&& !UseTexture,"native mode never persists HD");
             Click("RememberRender",false);
             SessionChecks.Check(!ChoicesSaved&&!new Preferences.LaunchOptions(a.Root).Enabled,"forget the preset without changing the game");
+            SessionChecks.Check(new Preferences.LaunchRoute(a.Root).Managed,"forgetting renderer details keeps the sidebar route");
+            Click("LaunchMode");Click("PickSteam");
+            SessionChecks.Check(!managedRoute&&!new Preferences.LaunchRoute(a.Root).Managed&&
+                File.ReadAllText(routeFile)=="L4D2Desk.Route.1\nsteam","explicit Steam selection also persists");
+            File.WriteAllText(routeFile,"future route");
             File.WriteAllText(file,"future version");
             Display(b,0);Display(a,0);
             Click("RememberRender",true);
             SessionChecks.Check(!RememberChoices&&!ExpandPool&&!UseTexture&&File.ReadAllText(file)=="future version",
                 "unrecognized launch settings are neither loaded nor overwritten");
-            File.Delete(file);
+            Click("LaunchMode");Click("PickDesk");
+            SessionChecks.Check(managedRoute&&!new Preferences.LaunchRoute(a.Root).Managed&&File.ReadAllText(routeFile)=="future route",
+                "unknown route settings are preserved, selection applies only to this window");
+            File.Delete(routeFile);File.Delete(file);
             Window.Close();
         }
         internal void CheckRenderGeneration(ScanResult a,ScanResult b)

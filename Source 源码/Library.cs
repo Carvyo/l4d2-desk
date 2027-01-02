@@ -152,6 +152,7 @@ namespace L4D2Desk
             ContentActions.Annotate(r);
             progress(Ui.T("整理开关、资源覆盖与本地设置…"));
             DeskIndex.Finish(r, token);
+            r.LaunchMaps=LaunchMap.Build(r,token);
             token.ThrowIfCancellationRequested();
             r.Items = r.Items.OrderByDescending(x => x.Deployed).ThenBy(x => x.Source == "JSGME" ? 0 : 1)
                 .ThenBy(x => x.Category == "插件" ? 0 : 1).ThenBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToList();

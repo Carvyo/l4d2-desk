@@ -9,8 +9,8 @@ using static L4D2Desk.SafeFiles;
 
 namespace L4D2Desk
 {
-    // Only named base-game starts can reach the command line or the local script.
-    // Reading a VPK title or a user's file name must never create a launch option.
+    // Horde scripts are always limited to this fixed list of official starts.
+    // Ordinary launches use the independent, file-backed LaunchMap index.
     internal sealed class CampaignStart
     {
         internal const int Highway=2;

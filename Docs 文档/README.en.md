@@ -14,7 +14,7 @@ High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 
 
 **Quick find** · After a scan, press **Ctrl + K** and type “horde controls”, “admin”, a chapter or a plugin. You can also paste a Workshop item link or a `map` command for a local lookup. Press Enter to open a result. For notes and paths inside packages, choose Search the entire library. Each sidebar section keeps your place in the current window.
 
-Click **Launcher →** on an enabled campaign to bring the selected chapter to the launch screen. Start the game yourself, wait for add-ons to load at the main menu, then paste the command into the console.
+**Map picker (v0.16.0 source preview)** · Click **Main menu → Choose map** in the lower left. Desk finds installed chapters under **Official**, **Imported** and **Workshop**. Search for a campaign, chapter, BSP filename or map ID. You can also click **Set launch map** in Campaigns. Use the arrow next to the play button to choose **Official Steam launch** or **Play via Desk**. Desk remembers the method for this game folder. Map choices last for the current window. Click play to start the game. [Check unavailable maps](RENDERING.md#map-launch-en)
 
 In **Related files**, press **Ctrl + F** to search package paths. Hold Ctrl or Shift to select multiple rows, then press **Ctrl + C** to copy their paths. Use **Text view** to copy part of a name or include file sizes.
 

@@ -52,7 +52,7 @@ namespace L4D2Desk
         internal string Api=>(Backend==0?Ui.T("原版 D3D9"):Backend==2?Ui.T("64 位 Vulkan"):Ui.T("64 位 D3D9"))+
             (Pool==2?Ui.T(" · 骨骼池 4 MiB"):Pool==1?Ui.T(" · 骨骼池待确认"):"")+
             (Stack==2?Ui.T(" · 栈 2 MiB"):Stack==1?Ui.T(" · 栈待确认"):"")+Texture.Label;
-        internal string Mode=>Plan!=null?Plan.Label+(Plan.Mode==1?" · "+Plan.Start.Title:""):Scene==3?Ui.T("旅馆快测"):Scene==1?Ui.T("旅馆"):Ui.T("主菜单");
+        internal string Mode=>Plan!=null?Plan.Label+(Plan.Mode==1?" · "+Plan.Start.Title:""):Scene==3?Ui.T("旅馆快测"):Scene==1?Ui.T("选图启动"):Ui.T("主菜单");
         // Checkpoints have neither flag. A restored session can lack its final
         // telemetry while still having a real game exit code. Keep the v1 layout.
         internal bool StatsIncomplete=>!Finished&&Restored;

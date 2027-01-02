@@ -47,7 +47,8 @@ namespace L4D2Desk
         internal string Materials="";
         internal int Pool,Stack;
         internal TextureStatus Texture;
-        internal int Scene; // 0 menu, 1 hotel, 2 marked interval, 3 hotel quick test
+        internal string StartMap=""; // Descriptive only. Never used as input to a launch.
+        internal int Scene; // 0 menu, 1 selected map, 2 marked interval, 3 hotel quick test
         internal long Peak,Private,Minimum,Samples;
         internal FrameTotals Total;
         internal string Api=>(Vulkan?"Vulkan":"D3D9")+(Pool==2?Ui.T(" · 骨骼 4 MiB"):Pool==1?Ui.T(" · 骨骼待确认"):"")+
@@ -57,7 +58,7 @@ namespace L4D2Desk
         internal int RequestedLimit=-1,Capture;
         internal string RequestText=>RequestedLimit<0?"—":RequestedLimit==0?Ui.T("跟随游戏"):RequestedLimit+" FPS";
         internal string Kind=>Scene==3?Ui.T("旅馆快测"):Scene==2?
-            (Capture==2?Ui.T("前台片段"):Capture==1?Ui.T("手动片段"):Ui.T("片段")):Scene==1?Ui.T("旅馆起步"):Ui.T("菜单起步");
+            (Capture==2?Ui.T("前台片段"):Capture==1?Ui.T("手动片段"):Ui.T("片段")):Scene==1?(StartMap!=""?StartMap:Ui.T("选图启动")):Ui.T("菜单起步");
         // The menu can grow wider than the selector. Keep the collapsed label
         // short; the exact cap is always visible in the comparison table.
         string Caption=>End.ToLocalTime().ToString("MM/dd HH:mm:ss",CultureInfo.InvariantCulture)+"   "+
@@ -68,7 +69,7 @@ namespace L4D2Desk
             Warmup!=other.Warmup&&SameSetup(other);
         bool SameSetup(RenderRun other)
         {
-            return RequestedLimit>=0&&(Scene!=2||Capture!=0)&&
+            return RequestedLimit>=0&&(Scene!=2||Capture!=0)&&(Scene!=1||StartMap!=""&&Library.Ignore.Equals(StartMap,other.StartMap))&&
                 Materials==other.Materials&&!Materials.StartsWith("-",StringComparison.Ordinal)&&
                 Pool!=1&&Stack!=1&&Texture.Mode!=1&&Texture.Errors==0&&other.Texture.Errors==0&&
                 Scene==other.Scene&&Pool==other.Pool&&Stack==other.Stack&&Texture.Mode==other.Texture.Mode&&
@@ -128,7 +129,7 @@ namespace L4D2Desk
             Minimum=Samples==0?sample.MaxFree:Math.Min(Minimum,sample.MaxFree);
             ++Samples;
         }
-        internal bool Valid=>MaterialMount.Valid(Materials)&&(!Warmup||(!Vulkan&&Texture.Mode==0&&RequestedLimit>=0))&&
+        internal bool Valid=>(StartMap==""||Scene==1&&Desktop.MapCommand(StartMap)!=null)&&MaterialMount.Valid(Materials)&&(!Warmup||(!Vulkan&&Texture.Mode==0&&RequestedLimit>=0))&&
             (RequestedLimit==-1||RenderBridge.FrameLimits.Contains(RequestedLimit))&&
             Capture>=0&&Capture<=2&&(Capture==0||Scene==2)&&Texture.Valid&&Pool>=0&&Pool<=2&&(Stack==0||(Pool!=0&&Stack>=1&&Stack<=2))&&End.Year>=2000&&End.Year<3000&&Scene>=0&&Scene<=3&&Total!=null&&Total.Valid&&
             Peak>=0&&Peak<=RenderSample.Limit&&Minimum>=0&&Minimum<=RenderSample.Limit&&
@@ -292,7 +293,7 @@ namespace L4D2Desk
         // Keep the original log byte-compatible with older releases. Optional
         // context is keyed by the entire row, never by a mutable row position.
         // A missing/stale companion must not affect recovery or the FPS log.
-        const string ContextHeader="L4D2Desk.RunContext/1",ContextWarm="L4D2Desk.RunContext/2",ContextMaterials="L4D2Desk.RunContext/3";
+        const string ContextHeader="L4D2Desk.RunContext/1",ContextWarm="L4D2Desk.RunContext/2",ContextMaterials="L4D2Desk.RunContext/3",ContextMap="L4D2Desk.RunContext/4";
         static string ContextFile(string path)=>Path.Combine(Path.GetDirectoryName(path),"render-context.log");
         static string Key(RenderRun row)=>Hash(Encoding.ASCII.GetBytes(row.Line()));
         static string ReadContext(string file,RenderRun[] rows)
@@ -300,33 +301,35 @@ namespace L4D2Desk
             try
             {
                 if(!Exists(file))return "-";
-                var bytes=Read(file,8192);
+                var bytes=Read(file,16384);
                 var lines=Encoding.ASCII.GetString(bytes).Split('\n');
-                bool materials=lines[0]==ContextMaterials;
+                bool maps=lines[0]==ContextMap;
+                bool materials=maps||lines[0]==ContextMaterials;
                 bool extended=materials||lines[0]==ContextWarm;
                 if(lines.Length>Limit+1||(!extended&&lines[0]!=ContextHeader))return null;
-                var tags=new Dictionary<string,Tuple<int,int,bool,string>>(StringComparer.Ordinal);
+                var tags=new Dictionary<string,Tuple<int,int,bool,string,string>>(StringComparer.Ordinal);
                 foreach(string line in lines.Skip(1))
                 {
                     var fields=line.Split(',');
                     int cap,source;
-                    if(fields.Length!=(materials?5:extended?4:3)||(materials&&!MaterialMount.Valid(fields[4]))||
+                    if(fields.Length!=(maps?6:materials?5:extended?4:3)||(materials&&!MaterialMount.Valid(fields[4]))||
+                        (maps&&fields[5]!=""&&Desktop.MapCommand(fields[5])==null)||
                         !Regex.IsMatch(fields[0],@"\A[A-F0-9]{64}\z")||tags.ContainsKey(fields[0])||
                         !int.TryParse(fields[1],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out cap)||
                         (cap!=-1&&!RenderBridge.FrameLimits.Contains(cap))||cap.ToString(CultureInfo.InvariantCulture)!=fields[1]||
                         !int.TryParse(fields[2],NumberStyles.None,CultureInfo.InvariantCulture,out source)||
                         source>2||fields[2].Length!=1||(extended&&fields[3]!="0"&&fields[3]!="1"))return null;
-                    tags.Add(fields[0],Tuple.Create(cap,source,extended&&fields[3]=="1",materials?fields[4]:""));
+                    tags.Add(fields[0],Tuple.Create(cap,source,extended&&fields[3]=="1",materials?fields[4]:"",maps?fields[5]:""));
                 }
                 // Older versions can rewrite the main log without touching the
                 // companion. Never attach a tag to ambiguous duplicate rows.
                 foreach(var group in rows.GroupBy(Key).Where(g=>g.Count()==1))
                 {
                     var row=group.First();
-                    Tuple<int,int,bool,string> tag;
-                    if(tags.TryGetValue(group.Key,out tag)&&(row.Scene==2||tag.Item2==0)&&
+                    Tuple<int,int,bool,string,string> tag;
+                    if(tags.TryGetValue(group.Key,out tag)&&(row.Scene==2||tag.Item2==0)&&(row.Scene==1||tag.Item5=="")&&
                         (!tag.Item3||(!row.Vulkan&&row.Texture.Mode==0&&tag.Item1>=0)))
-                    {row.RequestedLimit=tag.Item1;row.Capture=tag.Item2;row.Warmup=tag.Item3;row.Materials=tag.Item4;}
+                    {row.RequestedLimit=tag.Item1;row.Capture=tag.Item2;row.Warmup=tag.Item3;row.Materials=tag.Item4;row.StartMap=tag.Item5;}
                 }
                 return Hash(bytes);
             }
@@ -336,14 +339,15 @@ namespace L4D2Desk
         {
             if(old==null)return; // preserve unknown or damaged metadata
             // Keep the v1 companion when there is no launch to mark.
-            bool materials=records.Any(x=>x.Materials!="");
+            bool maps=records.Any(x=>x.StartMap!="");
+            bool materials=maps||records.Any(x=>x.Materials!="");
             bool extended=materials||records.Any(x=>x.Warmup);
             var tags=records.GroupBy(Key)
                 .Where(g=>g.Count()==1&&(g.First().RequestedLimit>=0||g.First().Capture!=0)).Select(g=>g.Key+","+g.First().RequestedLimit.ToString(CultureInfo.InvariantCulture)+","+
                     g.First().Capture.ToString(CultureInfo.InvariantCulture)+(extended?(g.First().Warmup?",1":",0"):"")+
-                    (materials?","+g.First().Materials:"")).ToArray();
+                    (materials?","+g.First().Materials:"")+(maps?","+g.First().StartMap:"")).ToArray();
             if(tags.Length==0&&old=="-")return;
-            var payload=Encoding.ASCII.GetBytes(string.Join("\n",new[]{materials?ContextMaterials:extended?ContextWarm:ContextHeader}.Concat(tags)));
+            var payload=Encoding.ASCII.GetBytes(string.Join("\n",new[]{maps?ContextMap:materials?ContextMaterials:extended?ContextWarm:ContextHeader}.Concat(tags)));
             if(old!=Hash(payload))Publish(file,old,payload);
         }
         static void Publish(string dest,string old,byte[] payload)

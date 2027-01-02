@@ -1,10 +1,26 @@
 # 版本记录
 
+## 0.16.0 · 选图启动 / Map picker · 未发布
+
+- 左下角新增启动位置。从「主菜单」打开「选择地图」，按官方、本地导入、创意工坊筛选，在同一窗口选战役和关卡。支持按名称、地图代码、BSP 文件名、工坊编号和 map 命令查找。选定、复制和取消都不会启动游戏。
+- 每次打开选图窗口重新读取本机地图。检查本体、DLC、更新和下载目录的 BSP，以及本地和工坊 VPK 中实际包含的关卡。沿用战役清单次序和分包关联。停用、状态未知、分包不完整和同名冲突单独列出，启动前再次核对。
+- 启动按钮右侧的箭头用于切换「Steam 官方启动」和「管理器启动」。每个游戏目录独立自动记住，上次的「记住选择」仍只控制渲染设置。首次默认从 Steam 进入主菜单。地图只保留在当前窗口，同目录重新扫描后仍可用的原图保持选中。
+- 「地图战役」可直接设置启动地图。从「启动与渲染」移除原先的固定选图列表。「旅馆快测」移入「诊断工具」，自动退出只用于测试。尸潮计划有自己的起点。整局选图记录保留起始地图代码，避免自动比较不同地图。
+- 新增中英文窗口、模拟目录、地图变化和启动参数检查。旧版程序仍能读取原有的性能记录，缺少地图信息时不自动评价两次选图结果。
+
+Choose **Main menu → Choose map** in the sidebar to browse installed official, imported and Workshop chapters. The picker rescans when opened, shows why maps may be unavailable and verifies the selection again before launch. Search by name, map ID, BSP filename, Workshop ID or map command. Selecting a chapter never launches the game by itself.
+
+The arrow beside the play button switches between Steam and Desk. Each installation remembers this choice independently of renderer preferences. Map selections last for the current window. **Hotel test** moves to **Tools** and horde starts remain separate. Full map launches are compared automatically only when the starting map IDs match.
+
 ## 未发布 · D3D9 场景预热 / Unreleased
 
+- 修复了换图途中可复用的着色器过早到期的问题。64 位 D3D9 开启「场景预热」时，会给之前确实绑定过、现已解绑的着色器多留一点时间。加入 Shader Model 2.0 支持，保持原有总数和字节码上限。游戏重建时只取同一设备上逐字节相同的对象，同时创建的实例仍各自独立。
+- 增加了跨 275 帧复用、270 个独立对象依次绑定后的容量限制、长期到期回收、状态块捕获及设备重置的隔离检查。没有增加启动选项。Vulkan、高清纹理按需加载和默认启动方式不变。
 - 换图清理大量贴图时，64 位 D3D9 渲染器可以利用两批绘制命令之间的空闲时间分批释放旧贴图，缩短游戏等待下一张贴图的时间。若绘制持续占满空闲时间，就把剩余工作分给接下来四帧。遇到大量小贴图时，同时考虑释放次数与贴图大小，减少单帧连续释放数百张贴图的情况。沿用「场景预热」，默认关闭。Steam 启动、原版对照、Vulkan 和高清纹理按需加载的行为保持原样。
 - 检查设备、显存、系统内存和提交余量，限制暂留贴图的数量、估算大小和等待时间。设备重置、内存不足、显存查询或退出时会优先清空。扩展 32 位和 64 位测试，覆盖大小贴图的两种排列顺序、空闲回收后同一帧反复提交、内存上限、贴图回读和设备重置。
 - 本机前台对照中，部分换图阶段的资源等待缩短了。集中重画仍可能出现长帧，开局首次显示 HUD 时也可能停顿。不同功耗限制下的测试结果不宜直接比较。管理器保留游戏原有的武器栏和队友状态栏。
+
+D3D9 **Scene warmup** now retains a bounded set of previously bound shaders across longer map transitions, including Shader Model 2.0. The renderer checks that the shader has been unbound and compares the complete bytecode on the same device. Each match can be claimed only once. The overall object and bytecode limits are unchanged. Regression tests cover reuse after 275 presents, overflow with 270 separate objects, expiry, state blocks and reset. This opt-in change does not affect Vulkan, HD textures on demand or normal Steam launches.
 
 With **Scene warmup** enabled, the 64-bit D3D9 renderer can release a batch of old textures between command submissions. During continuous drawing, it spreads the remaining work over four frames. For large batches it gives more weight to the number of releases so that hundreds of small textures are less likely to fall on the same frame. It checks available memory and drains the batch before a reset, a memory query, a retry under allocation pressure or shutdown. The option remains off by default. This change targets the wait for the next texture during a map change. The game can still pause during material processing, a burst of draw calls or the first HUD update. Compare runs with the same power limits. Weapon and teammate panels remain unchanged.
 

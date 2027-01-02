@@ -17,14 +17,14 @@ namespace L4D2Desk
             Window.AllowDrop=true;
             Window.PreviewDragOver+=(s,e)=>{
                 if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;
-                e.Effects=!QuickActive && (Ready||CanDropGame)?DragDropEffects.Copy:DragDropEffects.None;
+                e.Effects=!QuickActive && !launcherOpen && (Ready||CanDropGame)?DragDropEffects.Copy:DragDropEffects.None;
                 e.Handled=true;
             };
             Window.PreviewDrop+=(s,e)=>{
                 if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;
                 e.Handled=true;
-                e.Effects=!QuickActive && (Ready||CanDropGame)?DragDropEffects.Copy:DragDropEffects.None;
-                if(QuickActive)return;
+                e.Effects=!QuickActive && !launcherOpen && (Ready||CanDropGame)?DragDropEffects.Copy:DragDropEffects.None;
+                if(QuickActive||launcherOpen)return;
                 if(CanDropGame)Attempt(()=>DropGame(e.Data.GetData(DataFormats.FileDrop) as string[]));
                 else if(Ready)Attempt(()=>ImportFiles(e.Data.GetData(DataFormats.FileDrop) as string[]));
             };
@@ -54,7 +54,7 @@ namespace L4D2Desk
             Button("EnableCampaign").IsEnabled=ready&&!multi&&!reviewPicks&&x?.CampaignSet?.CanActivate==true;
             RefreshViewState();
             UpdatePlanButton();
-            if(plannedEntry!=null && (!SameRoot || obsolete))ClearPlan();
+            if(selectedMap!=null && (!SameRoot || obsolete))ClearPlan();
             UpdateTools();
             Button("Import").IsEnabled=Ready;
             Button("Import").ToolTip=(Ui.English?"Choose or drop one ZIP or 7Z archive, or a batch of VPK or SMX files.":"选择或拖入一个 ZIP、7Z 压缩包，或一批同类型的 VPK、SMX 文件。")+

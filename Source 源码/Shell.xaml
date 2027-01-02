@@ -269,16 +269,33 @@
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Ellipse x:Name="UpdateDot" Width="7" Height="7" Fill="{DynamicResource Gold}" Stroke="{DynamicResource Surface}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed"/>
                   </Grid>
-                  <TextBlock x:Name="Version" FontSize="12" Text="v0.15.9" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                  <TextBlock x:Name="Version" FontSize="12" Text="v0.16.0" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </StackPanel>
               </Button>
               <Button x:Name="SwitchLanguage" Style="{StaticResource Small}" Padding="6,0" MinWidth="36" Height="30" FontSize="12" Content="English"/>
               <Button x:Name="Theme" Style="{StaticResource Tool}" Content="&#xE706;" ToolTip="切换到浅色模式"/>
             </StackPanel>
           </Grid>
-          <Button x:Name="Launch" ToolTip="交给 Steam，沿用你的启动项。此入口不加载管理器的渲染桥和大尸潮增强。" MinHeight="42" Padding="0" Background="{DynamicResource Mint}" Foreground="{DynamicResource Positive}" IsEnabled="False">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="15"/><TextBlock x:Name="LaunchLabel" Text="Steam 启动" Margin="9,0,0,0"/></StackPanel>
+          <Button x:Name="StartPlace" ToolTip="启动位置" AutomationProperties.Name="启动位置" MinHeight="37" Padding="0" Margin="0,0,0,7" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" Foreground="{DynamicResource Sub}" HorizontalContentAlignment="Stretch" IsEnabled="False">
+            <Grid Margin="8,0">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE707;" FontSize="15"/>
+              <TextBlock Grid.Column="1" x:Name="PlaceLabel" Margin="7,0,4,0" FontWeight="Medium" VerticalAlignment="Center" Text="主菜单" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="2" Style="{StaticResource Icon}" Text="&#xE70E;" FontSize="11"/>
+            </Grid>
           </Button>
+          <Border x:Name="LaunchBand" Background="{DynamicResource Mint}" CornerRadius="8">
+            <Grid x:Name="LaunchBar">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="1"/><ColumnDefinition Width="37"/></Grid.ColumnDefinitions>
+              <Button x:Name="Launch" ToolTipService.ShowOnDisabled="True" MinHeight="42" Padding="0" Background="Transparent" Foreground="{DynamicResource Positive}" IsEnabled="False">
+                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="15"/><TextBlock x:Name="LaunchLabel" Text="Steam 启动" Margin="8,0,0,0"/></StackPanel>
+              </Button>
+              <Border Grid.Column="1" Background="{Binding Foreground,ElementName=Launch}" Opacity="0.32" Margin="0,9"/>
+              <Button x:Name="LaunchMode" Grid.Column="2" MinHeight="32" Background="Transparent" Padding="0" ToolTip="选择启动方式" AutomationProperties.Name="选择启动方式" Foreground="{Binding Foreground,ElementName=Launch}" IsEnabled="False">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="12"/>
+              </Button>
+            </Grid>
+          </Border>
         </StackPanel>
         <Button x:Name="QuickOpen" DockPanel.Dock="Top" ToolTip="快速查找功能、关卡和本地内容  (Ctrl+K)" AutomationProperties.Name="快速查找" IsEnabled="False" Background="{DynamicResource Surface}" Foreground="{DynamicResource Sub}" BorderBrush="{DynamicResource Line}" HorizontalContentAlignment="Stretch" Padding="10,0,8,0" MinHeight="35" FontSize="13" Margin="1,0,1,9">
           <Grid>
@@ -591,7 +608,7 @@
                       </Border>
                       <StackPanel x:Name="Chapters" Margin="0,0,0,12" Visibility="Collapsed">
                         <DockPanel Margin="0,0,0,4">
-                          <Button x:Name="PlanMap" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="去启动页 →" Foreground="{DynamicResource Info}" Padding="8,0" ToolTipService.ShowOnDisabled="True" Margin="5,0,0,0" Visibility="Collapsed"/>
+                          <Button x:Name="PlanMap" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="设为启动地图" Foreground="{DynamicResource Info}" Padding="8,0" ToolTipService.ShowOnDisabled="True" Margin="5,0,0,0" Visibility="Collapsed"/>
                           <Button x:Name="CopyMap" DockPanel.Dock="Right" Style="{StaticResource Small}" Foreground="{DynamicResource Positive}" Content="复制命令" ToolTip="复制 map 地图名，不执行命令" Margin="5,0,0,0"/>
                           <TextBlock x:Name="ChapterCount" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" FontSize="14" FontWeight="SemiBold" Margin="0,0,12,0"/>
                           <TextBlock x:Name="ChapterSet" Style="{StaticResource Subtle}" Foreground="{DynamicResource Positive}" Visibility="Collapsed"/>
@@ -1415,34 +1432,9 @@
                       <TextBlock x:Name="RenderIntro" Style="{StaticResource BodyText}" Margin="0,5,0,0" TextWrapping="Wrap" Text="高清模组较多时，建议先试 64 位 D3D9。"/>
                     </StackPanel>
                   </DockPanel>
-                  <Border x:Name="PlannedMap" Visibility="Collapsed" Background="{DynamicResource Base}" Margin="0,13,0,0" Padding="13,9,9,9" CornerRadius="9">
-                    <DockPanel>
-                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                        <Button x:Name="CopyPlan" Style="{StaticResource Small}" Foreground="{DynamicResource Positive}" Content="复制命令" ToolTip="复制 map 地图名，不执行命令"/>
-                        <Button x:Name="BackToMap" Style="{StaticResource Small}" Margin="5,0,3,0" Foreground="{DynamicResource Info}" Content="返回选关"/>
-                        <Button x:Name="DismissPlan" Style="{StaticResource Tool}" Content="&#xE711;" FontSize="12" ToolTip="移除本次选关" AutomationProperties.Name="移除本次选关"/>
-                      </StackPanel>
-                      <StackPanel VerticalAlignment="Center">
-                        <DockPanel>
-                          <TextBlock x:Name="PlanCommand" DockPanel.Dock="Left" Foreground="{DynamicResource Ink}" FontFamily="Consolas" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                          <TextBlock x:Name="PlanTitle" Style="{StaticResource Subtle}" Margin="12,0,0,0" FontSize="13"/>
-                        </DockPanel>
-                        <TextBlock Style="{StaticResource Subtle}" Text="在主菜单等附加内容加载完，再把命令粘贴到控制台。" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                      </StackPanel>
-                    </DockPanel>
-                  </Border>
                   <StackPanel x:Name="RenderChoices" Margin="0,24,0,0">
-                    <Grid>
-                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                      <StackPanel>
-                        <TextBlock Text="渲染方式" Foreground="{DynamicResource Sub}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8"/>
-                        <ComboBox x:Name="RenderBackend" IsEnabled="False" MinHeight="41" HorizontalAlignment="Stretch" ToolTip="D3D9 和 Vulkan 在独立的 64 位进程中渲染。原版对照保留游戏自带的 D3D9。" AutomationProperties.Name="渲染方式"/>
-                      </StackPanel>
-                      <StackPanel Grid.Column="2">
-                        <TextBlock Text="启动位置" Foreground="{DynamicResource Sub}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8"/>
-                        <ComboBox x:Name="RenderMap" IsEnabled="False" MinHeight="41" HorizontalAlignment="Stretch" ToolTip="只有旅馆快测会自动退出游戏。" AutomationProperties.Name="启动位置"/>
-                      </StackPanel>
-                    </Grid>
+                    <TextBlock Text="渲染方式" Foreground="{DynamicResource Sub}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8"/>
+                    <ComboBox x:Name="RenderBackend" IsEnabled="False" MinHeight="41" HorizontalAlignment="Stretch" ToolTip="D3D9 和 Vulkan 在独立的 64 位进程中渲染。原版对照保留游戏自带的 D3D9。" AutomationProperties.Name="渲染方式"/>
                     <Grid x:Name="RenderOptions" Margin="0,17,0,0">
                       <Grid.Resources>
                           <ControlTemplate x:Key="LaunchOption" TargetType="CheckBox">
@@ -1494,7 +1486,7 @@
               <Border x:Name="RenderAlert" Grid.Row="1" CornerRadius="0,0,12,12" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1,1,1,1" Background="{DynamicResource Surface}" Padding="25,17">
                 <DockPanel>
                   <Button x:Name="RenderStart" DockPanel.Dock="Right" Margin="12,0,0,0" IsEnabled="False" Style="{StaticResource Primary}" MinHeight="43" MinWidth="164" Padding="20,0" ToolTip="仅这次运行开启，退出后自动还原">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="15" Margin="0,0,9,0"/><TextBlock x:Name="RenderPlayLabel" FontSize="15" Text="启动游戏" VerticalAlignment="Center"/></StackPanel>
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="15" Margin="0,0,9,0"/><TextBlock x:Name="RenderPlayLabel" FontSize="15" Text="管理器启动" VerticalAlignment="Center"/></StackPanel>
                   </Button>
                   <Button x:Name="LabSwitch" Content="查看帧率" DockPanel.Dock="Right" Style="{StaticResource Small}" Foreground="{DynamicResource Info}" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="在帧率和尸潮统计之间切换，采样不受影响"/>
                   <TextBlock x:Name="RenderPoolLive" DockPanel.Dock="Right" Visibility="Collapsed" Foreground="{DynamicResource Positive}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="8,0,8,0"/>
@@ -1669,7 +1661,7 @@
               </Grid>
               <Border x:Name="RenderSummary" Grid.Row="4" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1" CornerRadius="10" Padding="16,13" Margin="0,14,0,0">
                 <DockPanel>
-                  <Button x:Name="RenderMore" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="8,0,0,0" ToolTip="渲染自检、贴图排查、性能对比和使用说明" AutomationProperties.Name="诊断工具">
+                  <Button x:Name="RenderMore" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="8,0,0,0" ToolTip="渲染自检、旅馆快测、贴图排查、性能对比和使用说明" AutomationProperties.Name="诊断工具">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="诊断工具"/><TextBlock x:Name="RenderMoreIcon" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11" Margin="7,1,0,0"/></StackPanel>
                   </Button>
                   <Button x:Name="RenderClip" Content="查看片段" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="13" Margin="6,0,0,0" Foreground="{DynamicResource Info}" Visibility="Collapsed"/>
@@ -1688,7 +1680,8 @@
                 </DockPanel>
               </Border>
               <Border x:Name="RenderUtilities" Grid.Row="5" Visibility="Collapsed" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1" CornerRadius="10" Padding="6,7" Margin="0,8,0,0">
-                <UniformGrid Columns="4">
+                <UniformGrid Columns="5">
+                  <Button x:Name="HotelTest" IsEnabled="False" Style="{StaticResource Ghost}" Content="旅馆快测" ToolTipService.ShowOnDisabled="True" ToolTip="先等工坊加载，再进旅馆。快测结束后游戏自动退出。"/>
                   <Button x:Name="RenderCheck" IsEnabled="False" Content="渲染自检" Style="{StaticResource Ghost}" ToolTip="校验画面和纹理回读，无需启动游戏"/>
                   <Button x:Name="RenderTextures" Style="{StaticResource Ghost}" Content="贴图排查" ToolTip="按包内 VTF 大小查找高分辨率贴图，支持预览批量停用"/>
                   <Button x:Name="RenderCompare" Style="{StaticResource Ghost}" Content="性能对比" ToolTip="对比两次渲染的帧率、卡顿、同步和内存峰值"/>
@@ -1730,6 +1723,174 @@
           </Border>
         </Grid>
       </Grid>
+    </Grid>
+    <Grid x:Name="StartLayer" Visibility="Collapsed" Grid.ColumnSpan="2" Panel.ZIndex="22" Background="Transparent" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+      <Grid.Resources>
+        <Style x:Key="StartChoice" TargetType="Button" BasedOn="{StaticResource Ghost}">
+          <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          <Setter Property="Padding" Value="12,10"/>
+          <Setter Property="Margin" Value="0,1"/>
+          <Style.Triggers>
+            <Trigger Property="Tag" Value="on"><Setter Property="Background" Value="{DynamicResource Warm}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
+          </Style.Triggers>
+        </Style>
+        <Style x:Key="StartFlyout" TargetType="Border" BasedOn="{StaticResource Card}">
+          <Setter Property="VerticalAlignment" Value="Bottom"/><Setter Property="HorizontalAlignment" Value="Left"/>
+          <Setter Property="Padding" Value="7"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+          <Setter Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="22" Opacity="0.3" ShadowDepth="4"/></Setter.Value></Setter>
+        </Style>
+      </Grid.Resources>
+      <Border x:Name="RoutePopup" Visibility="Collapsed" Width="313" Style="{StaticResource StartFlyout}">
+        <StackPanel>
+          <DockPanel Margin="12,8,11,6">
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Subtle}" Text="自动记住"/>
+            <TextBlock FontWeight="SemiBold" Text="启动方式"/>
+          </DockPanel>
+          <Button x:Name="PickSteam" Style="{StaticResource StartChoice}" AutomationProperties.Name="Steam 官方启动">
+            <DockPanel>
+              <TextBlock x:Name="SteamMark" DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="14" Margin="9,0,0,0"/>
+              <StackPanel>
+                <TextBlock Text="Steam 官方启动" FontSize="14"/>
+                <TextBlock Text="沿用 Steam 启动项，不加载外置渲染。" FontWeight="Normal" Style="{StaticResource Subtle}" Foreground="{DynamicResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+          </Button>
+          <Button x:Name="PickDesk" Style="{StaticResource StartChoice}" AutomationProperties.Name="管理器启动">
+            <DockPanel>
+              <TextBlock x:Name="DeskMark" DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="14" Margin="9,0,0,0"/>
+              <StackPanel>
+                <TextBlock Text="管理器启动" FontSize="14"/>
+                <TextBlock x:Name="RouteBackend" FontWeight="Normal" Style="{StaticResource Subtle}" Foreground="{DynamicResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+          </Button>
+          <Border Height="1" Margin="7,6" Background="{DynamicResource LineSoft}"/>
+          <Button x:Name="GoRender" Style="{StaticResource Small}" Content="启动与渲染 →" Foreground="{DynamicResource Info}"/>
+        </StackPanel>
+      </Border>
+      <Border x:Name="PlacePopup" Visibility="Collapsed" Width="292" Style="{StaticResource StartFlyout}">
+        <StackPanel>
+          <TextBlock FontWeight="SemiBold" Text="启动位置" Margin="12,8,11,6"/>
+          <Button x:Name="PickMenu" Style="{StaticResource StartChoice}" AutomationProperties.Name="主菜单">
+            <DockPanel>
+              <TextBlock x:Name="MenuMark" DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="14"/>
+              <TextBlock Text="主菜单" FontSize="14"/>
+            </DockPanel>
+          </Button>
+          <Button x:Name="PickMap" Style="{StaticResource StartChoice}" AutomationProperties.Name="选择地图">
+            <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="12"/><TextBlock Text="选择地图" FontSize="14"/></DockPanel>
+          </Button>
+          <Border x:Name="PlannedMap" Visibility="Collapsed" Background="{DynamicResource Base}" Padding="11,9,8,6" Margin="0,5,0,0" CornerRadius="8">
+            <StackPanel>
+              <TextBlock x:Name="PlanTitle" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="46" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="PlanCommand" Foreground="{DynamicResource Sub}" FontFamily="Consolas" TextTrimming="CharacterEllipsis" FontSize="13" Margin="0,5,0,4"/>
+              <DockPanel>
+                <Button x:Name="DismissPlan" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="&#xE711;" FontSize="12" ToolTip="移除本次选关" AutomationProperties.Name="移除本次选关"/>
+                <Button x:Name="CopyPlan" DockPanel.Dock="Left" Style="{StaticResource Small}" Foreground="{DynamicResource Positive}" Content="复制命令" ToolTip="复制 map 地图名，不执行命令"/>
+                <Button x:Name="BackToMap" Style="{StaticResource Small}" Foreground="{DynamicResource Info}" Content="返回选关"/>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <Grid x:Name="MapLayer" Visibility="Collapsed" Grid.ColumnSpan="2" Panel.ZIndex="23" Background="#9F070B11" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+      <Border x:Name="MapCard" Style="{StaticResource Card}" Margin="24" MaxWidth="830" MaxHeight="592" CornerRadius="15" BorderBrush="{DynamicResource Line}">
+        <Grid>
+          <Grid.Resources>
+            <Style x:Key="MapTab" TargetType="Button" BasedOn="{StaticResource Small}">
+              <Setter Property="Padding" Value="10,0"/><Setter Property="MinHeight" Value="32"/>
+              <Setter Property="FontSize" Value="12.5"/><Setter Property="Margin" Value="0,0,2,0"/>
+              <Style.Triggers>
+                <Trigger Property="Tag" Value="on">
+                  <Setter Property="Background" Value="{DynamicResource Warm}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                </Trigger>
+              </Style.Triggers>
+            </Style>
+            <Style x:Key="MapRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+              <Setter Property="Padding" Value="11,7"/><Setter Property="Height" Value="47"/>
+              <Setter Property="AutomationProperties.Name" Value="{Binding Detail}"/>
+            </Style>
+          </Grid.Resources>
+          <Grid.RowDefinitions><RowDefinition Height="60"/><RowDefinition Height="51"/><RowDefinition/><RowDefinition Height="69"/></Grid.RowDefinitions>
+          <DockPanel Margin="23,5,14,0">
+            <Button DockPanel.Dock="Right" x:Name="MapClose" Style="{StaticResource Tool}" Content="&#xE711;" FontSize="14" ToolTip="关闭  (Esc)" AutomationProperties.Name="取消选图"/>
+            <TextBlock Text="选择地图" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <TextBlock x:Name="MapCountHint" Text="仅显示可用关卡" Style="{StaticResource Subtle}" Margin="13,3,0,0"/>
+            <Button x:Name="ShowBlocked" Style="{StaticResource Small}" Margin="10,0,0,0" Foreground="{DynamicResource Info}" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+          </DockPanel>
+          <DockPanel Grid.Row="1" Margin="19,0,20,12">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,11,0">
+              <Button x:Name="MapsAll" Style="{StaticResource MapTab}"/>
+              <Button x:Name="MapsOfficial" Style="{StaticResource MapTab}"/>
+              <Button x:Name="MapsLocal" Style="{StaticResource MapTab}"/>
+              <Button x:Name="MapsWorkshop" Style="{StaticResource MapTab}"/>
+            </StackPanel>
+            <Grid>
+              <TextBox x:Name="MapSearch" MaxLength="160" Padding="34,3,32,3" AutomationProperties.Name="搜索战役、关卡或地图代码" FontSize="13"/>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Foreground="{DynamicResource Quiet}" FontSize="15" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
+              <TextBlock x:Name="MapSearchHint" Text="搜索战役、关卡或地图代码" Style="{StaticResource Subtle}" Margin="35,0,8,0" IsHitTestVisible="False"/>
+              <Button x:Name="ClearMapSearch" Style="{StaticResource Tool}" FontSize="11" HorizontalAlignment="Right" Content="&#xE711;" AutomationProperties.Name="清空搜索" ToolTip="清空搜索" Visibility="Collapsed"/>
+            </Grid>
+          </DockPanel>
+          <Grid Grid.Row="2" Background="{DynamicResource Base}">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="40*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="60*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="37"/><RowDefinition/></Grid.RowDefinitions>
+            <TextBlock x:Name="MapGroupLabel" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="24,3,0,0" Text="战役"/>
+            <TextBlock x:Name="MapLevelLabel" Grid.Column="2" Style="{StaticResource Subtle}" Margin="22,3,18,0" FontWeight="SemiBold" Text="关卡"/>
+            <Border Grid.Column="1" Grid.RowSpan="2" Background="{DynamicResource LineSoft}"/>
+            <ListBox Grid.Row="1" x:Name="MapGroups" Margin="10,0,8,10" ItemContainerStyle="{StaticResource MapRow}" IsTextSearchEnabled="False" AutomationProperties.Name="地图分组">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel ToolTip="{Binding Detail}" LastChildFill="True" Background="Transparent">
+                    <Border x:Name="SourcePill" Background="{DynamicResource Raised}" DockPanel.Dock="Left" CornerRadius="5" MinWidth="36" Padding="7,4" VerticalAlignment="Center" Margin="0,0,10,0">
+                      <TextBlock x:Name="SourceTag" Text="{Binding Badge}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Sub}" HorizontalAlignment="Center"/>
+                    </Border>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontSize="12.5" Style="{StaticResource Subtle}" Margin="7,0,2,0"/>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Local}" Value="True"><Setter TargetName="SourcePill" Property="Background" Value="{DynamicResource Mint}"/><Setter TargetName="SourceTag" Property="Foreground" Value="{DynamicResource Positive}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Workshop}" Value="True"><Setter TargetName="SourcePill" Property="Background" Value="{DynamicResource Blue}"/><Setter TargetName="SourceTag" Property="Foreground" Value="{DynamicResource Info}"/></DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <ListBox Grid.Row="1" Grid.Column="2" x:Name="MapLevels" Margin="10,0,10,10" ItemContainerStyle="{StaticResource MapRow}" IsTextSearchEnabled="False" AutomationProperties.Name="关卡">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid ToolTip="{Binding Detail}" Background="Transparent">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition Width="43*"/><ColumnDefinition Width="57*"/><ColumnDefinition Width="21"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Number}" FontSize="13" FontFamily="Consolas" Style="{StaticResource Subtle}"/>
+                    <TextBlock Text="{Binding Name}" Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,9,0"/>
+                    <TextBlock Text="{Binding Id}" Grid.Column="2" FontFamily="Consolas" Style="{StaticResource Subtle}" FontSize="13" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="PickMark" Text="&#xE73E;" Grid.Column="3" Style="{StaticResource Icon}" Foreground="{DynamicResource Accent}" FontSize="14" Visibility="Hidden"/>
+                  </Grid>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsSelected,RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                      <Setter TargetName="PickMark" Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel x:Name="MapsEmpty" Grid.ColumnSpan="3" Grid.RowSpan="2" Visibility="Collapsed" Background="{DynamicResource Base}" VerticalAlignment="Center">
+              <TextBlock x:Name="MapEmptyTitle" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="MapEmptyHint" Style="{StaticResource Subtle}" HorizontalAlignment="Center" Margin="0,7,0,11" TextWrapping="Wrap"/>
+              <Button x:Name="MapEmptyAction" Style="{StaticResource Small}" HorizontalAlignment="Center" Foreground="{DynamicResource Info}"/>
+            </StackPanel>
+          </Grid>
+          <DockPanel Grid.Row="3" Margin="23,0,21,0">
+            <Button x:Name="MapApply" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="选定地图" MinWidth="114" MinHeight="38" VerticalAlignment="Center"/>
+            <Button x:Name="MapCancel" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="取消" Padding="15,0" Margin="8,0,10,0" VerticalAlignment="Center"/>
+            <Button x:Name="MapCopy" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="复制命令" Foreground="{DynamicResource Info}" Margin="10,0,4,0" VerticalAlignment="Center"/>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="MapSummary" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+              <TextBlock x:Name="MapSummaryHint" Style="{StaticResource Subtle}" Margin="0,4,0,0" Text="选定后回到原页面，点击左下角按钮启动。"/>
+            </StackPanel>
+          </DockPanel>
+        </Grid>
+      </Border>
     </Grid>
     <Grid x:Name="QuickLayer" Visibility="Collapsed" Grid.ColumnSpan="2" Panel.ZIndex="20" Background="#93070B11" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
       <Grid x:Name="QuickAnchor" Margin="24" MaxWidth="622" MaxHeight="508">

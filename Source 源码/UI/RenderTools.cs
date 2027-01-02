@@ -254,7 +254,7 @@ namespace L4D2Desk
             Button("RenderCapture").Visibility=Show(live||sampler!=null);
             Button("RenderCapture").IsEnabled=live||sampler!=null&&sampler.Waiting;
             Box("RenderPeriod").Visibility=Show(live&&sampler==null);
-            Button("RenderStart").Visibility=Box("RenderBackend").Visibility=Box("RenderMap").Visibility=Show(!current.Running&&sampler==null);
+            Button("RenderStart").Visibility=Box("RenderBackend").Visibility=Show(!current.Running&&sampler==null);
             ClipShortcut();
             bool paused=sampler!=null&&sampler.Waiting&&sampler.CanSave;
             Button("RenderCapture").Content=sampler==null?Ui.T("开始采样"):paused?

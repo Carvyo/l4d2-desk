@@ -136,7 +136,7 @@ internal static class RenderSmoke
         Check(!hd.IsEnabled&&hd.IsChecked==false&&Label("TextureOptionState")=="不可用","native clears HD");
         Snapshot("native");
         api.SelectedIndex=0;window.UpdateLayout();
-        Check(Label("RenderPlayLabel")=="启动游戏"&&ButtonFor("RenderCheck").IsVisible,"bridge controls restored");Click("RenderMore");
+        Check(Label("RenderPlayLabel")=="管理器启动"&&ButtonFor("RenderCheck").IsVisible,"bridge controls restored");Click("RenderMore");
         var panel=(Window)type.GetMethod("HordeDialog",instance).Invoke(ui,null);
         ShowOffscreen(panel);
         var caps=Find<ComboBox>(panel,"HordeCap");
@@ -308,7 +308,7 @@ internal static class RenderSmoke
         draw.Invoke(ui,new object[]{replay});window.UpdateLayout();
         Check(Label("RenderPoolLive").Contains("2 MiB"),"confirmed stack badge");
         sampleType.GetField("Pool",instance).SetValue(replay,0);sampleType.GetField("Stack",instance).SetValue(replay,0);
-        Check(Label("RenderHeading")=="64 位 D3D9"&&!api.IsVisible&&!Field<ComboBox>("RenderMap").IsVisible,"running game hides next launch choices");
+        Check(Label("RenderHeading")=="64 位 D3D9"&&!api.IsVisible&&!Field<StackPanel>("RenderChoices").IsVisible,"running game hides next launch choices");
         sampleType.GetField("Vulkan",instance).SetValue(replay,true);
         draw.Invoke(ui,new object[]{replay});window.UpdateLayout();
         Check(Label("RenderHeading")=="64 位 Vulkan"&&Label("RenderApiName").Contains("Vulkan"),"live Vulkan overrides default D3D9");
@@ -346,7 +346,7 @@ internal static class RenderSmoke
         window.Width=1310;window.Height=842;window.UpdateLayout();
         type.GetMethod("ClearPlot",instance).Invoke(ui,null);
         draw.Invoke(ui,new[]{Activator.CreateInstance(sampleType,true)});window.UpdateLayout();
-        Check(api.IsVisible&&Field<ComboBox>("RenderMap").IsVisible&&Label("RenderHeading")=="本地游戏"&&!Field<Grid>("RenderPanel").IsVisible&&
+        Check(api.IsVisible&&Field<StackPanel>("RenderChoices").IsVisible&&Label("RenderHeading")=="本地游戏"&&!Field<Grid>("RenderPanel").IsVisible&&
             Label("RenderApiName")=="Direct3D 9","next launch selections restored after exit");
 
     }
@@ -768,7 +768,7 @@ internal static class RenderSmoke
                             Check(!Field<CheckBox>("RenderPool").IsVisible&&Field<TextBlock>("RenderPoolLive").IsVisible&&Label("RenderPoolLive").Contains("已加载")&&Label("RenderPoolLive").Contains("2 MiB"),
                                 "live target labels require observed 4 MiB client");
                         Console.WriteLine(Label("RenderHeading")+" / "+Label("RenderApiName")+" / "+Label("RenderHostLabel")+" / "+Label("RenderIntro"));
-                        Check(!ButtonFor("RenderStart").IsVisible&&!Field<ComboBox>("RenderMap").IsVisible&&
+                        Check(!ButtonFor("RenderStart").IsVisible&&!Field<StackPanel>("RenderChoices").IsVisible&&
                             !Field<ComboBox>("RenderBackend").IsVisible&&Label("RenderIntro").Contains("同场预算"),"no launch choices inside running game");
                         Snapshot("horde-live");
                         if(stockHorde)
@@ -858,20 +858,22 @@ internal static class RenderSmoke
                         Check(Field<ComboBox>("RenderBackend").SelectedIndex==0&&Label("RenderFps")=="—","native D3D9 default and no fabricated metrics");
                         Snapshot("start");
                         if(args.Length>0&&args[0]=="--stability")CheckStability(asm,type,ui,Field<TextBox>("Root").Text.Trim());
-                        var scene=Field<ComboBox>("RenderMap");
-                        Check(scene.SelectedIndex==0&&scene.Items.Count==3,"menu remains the default");
-                        scene.SelectedIndex=2;
-                        Check(Label("RenderPlayLabel")=="开始旅馆快测"&&ButtonFor("RenderStart").ToolTip.ToString().Contains("自动退出"),"quick run discloses exit");
+                        Check(Label("PlaceLabel")=="主菜单"&&ButtonFor("LaunchMode").IsVisible&&ButtonFor("StartPlace").IsEnabled,
+                            "sidebar destination starts at the menu");
+                        Click("StartPlace");Click("PickMap");
                         state=20;return;
                     }
                     else if(state==20)
                     {
-                        if(!Label("RenderState").Contains("自动退出"))return;
-                        Snapshot("quick");
-                        var scene=Field<ComboBox>("RenderMap");
-                        scene.SelectedIndex=1;
-                        Check(Label("RenderPlayLabel")=="启动游戏","ordinary campaign launch restored");
-                        scene.SelectedIndex=0;
+                        if(!ButtonFor("MapApply").IsEnabled)return;
+                        Check(Field<ListBox>("MapGroups").Items.Count>0&&Field<ListBox>("MapLevels").Items.Count>0,
+                            "map picker discovers installed campaigns");
+                        Snapshot("map-picker");
+                        Click("MapApply");
+                        Check(Label("PlaceLabel")!="主菜单"&&Label("RenderPlayLabel")=="管理器启动","map selection does not auto-launch");
+                        Click("StartPlace");Click("PickMenu");
+                        Check(Label("PlaceLabel")=="主菜单" && ButtonFor("HotelTest").ToolTip.ToString().Contains("自动退出"),
+                            "quick run discloses exit separately");
                         Check(ButtonFor("RenderTextures").IsEnabled&&ButtonFor("RenderCompare").IsEnabled,"diagnostic entries");
                         pop=compare();ShowOffscreen(pop);Snapshot("history",pop);pop.Close();
                         pop=(Window)type.GetMethod("TextureDialog",instance).Invoke(ui,new[]{type.GetField("data",instance).GetValue(ui)});

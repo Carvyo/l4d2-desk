@@ -53,6 +53,39 @@ namespace L4D2Desk
             if(Exists(LanguageFile))ReadEnglish(LanguageFile,out expected);
             WritePreference(LanguageFile,expected,Encoding.UTF8.GetBytes(english?"en\n":"zh-CN\n"));
         }
+        // The sidebar route is independent from the optional renderer preset.
+        // An older version can keep using its launch file without losing either setting.
+        internal sealed class LaunchRoute
+        {
+            const string Header="L4D2Desk.Route.1\n";
+            readonly string target;
+            string expected="-";
+            bool invalid;
+            internal bool Managed {get;private set;}
+            internal LaunchRoute(string root)
+            {
+                try
+                {
+                    target=Path.Combine(Folder,"route-"+Path.GetFileName(Journal.Store(root))+".txt");
+                    if(!Exists(target))return;
+                    var raw=Read(target,64);
+                    string value=Encoding.UTF8.GetString(raw);
+                    Assert(value==Header+"desk"||value==Header+"steam",Ui.T("设置版本不符"));
+                    Managed=value==Header+"desk";expected=Hash(raw);
+                }
+                catch(Exception){invalid=true;}
+            }
+            internal void Save(bool managed)
+            {
+                Assert(!invalid,Ui.T("偏好文件格式不可用。本次选择仅在当前窗口生效。"));
+                var bytes=Encoding.UTF8.GetBytes(Header+(managed?"desk":"steam"));
+                Dir(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'));
+                Directory.CreateDirectory(Folder);Dir(Folder);
+                if(expected!=Hash(bytes))WritePreference(target,expected,bytes);
+                else Expect(target,expected);
+                Managed=managed;expected=Hash(bytes);
+            }
+        }
         // Only the renderer and two switches belong to a remembered launch.
         // Never persist map names, command lines, paths, timers or horde scripts.
         internal sealed class LaunchOptions

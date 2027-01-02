@@ -270,6 +270,20 @@ try {
                 throw "Unexpected released shader counters $programLog"
             }
             @($hintLog,$geometryLog,$programLog) | Add-Content -LiteralPath (Join-Path $out 'Warmup.log')
+            # Reload bound SM2 and SM3 programs after the old retention window.
+            $historyLog = Join-Path $out 'ShaderLifetime.log'
+            Invoke-DeskVerification $probe @('--history-test','-insecure','-windowed','-vulkan','-desk-warmup') $historyLog
+            $counts = Get-Content -LiteralPath (Join-Path $render 'DeskRender\host.log') |
+                Where-Object { $_ -match ' (warmPrograms saved|programs candidates)=' } | Select-Object -Last 2
+            $counts | Add-Content -LiteralPath $historyLog -Encoding utf8
+            $hot = [regex]::Match([string]$counts[0],'warmPrograms saved=(\d+) aged=(\d+) two=(\d+) expiry=(\d+) lost=(\d+) peak=(\d+)$')
+            $programTotals = [regex]::Match([string]$counts[1],'programs candidates=\d+ saved=\d+ reused=(\d+) bound=(\d+) rejected=\d+ expired=\d+ pressure=(\d+) blocks=1 peak=(\d+) size=0 bytes=0$')
+            if (!$hot.Success -or !$programTotals.Success -or [int]$hot.Groups[6].Value -gt 256 -or [int]$programTotals.Groups[4].Value -gt 1536 -or
+                [int]$hot.Groups[2].Value -gt [int]$programTotals.Groups[2].Value -or [int]$hot.Groups[3].Value -gt [int]$programTotals.Groups[1].Value -or
+                ([int]$programTotals.Groups[3].Value -eq 0 -and ([int]$hot.Groups[2].Value -lt 4 -or [int]$hot.Groups[3].Value -lt 2 -or
+                    [int]$hot.Groups[4].Value -lt 1 -or [int]$hot.Groups[5].Value -lt 1 -or [int]$hot.Groups[6].Value -ne 256))) {
+                throw "Unexpected program lifetime, state-block retention or cache size. See $historyLog"
+            }
             Invoke-DeskVerification $probe @('--drain-test','-insecure','-windowed','-vulkan','-desk-warmup') (Join-Path $out 'ManagedRelease.log')
             # Low-memory and unidentified adapters must pass the same pixel checks on the normal path.
             $redrawLog = Join-Path $out 'Redraw.log'
@@ -393,6 +407,7 @@ try {
             '0.15.6'='DB3056E96350B96FB0278F8FD77C7C3413CFFB7523EBC917B7490E197BD7C267'
             '0.15.7'='48D7B546CD51D713B4CAAAC04F8C25BEF59B21C10ED2F0A02F23949D97AD7D3D'
             '0.15.8'='9FC89FA5B556A2AB60EF9E90A738BF35074078955BFCA273E5E0A206023D0786'
+            '0.15.9'='94DA183AA358799D899001AD638C68991C2065C0EB3CC1A6AC65B576346AE057'
         }
         foreach($release in $originals.Keys) {
             $edition = if ($release -in '0.15.2','0.15.3','0.15.4','0.15.5','0.15.6') { 'Preview 预览版' } else { 'Release 发布版' }

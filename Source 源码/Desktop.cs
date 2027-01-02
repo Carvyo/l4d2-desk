@@ -19,7 +19,7 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("L4D2 Desk")]
 [assembly: AssemblyDescription("64-bit external rendering and mod management for Left 4 Dead 2")]
 [assembly: AssemblyProduct("L4D2 Desk")]
-[assembly: AssemblyVersion("0.15.9.0")]
+[assembly: AssemblyVersion("0.16.0.0")]
 namespace L4D2Desk
 {
     internal sealed partial class Desktop
@@ -257,6 +257,7 @@ namespace L4D2Desk
                 if(!closed)
                 {
                     RefreshActions();
+                    if(managedRoute&&Ready)RefreshRender();
                     Button("Scan").Content = data == null ? Ui.T("开始扫描") : Ui.T("重新扫描");
                     FindRoot();
                     Button("Scan").IsEnabled = Button("Browse").IsEnabled = root.IsEnabled = true;
@@ -285,7 +286,11 @@ namespace L4D2Desk
         internal void Display(ScanResult result, double seconds)
         {
             bool changed = data == null || !Library.Ignore.Equals(data.Root, result.Root);
-            CloseQuick(false);ClearPlan();
+            CloseQuick(false);CloseLauncher(false);
+            // Keep the same physical map through an F5 refresh. A new copy
+            // with the same filename, or a switch to another game, needs a fresh choice.
+            string destination=changed?null:selectedMap?.Key;
+            SetDestination(destination==null?null:result.LaunchMaps.FirstOrDefault(x=>x.Available&&x.Key==destination));
             EndPickedView();
             pendingView=changed?null:pendingView??CaptureView();
             if(changed)libraryViews.Clear();
@@ -311,7 +316,8 @@ namespace L4D2Desk
             OpenPage(page);
             Notice(data.LockReason!=""?data.LockReason:completion,data.LockReason!="");completion="";
             RefreshActions();
-            Tell(scanStatus=data.LockReason!=""?data.LockReason: DateTime.Now.ToString("HH:mm:ss")+Ui.T("   ·   扫描完成  ")+seconds.ToString("0.0")+Ui.T(" 秒     /     ")+result.Items.Count+
+            Tell(scanStatus=data.LockReason!=""?data.LockReason:destination!=null&&selectedMap==null?
+                Ui.T("之前的地图已变化，启动位置已恢复为主菜单。"): DateTime.Now.ToString("HH:mm:ss")+Ui.T("   ·   扫描完成  ")+seconds.ToString("0.0")+Ui.T(" 秒     /     ")+result.Items.Count+
                 Ui.T(" 项内容     /     ")+result.Switches.Count+Ui.T(" 组可切换     /     ")+result.Indexed.ToString("N0")+Ui.T(" 个包内资源"));
         }
         private bool InScope(Entry x)

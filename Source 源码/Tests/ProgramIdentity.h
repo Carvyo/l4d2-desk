@@ -1,10 +1,10 @@
 // Exercise immutable shader lifetime, including cases where the game drops its
 // reference but a device slot or a state block can still hand it back.
-static void testProgramIdentity(Bench& b){
+static void testProgramIdentity(Bench& b,bool sm2=false){
     auto d=b.dev.Get();
-    auto vs=compile("float4 main(float2 p:POSITION):POSITION{return float4(p,0,1);}","vs_3_0");
-    auto ps=compile("float4 main():COLOR0{return float4(1,0,0,1);}","ps_3_0");
-    auto other=compile("float4 main():COLOR0{return float4(0,1,0,1);}","ps_3_0");
+    auto vs=compile("float4 main(float2 p:POSITION):POSITION{return float4(p,0,1);}",sm2?"vs_2_0":"vs_3_0");
+    auto ps=compile("float4 main():COLOR0{return float4(1,0,0,1);}",sm2?"ps_2_0":"ps_3_0");
+    auto other=compile("float4 main():COLOR0{return float4(0,1,0,1);}",sm2?"ps_2_0":"ps_3_0");
     using Vertex=ComPtr<IDirect3DVertexShader9>;
     using Pixel=ComPtr<IDirect3DPixelShader9>;
     const auto bytes=[](ID3DBlob* code){return static_cast<DWORD*>(code->GetBufferPointer());};
@@ -62,5 +62,50 @@ static void testProgramIdentity(Bench& b){
     }
     auto after=b.sync();
     VERIFY(before.live==after.live&&before.failed==after.failed&&before.mapped==after.mapped);
-    puts("PASS SM3 bytecode, simultaneous objects, active bindings and captured state");
+    printf("PASS SM%u bytecode, simultaneous objects, active bindings and captured state\n",sm2?2u:3u);
+}
+
+// Redeem a previously bound program after the short queue expires, then
+// exceed the bound queue capacity without aliasing any live object.
+static void testMapLifetime(Bench& b){
+    auto d=b.dev.Get();
+    auto v=compile("float4 main(float2 p:POSITION):POSITION{return float4(p,.125,1);}","vs_2_0");
+    auto u=compile("float4 main(float2 p:POSITION):POSITION{return float4(p,.25,1);}","vs_3_0");
+    auto fn=compile("float4 main():COLOR0{return float4(.25,.5,.75,1);}","ps_2_0");
+    auto other=compile("float4 main():COLOR0{return float4(.5,.5,.75,1);}","ps_3_0");
+    using Vertex=ComPtr<IDirect3DVertexShader9>;
+    using Pixel=ComPtr<IDirect3DPixelShader9>;
+    auto code=[](ID3DBlob* blob){return static_cast<const DWORD*>(blob->GetBufferPointer());};
+    auto check=[](auto* p,ID3DBlob* src){
+        U size=0;TRY(p->GetFunction(nullptr,&size));VERIFY(size==src->GetBufferSize());
+        std::vector<Byte> data(size,0);
+        TRY(p->GetFunction(data.data(),&size));
+        VERIFY(!memcmp(data.data(),src->GetBufferPointer(),size));
+    };
+    const auto before=b.sync();
+    auto touch=[&](ID3DBlob* vx,ID3DBlob* px){
+        Vertex x,y;Pixel a,z;
+        TRY(d->CreateVertexShader(code(vx),&x));TRY(d->CreateVertexShader(code(vx),&y));
+        TRY(d->CreatePixelShader(code(px),&a));TRY(d->CreatePixelShader(code(px),&z));
+        VERIFY(x.Get()!=y.Get()&&a.Get()!=z.Get());check(x.Get(),vx);check(z.Get(),px);
+        TRY(d->SetVertexShader(x.Get()));TRY(d->SetPixelShader(z.Get()));
+        TRY(d->SetVertexShader(nullptr));TRY(d->SetPixelShader(nullptr));
+    };
+    touch(v.Get(),fn.Get());touch(u.Get(),other.Get());
+    TRY(d->EvictManagedResources());
+    for(int i=0;i<275;++i)TRY(d->Present(nullptr,nullptr,nullptr,nullptr));
+    touch(v.Get(),fn.Get());touch(u.Get(),other.Get());
+    std::vector<Vertex> more(270);
+    for(auto& item:more){
+        TRY(d->CreateVertexShader(code(v.Get()),&item));TRY(d->SetVertexShader(item.Get()));
+    }
+    TRY(d->SetVertexShader(nullptr));
+    more.clear();touch(v.Get(),fn.Get());
+    // Expiry is bounded per successful Present. Allow the last entries
+    // enough presents to drain, then check fresh creations on the same device.
+    for(int i=0;i<3625;++i)TRY(d->Present(nullptr,nullptr,nullptr,nullptr));
+    touch(v.Get(),fn.Get());touch(u.Get(),other.Get());
+    auto after=b.sync();
+    VERIFY(after.live==before.live&&after.failed==before.failed&&after.mapped==before.mapped);
+    puts("PASS 275-frame reuse, 270 independently bound programs and 3625-frame expiry");
 }

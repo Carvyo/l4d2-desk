@@ -1,4 +1,4 @@
-L4D2 Desk 0.15.9    ·    Left 4 Dead 2 manager    ·    Windows x64
+L4D2 Desk 0.16.0    ·    Left 4 Dead 2 manager    ·    Windows x64
 
 【Getting started】
 Extract the portable package to a permanent, writable folder outside the game folder. Double-click L4D2Desk.exe. You need 64-bit Windows and .NET Framework 4.8 or a compatible version. The app is unsigned, so check where you downloaded it from.
@@ -78,7 +78,12 @@ This snapshot is separate from the directory snapshot in Game files. The manager
 【Choosing a mode】
 Use external rendering only on servers with VAC disabled. Before joining a VAC-protected server, exit the game to stop external rendering, wait for the original files to be restored, then launch normally through Steam. Closing the manager window alone keeps external rendering active for this run.
 
-Play on Steam in the lower left hands the launch to Steam. The manager adds no render bridge, VAC-disabling flags or modified launcher. Your Steam launch options still apply.
+At the bottom of the sidebar, the map button sets your destination. The arrow beside the play button opens the launch options. The initial choice is Play on Steam at the main menu.
+Choose Official Steam launch or Play via Desk. Desk saves your choice immediately for this game folder. Click the main part of the button when you are ready to play.
+
+Play on Steam uses your Steam launch options without the external renderer, VAC-disabling flags or a modified launcher. Choosing a map passes temporary local map options to Steam, which may ask you to confirm.
+
+Play via Desk uses the settings under Launch & render and asks for confirmation. The launch button on that page also starts a Desk session and leaves the sidebar default unchanged.
 
 The three modes on Launch & render all use a window and add -insecure for this run. Click Compare modes to review them. Choosing a mode only changes your selection. You still need to click the start button and confirm.
 
@@ -88,7 +93,9 @@ Stock baseline    Keep the game’s own D3D9 renderer. Use this to investigate c
 
 64-bit Vulkan    The external process uses DXVK to translate graphics commands. This can help you compare driver behavior. It requires the optional package. Test the frame rate in the same scene.
 
-The game itself stays 32-bit in all three modes. One drop-down selects the renderer. The next selects where to start. For regular play, choose Main menu and select your custom campaign in the game.
+The game stays 32-bit in every mode. In the lower left, click Main menu → Choose map. Filter by Official, Imported or Workshop, then choose a campaign. Double-click a chapter or select Use this map. Search accepts campaign and chapter names, BSP filenames and map commands. Press Enter to select or Esc to cancel. Click the play button separately to start the game.
+
+Desk checks installed files whenever you open the map picker. A selection lasts for this window. F5 keeps an unchanged map in the same folder. Switching folders or reopening Desk returns to the main menu.
 
 To reuse these settings, check Remember on Launch & render. Desk saves the renderer, Horde boost and HD textures on demand separately for each game folder. Clear Remember to forget them. Maps, spawn plans and tests are excluded. Each launch still requires confirmation.
 
@@ -124,7 +131,7 @@ In Tools → Compare runs, choose two records with the same map, mods, resolutio
 【Horde boost】
 At the top of Presets, find “64-bit renderer + large hordes” and click Select preset. This opens Launch & render with Horde boost selected and Main menu as the starting location. If you selected Vulkan, Desk keeps it. Otherwise it picks 64-bit D3D9. Check Remember to keep these choices.
 
-You can also select Horde boost directly on Launch & render. Check your starting location, click Start game and confirm. The boost is off by default. When enabled, its temporary changes last across map changes until the game exits. It increases capacity without spawning infected, changing the spawn cap or enabling cheats. Open Horde controls to spawn more infected. The 720 and 780 settings enable the boost for that run.
+You can also select Horde boost directly on Launch & render. Check the destination in the sidebar, click Play via Desk and confirm. The boost is off by default. When enabled, its temporary changes last across map changes until the game exits. It increases capacity without spawning infected, changing the spawn cap or enabling cheats. Open Horde controls to spawn more infected. The 720 and 780 settings enable the boost for that run.
 
 The boost makes two temporary changes. It supports only verified Steam builds on Windows. Copies come from your local originals. The portable package contains no game files.
 
@@ -147,11 +154,11 @@ External rendering is experimental. During game initialization, the bridge sends
 
 1    Sign in to Steam, then close the game, any server and JSGME. To check the renderer, select Tools → Renderer test. It runs a temporary graphics test in the manager’s data folder, compares pixels, checks a 256 MiB test texture and deletes the test program when finished. Game files stay unchanged.
 
-2    Direct3D 9 is the default and uses the graphics interface built into Windows. Choose Main menu or the first chapter of Dead Center, then click Start game. External rendering uses -insecure -windowed -vulkan -novid for this run. Here, -vulkan selects the game’s loading path. The window title may say Vulkan. Check Graphics API in the manager during the run to see which interface is active.
+2    Direct3D 9 is the default and uses the graphics interface built into Windows. Choose Main menu or a map in the sidebar, then click Play via Desk. External rendering uses -insecure -windowed -vulkan -novid for this run. Here, -vulkan selects the game’s loading path. The window title may say Vulkan. Check Graphics API in the manager during the run to see which interface is active.
 
 VAC is disabled for the run, so protected matches are unavailable. Stay in windowed mode. Exclusive fullscreen and additional graphics proxies are unsupported. Play on Steam in the lower left uses your own Steam launch options.
 
-With Dead Center · Hotel or Hotel test, the game waits at the menu for Workshop content, then starts a local game at the hotel. Both use wait 9000 before loading the map. Only Hotel test runs wait 9000 again after loading, then exits automatically. These are game wait steps. Elapsed time varies with frame rate and loading.
+A selected map starts a local game after a wait at the menu for add-ons. For a timed test, open Launch & render → Tools → Hotel test. This test uses Dead Center · Hotel, exits automatically and leaves the selected map unchanged. The default wait is 9,000 game steps. Desk adjusts the wait for an explicit frame cap. Actual timing varies. If your Steam launch options or mods interfere, use Copy command and paste it into the game console when add-ons are ready.
 
 Keep the game in the foreground. Let Hotel test finish without starting a normal game. Some mods and settings restrict wait. If the test exits early, use a regular campaign and capture a segment manually. Main menu and regular campaign starts leave you in control of when to exit.
 
@@ -259,11 +266,11 @@ For gameplay, enter a map, choose 30 seconds (default) or 60 seconds, click Star
 
 Manual capture includes time spent switching windows. Both modes use the latest counters and can run one or two seconds over the target. Focus checks may miss very brief switches. Menus, pausing and loading can affect results. Keep Desk open until the clip is saved.
 
-After Hotel and horde runs, the manager checks Workshop entries enabled before launch. If the list is missing entries or cannot be verified, the run is marked Check Workshop. Only stability readings are retained. The manager skips automatic matching and excludes the full run from Compare runs. It leaves the list intact and lets the game continue. The list records enabled items. It cannot confirm that every material or model loaded. Older records and maps you choose yourself after a Main menu start skip this check.
+After Desk map launches, Hotel tests and horde runs, the manager checks Workshop entries enabled before launch. If the list is missing entries or cannot be verified, the run is marked Check Workshop. Only stability readings are retained. The manager skips automatic matching and excludes the full run from Compare runs. It leaves the list intact and lets the game continue. The list records enabled items. It cannot confirm that every material or model loaded. Older records and maps you choose yourself after a Main menu start skip this check.
 
-Compare runs prefers matching settings across different backends. When no such pair is available, Desk looks for two 64-bit D3D9 runs with only Scene warmup changed in the recorded settings. Check the map, route and mods yourself. Mismatched settings disable the better/worse colors. Check the number and share of frames above 33.33 ms, peak address use and the smallest observed value of Largest free block. Early batches can run in parallel. Check wait time alongside the batch count. Keep the scene, resolution, graphics settings, mods and frame cap identical. Hotel start identifies only the starting point. Memory is sampled about every 1.5 seconds, so brief peaks may be missed.
+Compare runs prefers matching settings across different backends. When no such pair is available, Desk looks for two 64-bit D3D9 runs with only Scene warmup changed in the recorded settings. Check the map, route and mods yourself. Mismatched settings disable the better/worse colors. Check the number and share of frames above 33.33 ms, peak address use and the smallest observed value of Largest free block. Early batches can run in parallel. Check wait time alongside the batch count. Keep the scene, resolution, graphics settings, mods and frame cap identical. Automatic comparison of full map launches requires the same starting map ID. Check the rest of the route yourself. Memory is sampled about every 1.5 seconds, so brief peaks may be missed.
 
-For each game folder, the latest 30 records are stored in render-runs.log under L4D2Desk-Data. A companion file, render-context.log, links the launch cap and capture mode to a fingerprint of each record. Older records lack this context. Neither file includes images, chat or account details. You can export a CSV.
+For each game folder, the latest 30 records are stored in render-runs.log under L4D2Desk-Data. A companion file, render-context.log, links the launch cap, capture mode and selected map ID to each record. Older records lack this context. Neither file includes images, chat or account details. You can export a CSV.
 
 Optional Vulkan backend
 
@@ -293,7 +300,11 @@ Workshop switches change the local addonlist.txt and keep your subscriptions and
 【Maps & campaigns】
 Open Campaigns to see the files found on disk. The left side lists main map packages, recognized companion packages and external BSPs. The right side lists the chapters in the selected package. Select a row, then click Copy command or press Ctrl + C. This copies a map command to the clipboard. Run it yourself in the game console when ready. You can search by chapter name or BSP file name.
 
-To keep a chapter handy while you set up the game, click Launcher →. This selects the main menu as your starting point and keeps your renderer choice. Click Copy command, start the game yourself and wait for add-ons to load at the main menu. Then paste the command into the console and confirm. Desk never starts the game or runs a command when you select a chapter. Click Chapters to return or × to remove the reminder. Rescanning, switching game folders or choosing a hotel start also clears it.
+Click Set launch map on an enabled chapter in Campaigns to use it in the sidebar. Click the selected map in the lower left to copy its command, change it or return to Main menu. Your launch method stays the same. Selecting a chapter leaves the game closed.
+
+Choose map checks BSP files in the base game, DLC, update and download folders, plus VPKs under addons and addons/workshop. The picker groups chapters by campaign. Resource packs and Workshop subscriptions that have yet to download do not add playable chapters.
+
+Under Unavailable, check for disabled maps, missing add-on list entries, incomplete campaigns or duplicate map IDs. Install missing files, enable the add-ons in the game, then reopen the picker. Desk checks the selected map again at launch. Select it again if the files have changed.
 
 If a map is disabled or a campaign is incomplete, check its files and switches first. You can still copy a recognized command. This does not guarantee that the game can load the map.
 

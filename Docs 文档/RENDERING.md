@@ -23,11 +23,46 @@
 
 DXVK 原包的预期 SHA-256 为 `18798917339C189A6B310F7F72A52FB85BBFFC3B2C947B7934B5D271E522405C`。管理器和源码包都不附带它。
 
+<a id="map-launch"></a>
+
+## 从左下角选地图和启动方式
+
+1. 点启动按钮上方的「主菜单」或当前地图名，选「选择地图」。每次打开都会在后台读取本机的地图和附加内容清单。左列选战役，右列选关卡，可以搜索关卡名、地图代码、BSP 文件名和工坊编号。粘贴 map 命令只会搜索。双击关卡或按 Enter 选定，Esc 取消。
+2. 点启动按钮右侧的箭头，选「Steam 官方启动」或「管理器启动」。首次使用默认 Steam。选择按游戏目录单独保存在 L4D2Desk-Data 中，不需要勾选渲染设置里的「记住选择」。切换方式不会启动游戏。地图只保留在当前窗口中，同一目录按 F5 会保留未变化的选择。
+3. 点启动按钮。通过 Steam 选图时，Steam 可能会要求确认本次参数。管理器启动会先显示所选关卡和渲染选项，请检查后确认。两种方式都会为附加内容留出加载时间。若某些启动项或 MOD 影响自动进图，可以从地图菜单复制命令，等游戏主菜单加载完成后自行在控制台使用。
+
+选图窗口只列出实际找到的关卡。官方目录按已安装的本体、DLC 和更新文件识别。额外的 BSP 和本地 VPK 归入「本地导入」，addons/workshop 中的 VPK 归入「创意工坊」。分包共用同一战役，配套资源不占关卡名额。新的地图代码无需预先登记。这里的分类描述文件位置，无法证明来源或游戏内兼容性。
+
+没找到地图时，点「查看不可用」。检查附加内容清单是否已登记并开启、分包是否齐全、是否有多个启用的文件使用同一个地图代码。没有下载到游戏目录的订阅、只有战役说明却没有关卡文件的包、无法用于单条地图命令的名称，都不会成为启动目标。普通选图没有自动退出。旅馆快测在「启动与渲染 → 诊断工具」里，尸潮控制使用单独的起点。
+
+<a id="map-launch-en"></a>
+
+### Choose a map and launch method
+
+Open **Main menu → Choose map** above the play button. Each visit checks installed maps. Choose an official campaign, an imported VPK or BSP, or a downloaded Workshop map. The search box accepts names, map IDs, BSP filenames, Workshop IDs and map commands. Press Enter to select or Esc to cancel. **Unavailable** explains disabled add-ons, unconfirmed switches, missing parts and conflicting IDs.
+
+The arrow beside the play button changes your launch method. Desk remembers the method for each game folder. Maps last for this window. Click play when ready. Steam may ask you to confirm this run’s launch options. Desk launches show a review first. Map launches wait for add-ons at the menu. If game settings interfere, use **Copy command** and paste it into the console once loading is complete. **Tools → Hotel test** is separate and exits automatically.
+
 ## 启动组合与偏好保存
 
 1. 打开「玩法预设」，在顶部「64 位渲染 + 大尸潮增强」点「选择组合」。Desk 会跳到「启动与渲染」，沿用已选的 Vulkan，否则选用 64 位 D3D9。启动位置切回主菜单，游戏不会自动启动。
 2. 如需下次沿用，勾选「记住选择」。Desk 按游戏目录分别保存渲染方式、大尸潮增强和高清纹理按需加载。取消勾选即可清除这三项偏好。启动位置、刷怪和压测计划不会保存，每次启动仍需确认。
-3. 平常游玩时，核对启动位置后点「启动游戏」。需要增加感染者时，请另开「尸潮控制」。这些方案仅供本机单人战役，720 和 780 档需先核实本局增强已生效，才会部署脚本。
+3. 平常游玩时，核对左下角的启动位置后点「管理器启动」。需要增加感染者时，请另开「尸潮控制」。这些方案仅供本机单人战役，720 和 780 档需先核实本局增强已生效，才会部署脚本。
+
+<a id="warm-programs"></a>
+
+## 开发版 · 减少换图后首次绘制的停顿
+
+选择「64 位 D3D9」，关闭「高清纹理按需加载」，在启动确认中勾选「场景预热」。此项默认关闭，只对本局生效。以下更改不影响 Vulkan 和 Steam 启动。
+
+旧的暂存期限按提交画面的次数计算。即使你还在看加载画面，游戏也会继续提交画面，部分着色器在新地图第一次使用前就已过期。驱动处理第一次绘制时，排在后面的资源请求也会等。改动后，渲染器优先保留换图前用过的对象。首次出现的新材质仍可能停顿。
+
+- 启用「场景预热」后，同一个 D3D9 设备可以短暂保留游戏刚释放、已解绑的顶点和像素着色器。只考虑不超过 8 KiB 的 Shader Model 2.0 和 3.0 程序，2.0 程序须曾经绑定过才会暂存。重建时逐字节核对，在每次检查的至多 12 个同码候选中优先取回曾经绑定的对象。每次取回都从暂存列表移除，不合并仍在使用的实例。首次操作状态块时清空暂存，之后只允许保留从未绑定过的 3.0 对象。
+- 每台设备最多暂存 1,536 个闲置对象，其中曾经绑定过的最多 256 个。曾绑定的对象超过 3,600 次呈现或约 60 秒即不能复用，其他对象沿用 240 次呈现或约 45 秒的期限。各组均以先达到的条件为准。每次呈现最多清理 12 个过期对象，取用时再次检查。活跃与闲置对象用于比较的字节码合计不超过 8 MiB，驱动内存另计。设备重置、呈现失败、切换软件顶点处理或退出时清空。内存压力过高时暂时退让。创建新着色器时如遇内存不足且还有暂存条目，清空暂存后仅重试一次。整个过程不向磁盘写入着色器。
+
+**场景预热的内存开销。** 着色器和贴图副本分别管理。贴图副本的估算上限仍为 2 GiB，同时受显存和系统内存余量限制。实际显存还包括其他纹理、几何数据和驱动分配。想比较两版差异，应在相同地图、MOD、画质、功耗和帧率上限下，两版都开启「场景预热」。取消勾选会同时关闭多种优化。
+
+**Development build.** To try this, choose **64-bit D3D9**, disable **HD textures on demand**, then enable **Scene warmup** for this launch. The renderer retains up to 256 unbound, previously used shaders for up to 3,600 presents or about 60 seconds, whichever comes first. The original 1,536-object and 8 MiB bytecode limits still apply. Brand-new materials and game-side loading can still cause a hitch. For a version comparison, keep Scene warmup enabled in both builds.
 
 ## 开发版 · 换图时如何释放旧贴图
 
@@ -274,6 +309,7 @@ Compare separate launches with the same maps, mods, graphics settings and frame 
 - 密集小请求在满足条件时通过共享标志短暂交接，超时使用原来的事件等待。低于四个可用逻辑处理器、高清纹理按需加载和逐条调试时保留事件路径。不会跳过游戏要求的读回、查询、重置或清理。
 - 场景预热在设备线程提交画面并回复之后，利用空隙调用 [PreLoad](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3dresource9-preload)。预热的是通过检查的静态托管资源。预算随最近的空隙变化，约 2 毫秒后不再安排下一次调用。显存余量仅作[粗略估计](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-getavailabletexturemem)。命令或退出信号到达后，优先处理这些信号。
 - 游戏要求[清理托管显存](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-evictmanagedresources)时仍会执行。恢复预热至少需要八次画面提交，且最近三帧各有足够的绘制。如果游戏在同一帧立即重画大量贴图，就没有空隙可以利用。帧末交给显示系统的时间也可能很长。
+- 以下两条记录的是 0.15.3 版的时限与支持范围。当前开发版的变化见[换图后首次绘制](#warm-programs)。
 - 启用「场景预热」后，同一个 D3D9 设备可以短暂保留游戏刚释放、已解绑的顶点和像素着色器。只有不超过 8 KiB 的 Shader Model 3 程序可参与。重建时逐字节核对，优先取回曾经绑定的对象。每次取回都从暂存列表移除，不合并仍在使用的实例。出现状态块操作会清空暂存，此后只允许保留从未绑定过的对象。
 - 每台设备最多保留 1,536 个闲置对象。活跃与闲置对象用于比较的字节码合计不超过 8 MiB，驱动内存另计。超过 240 次呈现或约 45 秒的条目不能再取用，呈现时分批清理。设备重置、呈现失败、切换软件顶点处理或退出时清空。内存压力过高时暂时退让。新着色器创建因内存不足失败时，若有暂存条目，释放后仅重试一次。整个过程不向磁盘写入着色器。
 

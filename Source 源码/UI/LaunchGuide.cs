@@ -69,7 +69,7 @@ namespace L4D2Desk
             var names=new[]{Ui.T("Steam 启动"),Ui.T("原版对照"),Ui.T("64 位 D3D9"),Ui.T("64 位 Vulkan")};
             var notes=new[]{Ui.T("沿用 Steam 设置"),Ui.T("原生 D3D9"),Ui.T("独立渲染"),Ui.T("独立渲染 · DXVK")};
             var why=new[]{Ui.T("正常游玩、加入服务器。"),Ui.T("保留游戏原有渲染，排查模组或崩溃。"),Ui.T("高清贴图、模型多，游戏地址空间紧张。"),Ui.T("对比两种图形接口的稳定性和帧时间。")};
-            var how=new[]{Ui.T("从左侧启动。不会附加实验组件或更改 VAC 选项。"),Ui.T("只记录地址占用与退出情况，没有独立渲染帧率。"),Ui.T("由独立进程处理图形资源。组件已内置。"),Ui.T("需要 Vulkan 驱动和 DXVK 3.2.1 官方包。启动前自动自检。")};
+            var how=new[]{Ui.T("左下角选 Steam 启动，沿用 Steam 启动项。"),Ui.T("只记录地址占用与退出情况，没有独立渲染帧率。"),Ui.T("由独立进程处理图形资源。组件已内置。"),Ui.T("需要 Vulkan 驱动和 DXVK 3.2.1 官方包。启动前自动自检。")};
             int[] modes={-1,2,0,1};
             for(int i=0;i<names.Length;i++)
             {
@@ -106,7 +106,7 @@ namespace L4D2Desk
             }
             var tips=new StackPanel();
             tips.Children.Add(MetricText(Ui.T("窗口模式   ·   原版对照和两种外置渲染"),"Accent",13.5,true));
-            var detail=ReviewText(Ui.T("仅限未启用 VAC 的服务器。旅馆模式先等工坊加载，快测结束后自动退出。"),"Sub",13);
+            var detail=ReviewText(Ui.T("仅限未启用 VAC 的服务器。左下角可选地图，旅馆快测已移到诊断工具。"),"Sub",13);
             detail.Margin=new Thickness(0,5,0,0);tips.Children.Add(detail);
             var pool=ReviewText(Ui.T("「大尸潮增强」临时启用 4 MiB 骨骼池和 2 MiB 默认线程栈。单独开启不改刷怪量。720 和 780 档自动开启。"),"Sub",13);
             pool.Margin=new Thickness(0,4,0,0);tips.Children.Add(pool);

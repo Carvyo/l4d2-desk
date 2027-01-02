@@ -36,7 +36,7 @@ namespace L4D2Desk
             { r.ChecklistError = Ui.T("清单保持只读：") + ex.Message; r.Warnings.Add(r.ChecklistError); }
             return states;
         }
-        internal static void Scan(ScanResult r, Action<string> progress, CancellationToken token)
+        internal static void Scan(ScanResult r, Action<string> progress, CancellationToken token, bool mapsOnly=false)
         {
             string game = Path.Combine(r.Root, "left4dead2"), addonDir = Path.Combine(game, "addons");
             var states = GetList(Path.Combine(game, "addonlist.txt"), r);
@@ -94,7 +94,7 @@ namespace L4D2Desk
                         if (!Library.Plain(path)) throw new InvalidDataException(Ui.T("已跳过链接文件"));
                         e.Stamp = SafeFiles.Stamp(path);
                         var assets = new AssetIndex(r);
-                        var meta = Vpk.Read(path, token, assets.Add);
+                        var meta = Vpk.Read(path, token, mapsOnly ? null : (Action<string,uint,long>)assets.Add);
                         if (SafeFiles.Stamp(path) != e.Stamp) throw new InvalidDataException(Ui.T("扫描期间文件发生变化，请重新扫描"));
                         e.Assets = assets;
                         e.PackInfo = meta;
@@ -168,13 +168,13 @@ namespace L4D2Desk
                     r.Missing.Add(kv.Key);
                     r.Warnings.Add(Ui.T("清单内有记录，未在常规位置找到：") + Library.Clean(kv.Key, 250));
                 }
-            foreach (string folder in new[] {Path.Combine(game,"maps"), Path.Combine(game,"downloads","maps")})
-            foreach (string path in Collect(r, folder, ".bsp"))
+            foreach (string scope in CampaignStart.All.Select(c=>c.Folder).Distinct(Library.Ignore)
+                .Concat(new[]{@"left4dead2\downloads"}))
+            foreach (string path in Collect(r, Path.Combine(r.Root,scope,"maps"), ".bsp"))
             {
                 token.ThrowIfCancellationRequested();
                 string stem = Path.GetFileNameWithoutExtension(path);
-                // 没有可信原生清单时，常见原版名称从候选列表隐藏，不凭名称判断文件真伪。
-                if (Library.Ignore.Equals(folder, Path.Combine(game,"maps")) && StandardNames.Contains(stem)) continue;
+                if (LaunchMap.ReadOfficial(r,scope,path,stem)) continue;
                 try { if (!Library.Plain(path)) { r.Warnings.Add(Ui.T("跳过链接地图：") + path); continue; } }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { r.Warnings.Add(ex.Message); continue; }
                 r.Items.Add(new Entry { Id = path, Path = path, Title = stem, Category = "地图战役", Source = "本地", Status = "归属待确认", Attention = true, Deployed = true, Map = true, MapNames = new[] { stem },
@@ -182,8 +182,5 @@ namespace L4D2Desk
                     Evidence = Ui.T("按目录和扩展名识别；可能属于游戏本体、下载内容或第三方战役。不会做删除或移动。"), Files = path.Substring(r.Root.Length + 1) });
             }
         }
-        static readonly HashSet<string> StandardNames = new HashSet<string>(("c1m1_hotel c1m2_streets c1m3_mall c1m4_atrium c2m1_highway c2m2_fairgrounds c2m3_coaster c2m4_barns c2m5_concert " +
-            "c3m1_plankcountry c3m2_swamp c3m3_shantytown c3m4_plantation c4m1_milltown_a c4m2_sugarmill_a c4m3_sugarmill_b c4m4_milltown_b c4m5_milltown_escape " +
-            "c5m1_waterfront c5m1_waterfront_sndscape c5m2_park c5m3_cemetery c5m4_quarter c5m5_bridge credits curling_stadium tutorial_standards tutorial_standards_vs").Split(' '),Library.Ignore);
     }
 }

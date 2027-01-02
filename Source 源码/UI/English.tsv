@@ -3278,7 +3278,7 @@ admin-flatfile.smx 已停用，本机管理员名单不会由它加载。请先�
 大尸潮增强   ·   已记住	Horde boost   ·   Saved
 高清纹理按需加载   ·   已记住	HD textures on demand   ·   Saved
 已记住的选项下次仍会勾选，临时游戏文件照常还原。	Saved options will stay selected next time. Game files are still restored on exit.
-增强已选，请从本页启动。主动刷怪用「尸潮控制」。	Boost selected. Launch here or use Horde controls to spawn infected.
+增强已选，使用管理器启动生效。主动刷怪用「尸潮控制」。	Boost applies to Desk launches. Use Horde controls to spawn infected.
 这是 CFG 配置包，请核对原文件后手动合并。	CFG settings package. Review the original files and merge them manually.
 这是 VPK 模组，请单独选择 VPK 文件导入。	VPK add-on. Choose the VPK file separately to import it.
 这是 VScript 脚本包，请按作者说明核对安装。	VScript package. Check the author's installation instructions.
@@ -3434,12 +3434,9 @@ Esc  关闭	Esc  Close
 需要包含 left4dead2.exe 的游戏文件夹。扫描后，再把模组或插件拖到这里。	Choose the folder containing left4dead2.exe. Once scanned, you can drop mods or plugins here.
 
 # Chapter handoff
-去启动页 →	Launcher →
-在主菜单等附加内容加载完，再把命令粘贴到控制台。	Wait for add-ons to load at the main menu, then paste this into the console.
-把关卡命令带到启动页，启动位置设为游戏主菜单。不会自动启动或执行命令。	Show the map command in the launcher and select Main menu. This will not start the game or run the command.
 移除本次选关	Clear this chapter
 请先启用地图并补齐、启用它的所有分包。	Install any missing parts and enable the map and all its parts first.
-请等待扫描、游戏或还原结束，再去启动页。	Wait for the scan, game or restore to finish before going to the launcher.
+请等待扫描、游戏或还原结束后再选图。	Wait for the scan, game or restore to finish before choosing a map.
 返回选关	Chapters
 
 # Related files
@@ -3530,3 +3527,55 @@ Esc  关闭	Esc  Close
 记录按游戏目录分开保存。直接从 Steam 启动时，仅能查看游戏留下的转储。	Records are separate for each game folder. For Steam launches, only local game dumps are available.
 管理器不会上传诊断或转储。分享前请先核对摘要。	Desk never uploads diagnoses or dumps. Review the summary before sharing.
 选中异常的一局，核对退出线索。使用「复制诊断」可分享这一局的摘要。	Select the affected run to check what happened. Use Copy diagnosis to share a summary of that run.
+
+# Sidebar launcher and installed maps
+已记住启动方式	Launch method saved
+之前的地图已变化，启动位置已恢复为主菜单。	Your previous map changed. The launch destination is back to Main menu.
+管理器启动	Play via Desk
+仅限非 VAC 服务器	Non-VAC servers only
+请到「启动与渲染」查看准备状态。	Check readiness under Launch & render.
+沿用 Steam 启动项，不加载外置渲染。	Uses your Steam options without the external renderer.
+正在核对启动地图…	Checking the selected map…
+已交给 Steam 启动。	Launch request sent to Steam.
+已交给 Steam，请确认启动参数并等待附加内容加载。	Confirm the launch options in Steam if prompted, then wait for add-ons to load.
+将此关设为左下角的启动地图，不会立即启动游戏。	Set this chapter as the start map in the sidebar. The game stays closed.
+地图清单已变化，请按 F5 刷新内容库。	The map list changed. Press F5 to refresh the library.
+暂时无法读取地图	Couldn't read the map list
+全部地图	All maps
+官方	Official
+本地导入	Imported
+返回可用地图	Back to playable
+查看不可用	Unavailable
+正在识别地图…	Finding maps…
+不可用关卡	Unavailable chapters
+仅显示可用关卡	Playable chapters only
+没有匹配的地图	No matching maps
+这里还没有可用地图	No playable maps here yet
+换个名称或地图代码试试。	Try a different name or map ID.
+请检查地图是否已启用，战役分包是否齐全。	Check that the map and all campaign parts are installed and enabled.
+清除筛选	Clear filters
+关卡	Chapters
+选定后回到原页面，点击左下角按钮启动。	Choose a map, then launch from the sidebar.
+使用本页设置启动，不改变左下角的默认方式。	Launch with these settings without changing the sidebar default.
+左下角选 Steam 启动，沿用 Steam 启动项。	Choose Play on Steam in the sidebar to use your Steam options.
+仅限未启用 VAC 的服务器。左下角可选地图，旅馆快测已移到诊断工具。	Non-VAC servers only. Choose a map in the sidebar. Hotel test is under Tools.
+工坊	Workshop
+地图已停用	Map disabled
+请在游戏的附加内容里确认启用后再打开选图。	Enable the map under Add-ons in the game, then reopen the map picker.
+请补齐并启用战役分包。	Install and enable all parts of this campaign.
+存在同名地图，请先停用多余的版本。	Multiple maps share this ID. Disable the other versions first.
+地图已变更、停用或存在同名冲突。请重新扫描并选图。	The map changed, was disabled, or has a duplicate ID. Rescan and choose a map again.
+脚本模式使用独立的起点。	Scripted modes use their own starting map.
+选图启动	Selected map
+游戏会先在主菜单等待附加内容加载，再自动进入所选地图。	The game waits at the main menu for add-ons to load, then opens the selected map.
+选择启动方式	Choose launch method
+设为启动地图	Set launch map
+渲染自检、旅馆快测、贴图排查、性能对比和使用说明	Renderer check, Hotel test, texture diagnostics, comparisons and help
+自动记住	Saved automatically
+Steam 官方启动	Official Steam launch
+启动与渲染 →	Launch & render →
+选择地图	Choose map
+取消选图	Close map picker
+搜索战役、关卡或地图代码	Search campaigns, chapters or map IDs
+地图分组	Campaigns and maps
+选定地图	Use this map
