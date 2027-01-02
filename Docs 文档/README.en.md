@@ -1,8 +1,8 @@
 # L4D2 Desk · 64-bit external rendering and mod management
 
-[中文主页](../README.md) · **[Download v0.16.0 for Windows x64 (English)](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64-en.zip)** · [中文 ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.0) · [User guide](../Source%20源码/Help.en.txt)
+[中文主页](../README.md) · **[Download v0.16.1 for Windows x64 (English)](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/L4D2Desk-0.16.1-win-x64-en.zip)** · [中文 ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/L4D2Desk-0.16.1-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.1) · [User guide](../Source%20源码/Help.en.txt)
 
-**[What’s new in v0.16.0](../CHANGELOG.md#v0160-en)** · Pick a chapter from the sidebar and remember how to start the game. Both external renderers can reduce repeated material searches. D3D9 can spread texture releases across frames and reuse shaders. Copy a diagnosis after an unexpected exit. [Upgrade from v0.15.7](#upgrade-0160)
+**[What’s new in v0.16.1](../CHANGELOG.md#v0161-en)** · Choose a map, then select **Play via Desk**. The game opens the map as soon as the Workshop list is ready. This works with the stock baseline and both 64-bit renderers, D3D9 and Vulkan. [Update from v0.16.0](#check-for-updates)
 
 High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 Desk moves some graphics resources and drawing into a **separate 64-bit process**. The Steam game and its logic stay 32-bit.
 
@@ -15,6 +15,8 @@ High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 
 **Quick find** · After a scan, press **Ctrl + K** and type “horde controls”, “admin”, a chapter or a plugin. You can also paste a Workshop item link or a `map` command for a local lookup. Press Enter to open a result. For notes and paths inside packages, choose Search the entire library. Each sidebar section keeps your place in the current window.
 
 **Map picker** · Click **Main menu → Choose map** in the lower left. Desk finds installed chapters under **Official**, **Imported** and **Workshop**. Search for a campaign, chapter, BSP filename or map ID. You can also click **Set launch map** in Campaigns. Use the arrow next to the play button to choose **Official Steam launch** or **Play via Desk**. Desk remembers the method for this game folder. Map choices last for the current window. Click play to start the game. [Check unavailable maps](RENDERING.md#map-launch-en)
+
+**Still at the main menu?** Check the Workshop status in **Launch & render**. If Desk cannot confirm the list within 45 seconds, automatic map launch stops. Check your downloads and add-ons, then copy the map command from the picker and run it in the game console. **Official Steam launch** only passes launch options and keeps the previous wait when Workshop items are present.
 
 In **Related files**, press **Ctrl + F** to search package paths. Hold Ctrl or Shift to select multiple rows, then press **Ctrl + C** to copy their paths. Use **Text view** to copy part of a name or include file sizes.
 
@@ -111,6 +113,7 @@ When an update is available, click **Download ZIP** to get the package for your 
 
 <a id="upgrade-0157"></a>
 <a id="upgrade-0160"></a>
+<a id="upgrade-0161"></a>
 
 Before upgrading, exit the game, wait for restoration to finish and close the manager. Keep the old version and its entire `L4D2Desk-Data` folder, then extract the new version into a fresh writable folder. To migrate your data on this PC, copy the original `L4D2Desk-Data` folder beside the new executable before the first launch. Keep the original copy. Avoid merging two histories.
 

@@ -1,20 +1,38 @@
 # 版本记录
 
-## v0.16.1 · 本地验证版 / Local build
+## [v0.16.1](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.1) · 2027-01-03
+
+**[中文便携包](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/L4D2Desk-0.16.1-win-x64.zip) · [English portable ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/L4D2Desk-0.16.1-win-x64-en.zip)** · [源码 / Source](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/L4D2Desk-0.16.1-source.zip) · [SHA-256](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/SHA256SUMS.txt) · [English release notes](#v0161-en) · [完整差异 / Compare](https://github.com/Carvyo/l4d2-desk/compare/v0.16.0...v0.16.1)
+
+<a id="v0161-zh"></a>
 
 ### 选图后更快开始
 
-- 通过管理器启动时，64 位 D3D9、64 位 Vulkan 和原版对照都按本次工坊清单决定何时开图。游戏重新写入清单并稳定半秒后，Desk 逐项核对原先启用的工坊包。没有需要加载的工坊内容时，直接发送地图命令。
-- 如果游戏只列出本地包、清单仍在写入或工坊条目被替换，Desk 继续等待。45 秒内没有确认就绪，就留在主菜单。可在「启动与渲染」查看状态，确认下载完成后手动开图。清单就绪不能保证所有 MOD 在关卡中都能生效。
-- 等待期间只用两份临时选图配置。退出时核对文件再清理，中断后可通过「还原原版」重试。不会改写用户的启动脚本或工坊开关。
-- Steam 官方启动仍只传参数。有工坊包或无法核对时保持原等待，无工坊包时跳过等待。主菜单、旅馆快测和尸潮脚本的启动方式不变。
+选好关卡后，点左下角启动按钮旁的箭头，选择 **管理器启动**。管理器会记住这个游戏目录的启动方式。原版对照、64 位外置 D3D9 和 Vulkan 都支持这次改进。
+
+- 没有需要等待的工坊内容时，直接开图。启用了工坊包时，Desk 等游戏刷新清单，确认清单稳定至少半秒，再逐个核对本次要加载的工坊包。上次留下的旧清单、只列出本地包的清单，以及数量相同但缺少所需条目的清单都不会触发开图。
+- 可以在「启动与渲染」查看进度。45 秒内仍未确认就绪，游戏会留在主菜单，本次不再自动切图。请检查工坊下载和游戏内的附加内容，加载完成后可从选图窗口复制命令，在控制台手动开图。
+- 等待时使用两份临时选图配置，退出游戏时核对并清理。若异常中断，可在「启动与渲染」点击「还原原版」。不会改写个人启动脚本或工坊开关。
+- **Steam 官方启动**仍只传启动参数。有工坊包或无法确认清单时，沿用原来的等待。没有工坊包时跳过等待。主菜单、旅馆快测和尸潮脚本保持原有行为。
+
+**实测范围**　同一台电脑、48 个启用包、60 FPS 上限、非 VAC 单机，在原版对照中选择「死亡中心 · 旅馆」。管理器设为「跟随游戏」时，从启动游戏进程到日志首次出现目标地图名，旧版约 105.7 秒，新版约 23.6 秒。手选 60 FPS 时从约 32.7 秒降至 23.6 秒。每种设置各测一次，计时不含进入地图后等待角色可操作的时间。清单就绪也不能保证每个 MOD 在每张地图中都生效。
+
+**升级**　点击左下角版本号，选择「下载便携包」。退出游戏，等待原版文件还原，再关闭管理器。解压到新的可写目录。需要保留本机数据时，在第一次启动新版前，将原目录里的整个 `L4D2Desk-Data` 复制到新程序旁，保留原件，避免合并两份记录。Vulkan 用户可继续使用已有的 DXVK 包。进入 VAC 保护的服务器前，请退出外置渲染，等待还原后通过 Steam 正常启动。
+
+<a id="v0161-en"></a>
 
 ### Faster starts for selected maps
 
-- Play via Desk now checks the fresh Workshop list before opening a selected map across D3D9, Vulkan and the stock baseline. Desk checks individual enabled entries after a stable half-second, skipping the wait when nothing needs to load.
-- A stale, partial or mismatched list cannot start the map. If Desk cannot confirm readiness within 45 seconds, the game stays at the menu. Check the status in Launch & render and open the map manually when downloads finish. The list does not guarantee that every mod works in the level.
-- Desk verifies and removes its two temporary map files on exit. Restore originals can resume cleanup after an interruption. User startup scripts and Workshop switches are left alone.
-- Official Steam launch uses arguments only. It retains the previous wait when Workshop packages are present or uncertain and skips it on a clean installation. Main menu, Hotel test and Horde controls keep their existing launch behavior.
+Choose a chapter, then select **Play via Desk** from the arrow beside the play button. Desk remembers your choice for this game folder. This works with the stock baseline and both **64-bit external renderers**, D3D9 and Vulkan.
+
+- If there are no Workshop items to wait for, the game opens the map directly. Otherwise, Desk waits for the game to refresh its list and checks each required entry after the list has been stable for at least half a second. A stale list, a local-only list or an equal count with missing items cannot trigger launch.
+- Follow progress in **Launch & render**. If the list cannot be confirmed within 45 seconds, the game stays at the main menu and automatic map launch stops for this session. Check Workshop downloads and in-game add-ons. Once ready, copy the map command from the picker and run it in the console.
+- Desk checks and removes two temporary map files on exit. After an interruption, use **Restore originals**. Personal startup scripts and Workshop toggles stay intact.
+- **Official Steam launch** passes arguments only. It keeps the previous wait if Workshop content is present or uncertain and skips it on a clean installation. Main menu, Hotel test and horde scripts keep their previous behavior.
+
+**Test scope** · One PC, 48 enabled add-ons, a 60 FPS cap, local non-VAC play and the stock baseline on Dead Center – Hotel. With Desk following the game’s frame cap, the first mention of the selected map in the game log moved from 105.7 to 23.6 seconds after process start. With 60 FPS selected in Desk, it moved from 32.7 to 23.6 seconds. Each configuration was timed once. The player may gain control later. A complete list does not guarantee that every mod works on every map.
+
+**Upgrade** · Click the version number in the lower left, then **Download ZIP**. Exit the game, wait for restoration and close Desk. Extract to a fresh writable folder. To keep your data on this PC, copy the entire original `L4D2Desk-Data` folder beside the new executable before first launch. Keep the original and avoid merging histories. Vulkan users can reuse their existing DXVK package. Before joining a VAC-protected server, exit external rendering, wait for restoration and launch normally through Steam.
 
 ## [v0.16.0](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.0) · 2027-01-02
 

@@ -43,6 +43,8 @@ pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 Get-FileHash -Algorithm SHA256 -LiteralPath .\L4D2Desk.exe
 ```
 
+v0.16.1 中英文便携包的主程序 SHA-256 均为 `7CE51165E867F2B5E3E67CB01FA0D49A8980F601FC30D74E409779D29521A507`。压缩包摘要见 [v0.16.1 SHA256SUMS.txt](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/SHA256SUMS.txt)。对应源码为 [L4D2Desk-0.16.1-source.zip](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/L4D2Desk-0.16.1-source.zip)。
+
 v0.16.0 中英文便携包的主程序 SHA-256 均为 `E087D8C676433964C41ECAF869AB72CB25E76EE8DFFCA3663893434B16415745`。压缩包摘要见 [v0.16.0 SHA256SUMS.txt](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/SHA256SUMS.txt)。对应源码为 [L4D2Desk-0.16.0-source.zip](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-source.zip)。
 
 v0.15.7 中英文便携包的主程序 SHA-256 均为 `48D7B546CD51D713B4CAAAC04F8C25BEF59B21C10ED2F0A02F23949D97AD7D3D`。便携包和源码包本身的摘要见 [SHA256SUMS.txt](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/SHA256SUMS.txt)。

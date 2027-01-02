@@ -4,9 +4,9 @@
 
 高清贴图和大型战役容易挤占 32 位游戏的地址空间。L4D2 Desk 将部分图形资源和绘制工作交给独立的 **64 位渲染进程**。游戏逻辑仍在原来的 32 位进程中运行。你也可以只用管理器搜索地图、检查插件前置、切换模组和还原改动。
 
-**[下载 v0.16.0 中文便携包](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64.zip)**　·　[English ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64-en.zip)　·　[发布与校验](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.0)　·　[使用手册](Source%20源码/Help.txt)　·　[从源码构建](Docs%20文档/BUILD.md)
+**[下载 v0.16.1 中文便携包](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/L4D2Desk-0.16.1-win-x64.zip)**　·　[English ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.1/L4D2Desk-0.16.1-win-x64-en.zip)　·　[发布与校验](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.1)　·　[使用手册](Source%20源码/Help.txt)　·　[从源码构建](Docs%20文档/BUILD.md)
 
-**[v0.16.0 更新日志](CHANGELOG.md#v0160-zh)**　现在可以在左下角直接选关，管理器会记住启动方式。两种外置渲染都能减少重复材质查找，D3D9 可按需分批释放旧贴图、复用着色器。遇到异常退出，可从「稳定性记录」复制诊断。[从 v0.15.7 升级](#检查更新与升级)
+**[v0.16.1 更新日志](CHANGELOG.md#v0161-zh)**　选好地图后，用左下角的「管理器启动」。工坊清单就绪就自动开图，无需等满固定时长。支持原版对照、64 位 D3D9 和 Vulkan。已有 v0.16.0 的用户可以点击左下角版本号[检查更新](#检查更新与升级)。
 
 ![32 位游戏向独立的 64 位渲染进程提交绘制命令，可选 D3D9 或 Vulkan](Docs%20文档/Images%20界面/renderer.svg)
 
@@ -28,6 +28,8 @@
 切回侧栏分类后，可以继续查看上次选中的条目和关卡。切换游戏目录会清空浏览位置。
 
 **选地图启动**　点左下角「主菜单」→「选择地图」。管理器自动识别本机的官方关卡、本地导入和工坊地图，支持按战役、关卡名、BSP 文件名和地图代码搜索。在「地图战役」里也可以点「设为启动地图」。点启动按钮右边的箭头，在 **Steam 官方启动** 和 **管理器启动** 间切换。启动方式会按游戏目录自动记住，地图只在当前窗口有效。选图后再点启动按钮才会开游戏。[怎么看未启用的地图](Docs%20文档/RENDERING.md#map-launch)
+
+**选图后还停在主菜单？**　「管理器启动」会在「启动与渲染」显示工坊加载状态。45 秒内未能确认清单就绪，自动开图就会停止。检查下载和附加内容后，可以在选图窗口复制开图命令，回到游戏控制台执行。「Steam 官方启动」只传参数，有工坊内容时沿用原等待。
 
 在「关联文件」按 **Ctrl + F** 搜包内路径，用 Ctrl 或 Shift 多选，按 **Ctrl + C** 复制路径。想截取部分文件名或同时复制大小，点「文本视图」。
 
