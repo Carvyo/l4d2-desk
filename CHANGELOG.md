@@ -1,62 +1,164 @@
 # 版本记录
 
-## 0.16.0 · 选图启动 / Map picker · 未发布
+## [v0.16.0](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.0) · 2027-01-02
 
-- 左下角新增启动位置。从「主菜单」打开「选择地图」，按官方、本地导入、创意工坊筛选，在同一窗口选战役和关卡。支持按名称、地图代码、BSP 文件名、工坊编号和 map 命令查找。选定、复制和取消都不会启动游戏。
-- 每次打开选图窗口重新读取本机地图。检查本体、DLC、更新和下载目录的 BSP，以及本地和工坊 VPK 中实际包含的关卡。沿用战役清单次序和分包关联。停用、状态未知、分包不完整和同名冲突单独列出，启动前再次核对。
-- 启动按钮右侧的箭头用于切换「Steam 官方启动」和「管理器启动」。每个游戏目录独立自动记住，上次的「记住选择」仍只控制渲染设置。首次默认从 Steam 进入主菜单。地图只保留在当前窗口，同目录重新扫描后仍可用的原图保持选中。
-- 「地图战役」可直接设置启动地图。从「启动与渲染」移除原先的固定选图列表。「旅馆快测」移入「诊断工具」，自动退出只用于测试。尸潮计划有自己的起点。整局选图记录保留起始地图代码，避免自动比较不同地图。
-- 新增中英文窗口、模拟目录、地图变化和启动参数检查。旧版程序仍能读取原有的性能记录，缺少地图信息时不自动评价两次选图结果。
+**[中文便携包](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64.zip) · [English portable ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64-en.zip)** · [源码 / Source](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-source.zip) · [SHA-256](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/SHA256SUMS.txt) · [English release notes](#v0160-en) · [完整差异 / Compare](https://github.com/Carvyo/l4d2-desk/compare/v0.15.7...v0.16.0)
 
-Choose **Main menu → Choose map** in the sidebar to browse installed official, imported and Workshop chapters. The picker rescans when opened, shows why maps may be unavailable and verifies the selection again before launch. Search by name, map ID, BSP filename, Workshop ID or map command. Selecting a chapter never launches the game by itself.
+<a id="v0160-zh"></a>
 
-The arrow beside the play button switches between Steam and Desk. Each installation remembers this choice independently of renderer preferences. Map selections last for the current window. **Hotel test** moves to **Tools** and horde starts remain separate. Full map launches are compared automatically only when the starting map IDs match.
+### 从 v0.15.7 升级
 
-## 未发布 · D3D9 场景预热 / Unreleased
+**想直接玩「黑色狂欢节」第三关？** 点左下角的「主菜单 → 选择地图」，搜索 `c2m3_coaster`，选中「过山车」后点「选定地图」。回到原来的页面，点左下角启动按钮就可以了。右边的小箭头用来切换 Steam 官方启动和管理器启动。
 
-- 修复了换图途中可复用的着色器过早到期的问题。64 位 D3D9 开启「场景预热」时，会给之前确实绑定过、现已解绑的着色器多留一点时间。加入 Shader Model 2.0 支持，保持原有总数和字节码上限。游戏重建时只取同一设备上逐字节相同的对象，同时创建的实例仍各自独立。
-- 增加了跨 275 帧复用、270 个独立对象依次绑定后的容量限制、长期到期回收、状态块捕获及设备重置的隔离检查。没有增加启动选项。Vulkan、高清纹理按需加载和默认启动方式不变。
-- 换图清理大量贴图时，64 位 D3D9 渲染器可以利用两批绘制命令之间的空闲时间分批释放旧贴图，缩短游戏等待下一张贴图的时间。若绘制持续占满空闲时间，就把剩余工作分给接下来四帧。遇到大量小贴图时，同时考虑释放次数与贴图大小，减少单帧连续释放数百张贴图的情况。沿用「场景预热」，默认关闭。Steam 启动、原版对照、Vulkan 和高清纹理按需加载的行为保持原样。
-- 检查设备、显存、系统内存和提交余量，限制暂留贴图的数量、估算大小和等待时间。设备重置、内存不足、显存查询或退出时会优先清空。扩展 32 位和 64 位测试，覆盖大小贴图的两种排列顺序、空闲回收后同一帧反复提交、内存上限、贴图回读和设备重置。
-- 本机前台对照中，部分换图阶段的资源等待缩短了。集中重画仍可能出现长帧，开局首次显示 HUD 时也可能停顿。不同功耗限制下的测试结果不宜直接比较。管理器保留游戏原有的武器栏和队友状态栏。
+v0.16.0 收录了 v0.15.7 之后的全部正式功能。0.15.8 和 0.15.9 是本地验证阶段，可以跳过，直接升级。**64 位外置渲染**继续提供内置 D3D9 和可选 Vulkan 两条路径，游戏本身仍以 32 位运行。
 
-D3D9 **Scene warmup** now retains a bounded set of previously bound shaders across longer map transitions, including Shader Model 2.0. The renderer checks that the shader has been unbound and compares the complete bytecode on the same device. Each match can be claimed only once. The overall object and bytecode limits are unchanged. Regression tests cover reuse after 275 presents, overflow with 270 separate objects, expiry, state blocks and reset. This opt-in change does not affect Vulkan, HD textures on demand or normal Steam launches.
+| 我想做什么 | 入口 | 默认行为 |
+| --- | --- | --- |
+| 选一张图，或者只进主菜单 | 左下角启动按钮上方 | 新窗口从主菜单开始 |
+| 更换启动方式 | 启动按钮右侧的箭头 | 首次默认 Steam，此后按游戏目录记住 |
+| 减少换图时重复查找感染者材质 | 外置渲染启动确认 → 材质查找优化 | D3D9 和 Vulkan 默认开启，本局可取消 |
+| 缓解换图后的集中重画 | 64 位 D3D9 → 关闭高清纹理按需加载 → 启动确认 → 场景预热 | 默认关闭，勾选只对本局生效 |
+| 看游戏为什么突然退出 | 启动与渲染 → 稳定性记录 → 选择异常场次 | 本地保存可用线索，可手动复制诊断 |
 
-With **Scene warmup** enabled, the 64-bit D3D9 renderer can release a batch of old textures between command submissions. During continuous drawing, it spreads the remaining work over four frames. For large batches it gives more weight to the number of releases so that hundreds of small textures are less likely to fall on the same frame. It checks available memory and drains the batch before a reset, a memory query, a retry under allocation pressure or shutdown. The option remains off by default. This change targets the wait for the next texture during a map change. The game can still pause during material processing, a burst of draw calls or the first HUD update. Compare runs with the same power limits. Weapon and teammate panels remain unchanged.
+> **外置渲染仅限未启用 VAC 的服务器。** 进入 VAC 保护的服务器前，请退出游戏，等原版组件还原，选择「主菜单」和「Steam 官方启动」，核对自己的 Steam 启动项后再开游戏。仅关闭管理器窗口无法停止正在运行的外置渲染。
 
-## v0.15.9 · 本地验证版 / Local preview
+#### 选图和启动 · 0.16.0
 
-### 异常退出与启动准备
+- **每次打开都重新识别。** 检查本体、DLC、更新和下载目录下的 BSP，也检查本地及工坊 VPK 中的关卡条目。读取战役清单里的章节顺序和显示名，按战役合并分包，配套资源包不额外占一个关卡。没有标准清单时也能从有效的地图文件名识别关卡。仅有订阅或战役说明、尚未下载关卡文件的项目不会加入启动列表。
+- **左边选战役，右边选章节。** 可按「官方」「本地导入」「创意工坊」筛选。搜索支持战役名、关卡名、地图代码、BSP 文件名、工坊编号和 `map` 命令。回车或双击选定，Esc 取消。选定、取消或复制命令都不会启动游戏。原有「地图战役」页也能用「设为启动地图」把可用关卡送到左下角。
+- **看不到某张图时点「查看不可用」。** 界面区分停用、启用状态未确认、分包不全、索引待核对、地图代码重名等情况。启动前会重新核对地图、所属文件和启用状态。若文件被替换、移除或出现同名冲突，需重新选图。搜索框里的任意文本不会作为启动参数执行。
+- **启动方式与关卡分开保存。** 切换 Steam 或管理器后立即记住，无需勾选渲染页的「记住选择」。后者仍管理渲染方式、大尸潮增强和高清纹理按需加载。当前窗口内按 F5 重扫，同一游戏目录里未变动的地图继续选中。换游戏目录或重开管理器后回到主菜单。
+- **把普通游玩和快测分开。** 「启动与渲染」页移除了固定的旅馆选项。「旅馆快测」移到「诊断工具」，测完会自动退出。普通选图不会自动退出，尸潮计划使用自己的起点。管理器启动时会先确认关卡和选项。Steam 可能要求确认临时参数。选图启动会先在主菜单等待附加内容加载，若启动项或 MOD 影响进图，可复制命令，等主菜单加载完再在控制台使用。
+- **性能对比记住起点。** 按地图启动的整局记录增加起始地图代码。不同起点、旧记录缺少起点、材质引用不同或未核实的情况，都会限制自动比较。原有记录仍可查看。
 
-- 「启动与渲染 → 稳定性记录」增加本局诊断和「复制诊断」。先看异常类型、位置、游戏退出码和渲染提示，再结合最后一次采样与还原状态复测。没有采样的异常会话也能显示线索，正常游戏不显示异常卡片。
-- 区分游戏异常退出、渲染器启动失败、通信等待超时、子进程提前退出、设备和命令错误。缺少转储时，只按退出码提示可能的类型。未知退出码保留原值，零退出码遇到游戏转储会单独提示。
-- 转储须在退出附近、进程号一致且只有一个匹配结果。只保存异常码、已识别的模块名、相对偏移及有限的分类信息。手动刷新仍能查看本机游戏转储，直接用 Steam 启动时可单独复制转储摘要。
-- 新增 `stability.exits`，跟随同目录最近 18 局的主记录。保留原版主记录格式。无法读取的诊断文件原样保留，诊断失败不阻塞还原。管理器自身遇到未处理的托管异常时，尝试写入独立的 `manager-error.txt`。两者均为本地记录。详见[崩溃诊断](Docs%20文档/RENDERING.md#exit-diagnosis)。
-- 缩短启动前材质查找的准备工作。读取 VPK 目录时直接解码当前字段，同一文件内的相邻小读取复用一小段数据。每次启动重新检查本机资源，保持原有冲突检测、大小上限与还原规则。
+[选图示例](Docs%20文档/Images%20界面/map-picker.png) · [选图与不可用原因](Docs%20文档/RENDERING.md#map-launch)
 
-### Exit diagnosis and launch preparation
+#### 材质查找和启动准备 · 0.15.8 至 0.15.9
 
-- **Launch & render → Stability log** shows a diagnosis for the affected run. **Copy diagnosis** includes the available exit details, last sample, recovery status and next steps. Early exits still have a summary. Clean runs keep the regular charts.
-- Game exceptions, renderer startup failures, timeouts, child exits, device errors and command failures have distinct messages. A missing dump falls back to the exit code. Unrecognized codes remain visible and a dump with a zero exit code is labeled separately.
-- Only a unique dump close to exit with the matching process ID can be linked. The summary retains the exception code, recognized module, relative offset and limited categories. **Copy dump summary** also works with a local dump from Steam launch.
-- `stability.exits` follows the last 18 runs per game folder, preserving the original main log format. Desk keeps unreadable files intact and prioritizes recovery. Unhandled managed exceptions in Desk itself can leave a separate `manager-error.txt`. Both stay local. See [Reading and sharing a diagnosis](Docs%20文档/RENDERING.md#exit-diagnosis-en).
-- Material lookup decodes VPK directory fields in place and reuses nearby reads within a single file. Each launch checks the current add-ons again, retaining conflict checks, size limits and recovery rules.
+- 两个外置渲染器都能在启动前检查当前游戏资源、松散文件、已启用的 MOD、地图内嵌资源和加载顺序。对于普通感染者模型反复尝试的缺失路径，只有已知查找结果一致指向同一份原版材质，才生成临时引用。用户替换、来源不明和存在冲突的条目会跳过。清单无法确认、检查超时或没有可用条目时，本局不挂载优化包。
+- 本局需要的临时 VPK 放在 `left4dead2/addons`。退出后核对内容，清理本局的包和 `addonlist.txt` 中对应的记录，保留其他 MOD 的开关、顺序和注释。中断后可回到同一目录的「启动与渲染」执行还原。文件发生冲突时保留现场和恢复记录，请勿按前缀批量删除。
+- 后续版本直接解码 VPK 目录字段，在同一文件中复用相邻小读取，缩短生成前的扫描时间。每次启动仍会重新检查资源。单局记录显示引用数量或跳过原因，即使数量相同，比较时也会核对引用集合。
+- 「材质查找优化」与「场景预热」独立。Steam 官方启动和管理器的原版对照不使用这个临时包。
 
-## v0.15.8 · 本地验证版 / Local preview
+[材质查找范围与还原方法](Docs%20文档/RENDERING.md#material-lookup)
 
-### 材质查找优化
+#### 异常退出诊断 · 0.15.9
 
-- 选择 64 位 D3D9 或 Vulkan 后，启动确认框默认勾选「材质查找优化」。本局可单独取消，不影响场景预热、高清纹理按需加载和下一次启动。Steam 启动和原版对照保持原样。
-- 每次启动都在本机核对模型、材质、散装文件、地图内嵌资源和模组。只为缺失且去向一致的普通感染者材质路径生成临时引用。遇到替换、歧义或无法可靠检查的资源时跳过相应引用或本局优化。
-- 退出后清理本局生成的包和对应的清单记录，保留其他 MOD 的开关、顺序和注释。中断后可从「启动与渲染」还原。遇到文件变动时保留有冲突的文件和恢复记录。
-- 本局信息和对比记录显示引用数量或跳过原因。仅比较材质引用相同且已核实的记录。参见[使用和还原](Docs%20文档/RENDERING.md#material-lookup)。
+- 「稳定性记录」为异常场次增加诊断卡片。即使游戏在第一次采样前就退出，仍可查看已有线索。正常场次保留原有图表。
+- 区分游戏异常、渲染器启动失败、等待超时、通信中断、子进程提前退出、图形设备和命令错误。「复制诊断」汇总退出码、匹配到的异常信息、渲染提示、最后采样和还原状态。无法识别的退出码保留原值。
+- 只关联退出时间附近、进程号吻合且唯一的转储。可用时列出异常码、已识别模块和相对偏移。缺少转储时依据退出码提示可能类型，零退出码却存在匹配转储也会单独提示。直接用 Steam 启动时，可在「游戏转储文件」中手动查看并复制摘要。模块位置是复测线索，无法单独证明某个 MOD 导致了崩溃。
+- `stability.exits` 随同一游戏目录最近 18 局主记录保留。诊断文件无法解析时保留原件，诊断失败不阻止还原。管理器自身遇到未处理的托管异常时，会尝试单独写入 `manager-error.txt`。这些记录留在本机。对外反馈前请检查摘要，避免上传完整转储、账号、路径或管理员信息。
 
-### Material lookup
+[如何阅读和分享诊断](Docs%20文档/RENDERING.md#exit-diagnosis)
 
-- The launch dialog enables material lookup by default for external 64-bit D3D9 and Vulkan. Turn it off for a single run to compare results. Steam launch and the stock control are unchanged.
-- Desk checks the local game, maps and add-ons before launch. It creates temporary references only for missing paths that lead to the same original common infected material. Conflicts are skipped. If the search order cannot be verified, Desk skips the optimization.
-- After exit, Desk removes its own temporary pack and its entry from the current add-on list. Other entries, changes and comments are preserved. Recovery keeps conflicting files for review after an interrupted run.
-- Session details and comparisons show the reference count or the reason Desk skipped the optimization. Runs with different or unconfirmed references are excluded from automatic rankings.
+#### 64 位 D3D9 场景预热 · 换图后重画
+
+- **分批释放旧贴图。** 游戏端的旧句柄立即失效。外置渲染器在两批绘制命令之间释放符合条件的旧贴图。绘制连续时按张数和大小分摊到随后 4 帧，同帧多次提交不会重复消耗这一帧的份额。小贴图特别多时加大单张释放成本的权重。
+- **控制内存。** 每批最多暂留 384 张、合计估算最多 448 MiB，还要满足显存和系统内存余量。无法确认预算时正常释放。达到 4 帧或 250 毫秒后会在下一批命令前清空。遇到设备重置、显存查询、内存紧张或退出时优先释放。
+- **跨加载画面复用着色器。** 修复部分着色器在新地图首次绘制前就过期的问题，增加对符合条件的 Shader Model 2.0 的支持。优先保留曾绑定、已解绑的程序，只在同一设备上逐字节匹配，每个暂存对象只取回一次。仍在使用的实例保持独立。
+- **限制留存。** 曾绑定的闲置着色器最多 256 个，保留至多 3,600 次呈现或约 60 秒，先到为准。沿用总计 1,536 个闲置对象和 8 MiB 比对字节码上限。处理状态块、设备重置和资源压力时另有清理保护。不会向磁盘写入着色器。以上两项改进只在 D3D9 场景预热下生效。
+
+[着色器与内存上限](Docs%20文档/RENDERING.md#warm-programs) · [旧贴图如何回收](Docs%20文档/RENDERING.md#texture-retirement)
+
+<a id="results-0160-zh"></a>
+
+#### 实测范围与保留问题
+
+以下是开发期间在一台机器、同一套 43 个 MOD 下做的分阶段对照。游戏场次使用本机非 VAC 单机、60 FPS 上限。表中为各组中位数，各行的对照条件不同，不能相加，也不能换算成整场 FPS 增幅。
+
+| 测量内容 | 对照条件 | 原值 → 新值 |
+| --- | --- | ---: |
+| D3D9 换图后一次集中材质查找所在帧 | 0.15.8，关闭 / 开启，各 2 局 | 522.6 → 217.9 ms |
+| Vulkan 同一目标帧 | 0.15.8，关闭 / 开启，各 2 局 | 501.9 → 226.2 ms |
+| 启动前查找和生成材质包 | 0.15.8 / 0.15.9，文件缓存已热，各 11 次 | 460.0 → 283.0 ms |
+| D3D9 稍后的集中重画帧 | 四帧回收基线 4 局 / 着色器修订 3 局，均开预热 | 189.2 → 108.2 ms |
+| 同一重画帧里的资源等待 | 已包含在上一行 | 144.7 → 56.3 ms |
+
+材质优化把一部分工作提前到启动前。22 次准备测试产生的 328 条引用及文件摘要一致。最后一组以 [四帧回收版](https://github.com/Carvyo/l4d2-desk/commit/5ba4a8be6fbf8ba830877cce41946e23da7c0da6) 为基线，重画前较早的长帧仍约 176 ms。开局首次显示 HUD、全新材质和部分地图加载仍可能停顿。不同驱动、功耗、MOD 和路线下的结果会有差异。
+
+#### 验收与升级
+
+- 对一套实际安装执行只读检查，完整扫描和选图扫描都找到 66 个可选关卡。逐一核对 Steam、原版对照、D3D9 和 Vulkan 共 264 组启动参数。此项验证覆盖识别与参数生成，未逐张启动游玩。
+- 中英文界面覆盖模拟战役、切换启动方式后重开、缺分包、重名、临时增删和停用地图。另有转储匹配、还原、场次兼容性、贴图顺序、设备重置和着色器寿命检查。使用 23 个历史版本的模拟导入记录验证升级后撤销。
+- 退出游戏，等组件还原后关闭管理器。保留旧目录，解压一个便携包到新的可写目录。首次打开新版前，将完整的 `L4D2Desk-Data` 复制到新程序旁的空位置，不合并两份历史。使用 Vulkan 时保留原有 `dxvk-3.2.1.tar.gz`，按需重新选择。两包共用同一程序和中英文手册，英文包另附 `Language.txt`。已有语言偏好优先。
+
+<a id="v0160-en"></a>
+
+### Upgrading from v0.15.7
+
+**Want to start at Coaster, the third chapter of Dark Carnival?** In the lower left, choose **Main menu → Choose map**, search for `c2m3_coaster` and select **Use this map**. Click play when you are ready. The arrow next to play switches between Steam and Desk.
+
+This stable release includes the work from the 0.15.8 and 0.15.9 local builds. You can upgrade directly from v0.15.7. **64-bit external rendering** still offers built-in D3D9 and optional Vulkan. The game itself runs as a 32-bit process.
+
+| Task | Where to go | Default |
+| --- | --- | --- |
+| Pick a chapter or start at the menu | Above the play button | Each new window starts at the main menu |
+| Choose Steam or Desk | Arrow next to play | Steam initially, then the last choice for this game folder |
+| Reduce repeated material searches | Launch confirmation → Material lookup | On for both external renderers, optional per run |
+| Reduce redraw stalls after map changes | 64-bit D3D9 → turn off HD textures on demand → Scene warmup | Off by default, opt in for one session |
+| Investigate a sudden exit | Launch & render → Stability log → select a run | Local summaries with a manual copy action |
+
+> **Use external rendering only on servers with VAC disabled.** Before joining a VAC-protected server, exit the game and wait for restoration. Choose **Main menu** and **Official Steam launch**, check your own Steam launch options, then start the game. Closing the Desk window alone leaves an active rendering session running.
+
+#### Map discovery and launch controls · 0.16.0
+
+- **Open the picker for a fresh scan.** Desk checks BSPs in the base game, DLC, update and download folders, plus chapter entries inside local and Workshop VPKs. Mission files supply names and chapter order. Parts of one campaign stay together. Resource-only packs do not add chapters. Valid extra maps can appear by filename even without a mission file. A subscription or a mission description alone cannot stand in for missing map files.
+- **Choose a campaign on the left and a chapter on the right.** Filter by Official, Imported or Workshop. Search by campaign, chapter, map ID, BSP filename, Workshop ID or `map` command. Enter or double-click selects a chapter. Escape cancels. Selecting, copying and cancelling leave the game closed. **Campaigns → Set launch map** sends an available chapter directly to the sidebar.
+- **Check Unavailable for missing choices.** Desk explains disabled add-ons, unconfirmed switches, incomplete campaigns, unreadable indexes and conflicting map IDs. It verifies the files, ownership and active state again before launch. If a map has changed, disappeared or become ambiguous, pick it again. Desk never forwards the search box as a command line.
+- **Launch preferences are independent.** Changing the launch method saves it immediately for that game folder. The renderer checkbox still covers the backend, large-horde enhancement and HD textures on demand. F5 keeps the current map if its files and game folder are unchanged. Switching installations or reopening Desk resets the destination to the main menu.
+- **Normal play is separate from diagnostics.** The fixed Hotel list is gone from Launch & render. **Tools → Hotel test** exits automatically after the test. Regular map launches keep the game open. Horde plans have their own starting point. Desk shows the map and options before launch. Steam may ask you to confirm temporary options. Map launches wait at the menu for add-ons. If your settings interfere, use **Copy command** and paste it in the console once loading finishes.
+- **Compare like starts.** Full runs started on a map record its ID. Different starting maps, missing IDs for mapped starts, or different or unverified material sets restrict automatic comparisons. Existing records remain readable.
+
+[Picker example](Docs%20文档/Images%20界面/map-picker-en.png) · [Choosing a map and resolving missing entries](Docs%20文档/RENDERING.md#map-launch-en)
+
+#### Material lookup and launch preparation · 0.15.8 to 0.15.9
+
+- Before either external renderer starts, Desk checks the current search order, stock files, loose overrides, active add-ons and embedded map resources. For missing paths that common infected models repeatedly request, Desk creates temporary references only when the known alternatives agree on one original material. Replacements and conflicting or ambiguous entries are skipped. An uncertain index, a timeout or an empty result leaves the session without a lookup pack.
+- The temporary VPK lives in `left4dead2/addons`. On exit, Desk verifies its contents and removes its file and entry from the current `addonlist.txt`. Other switches, ordering and comments survive. After an interruption, return to **Launch & render** for the same installation and restore it. Desk preserves conflicting files and recovery records for inspection. Avoid deleting files by prefix.
+- The later build decodes VPK directory fields in place and reuses nearby reads within one file. It still checks the current installation at every launch. Run details show the reference count or why the optimization was skipped. Comparisons check the actual reference set even when counts match.
+- Material lookup and Scene warmup have independent controls. Steam launches and Desk's stock baseline do not use the temporary pack.
+
+[Lookup scope and recovery](Docs%20文档/RENDERING.md#material-lookup)
+
+#### Exit diagnosis · 0.15.9
+
+- **Stability log** shows a diagnosis on affected runs, including exits before the first sample. Clean sessions keep their normal charts.
+- Messages distinguish game exceptions, renderer startup failures, timeouts, lost communication, early child exits, device problems and command failures. **Copy diagnosis** combines available exit codes, exception and renderer details, the last sample and restoration status. Unrecognized codes remain visible.
+- Only a unique dump close to exit with a matching process ID can be linked. When available, Desk shows the exception code, recognized module and relative offset. With no dump, it offers clues from the exit code. A matching dump with a zero exit code gets a separate message. For a Steam launch, open **Game dump files** to review and copy a summary. A module location alone cannot identify the responsible mod.
+- `stability.exits` follows the latest 18 runs per game folder. Unreadable evidence stays intact. Diagnosis failure does not block restoration. An unhandled managed exception in Desk itself can leave a separate `manager-error.txt`. These records stay local. Review a summary before sharing and keep full dumps, account details, paths and admin data private.
+
+[Reading and sharing a diagnosis](Docs%20文档/RENDERING.md#exit-diagnosis-en)
+
+#### Scene warmup in the 64-bit D3D9 renderer
+
+- **Spread texture releases across frames.** Game handles expire immediately. The renderer releases eligible textures in gaps between command batches. During continuous drawing it divides work across the next four frames by size and count. Multiple submissions in one frame share the same allowance. Large batches of small textures give more weight to the cost of each release.
+- **Bound the memory cost.** Each batch holds at most 384 textures and an estimated 448 MiB, subject to available video and system memory. Without a reliable budget, normal release continues. Remaining references drain before the next batch after four frames or 250 ms. Reset, memory queries, allocation pressure and shutdown can trigger earlier cleanup.
+- **Reuse shaders across loading screens.** Some programs previously expired just before the new map drew its first scene. Desk now prioritizes eligible shaders that have been used and unbound, including Shader Model 2.0. It compares complete bytecode on the same device. Each retained object can be claimed once. Active instances keep separate identities.
+- **Limit retention.** Up to 256 previously bound idle shaders survive for up to 3,600 presents or about 60 seconds, whichever comes first. The existing overall limits of 1,536 idle objects and 8 MiB of comparison bytecode still apply. State blocks, device resets and memory pressure have additional safeguards. Desk writes no shader cache to disk. Both changes are specific to D3D9 Scene warmup.
+
+[Shader and memory limits](Docs%20文档/RENDERING.md#warm-programs) · [Texture release](Docs%20文档/RENDERING.md#texture-retirement)
+
+<a id="results-0160-en"></a>
+
+#### Measurements and remaining limits
+
+These are development comparisons on one PC with the same 43 mods. Game runs used local single-player sessions with VAC disabled and a 60 FPS cap. Values are group medians. The rows use separate baselines. They cannot be added together or converted to an overall FPS gain.
+
+| Measured interval | Comparison | Before → after |
+| --- | --- | ---: |
+| D3D9 frame with repeated material searches | 0.15.8 off / on, 2 runs each | 522.6 → 217.9 ms |
+| Vulkan, same target frame | 0.15.8 off / on, 2 runs each | 501.9 → 226.2 ms |
+| Preparing the lookup pack before launch | 0.15.8 / 0.15.9, warm file cache, 11 trials each | 460.0 → 283.0 ms |
+| Later D3D9 redraw frame | Four-frame baseline, 4 runs / shader revision, 3 runs, warmup on in both | 189.2 → 108.2 ms |
+| Resource wait inside that frame | Already included in the line above | 144.7 → 56.3 ms |
+
+Material lookup moves some work to startup. All 22 preparation trials produced 328 references and an identical file hash. The last comparison used the [four-frame build](https://github.com/Carvyo/l4d2-desk/commit/5ba4a8be6fbf8ba830877cce41946e23da7c0da6) as its baseline. An earlier stall in that transition still took about 176 ms. The first HUD update, new materials and some map loads can still hitch. Results depend on drivers, power limits, mods and route.
+
+#### Verification and migration
+
+- A read-only check of one installation found the same 66 available maps in the full and picker scans. We checked 264 sets of launch arguments across Steam, stock, D3D9 and Vulkan. These were discovery and argument checks. We did not play through all 66 maps.
+- Chinese and English tests covered sample campaigns, reopening after changing launch methods, incomplete packs, conflicting names, additions, removals and disabled maps. Further checks covered dump matching, recovery, session compatibility, texture ordering, resets and shader lifetime. Upgrade tests used import records from 23 previous builds to verify undo.
+- Exit the game, wait for restoration, then close Desk. Keep the old folder. Extract one ZIP to a fresh writable directory and copy the entire `L4D2Desk-Data` folder beside the new executable before first launch. Keep the histories separate. For Vulkan, keep your `dxvk-3.2.1.tar.gz` and select it again if needed. Both packages include the same executable and both guides. The English-first package adds `Language.txt`. Existing language preferences take priority.
 
 ## [v0.15.7](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.7) · 2027-01-01
 

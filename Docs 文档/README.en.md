@@ -1,8 +1,8 @@
 # L4D2 Desk · 64-bit external rendering and mod management
 
-[中文主页](../README.md) · **[Download v0.15.7 for Windows x64 (English)](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-win-x64-en.zip)** · [中文 ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.15.7/L4D2Desk-0.15.7-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.15.7) · [User guide](../Source%20源码/Help.en.txt)
+[中文主页](../README.md) · **[Download v0.16.0 for Windows x64 (English)](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64-en.zip)** · [中文 ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64.zip) · [Checksums and source](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.0) · [User guide](../Source%20源码/Help.en.txt)
 
-**[What’s new in v0.15.7](../CHANGELOG.md#v0157-en)** · Find chapters and plugins with **Ctrl + K**, take a chapter to the launcher and compare foreground captures. Both renderers can replay commands earlier. D3D9 adds optional scene warmup. [Upgrade from v0.15.1](#upgrade-0157)
+**[What’s new in v0.16.0](../CHANGELOG.md#v0160-en)** · Pick a chapter from the sidebar and remember how to start the game. Both external renderers can reduce repeated material searches. D3D9 can spread texture releases across frames and reuse shaders. Copy a diagnosis after an unexpected exit. [Upgrade from v0.15.7](#upgrade-0160)
 
 High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 Desk moves some graphics resources and drawing into a **separate 64-bit process**. The Steam game and its logic stay 32-bit.
 
@@ -14,24 +14,24 @@ High-resolution textures can crowd the address space of **Left 4 Dead 2**. L4D2 
 
 **Quick find** · After a scan, press **Ctrl + K** and type “horde controls”, “admin”, a chapter or a plugin. You can also paste a Workshop item link or a `map` command for a local lookup. Press Enter to open a result. For notes and paths inside packages, choose Search the entire library. Each sidebar section keeps your place in the current window.
 
-**Map picker (v0.16.0 source preview)** · Click **Main menu → Choose map** in the lower left. Desk finds installed chapters under **Official**, **Imported** and **Workshop**. Search for a campaign, chapter, BSP filename or map ID. You can also click **Set launch map** in Campaigns. Use the arrow next to the play button to choose **Official Steam launch** or **Play via Desk**. Desk remembers the method for this game folder. Map choices last for the current window. Click play to start the game. [Check unavailable maps](RENDERING.md#map-launch-en)
+**Map picker** · Click **Main menu → Choose map** in the lower left. Desk finds installed chapters under **Official**, **Imported** and **Workshop**. Search for a campaign, chapter, BSP filename or map ID. You can also click **Set launch map** in Campaigns. Use the arrow next to the play button to choose **Official Steam launch** or **Play via Desk**. Desk remembers the method for this game folder. Map choices last for the current window. Click play to start the game. [Check unavailable maps](RENDERING.md#map-launch-en)
 
 In **Related files**, press **Ctrl + F** to search package paths. Hold Ctrl or Shift to select multiple rows, then press **Ctrl + C** to copy their paths. Use **Text view** to copy part of a name or include file sizes.
 
-**Material lookup (v0.15.8 source preview)** · Desk checks your maps and add-ons before each 64-bit D3D9 or Vulkan launch. It creates temporary references to common infected materials and removes the pack on exit. Leave the option enabled or clear it for one run in the launch dialog. [How it works and how to recover](RENDERING.md#material-lookup)
+**Material lookup** · Desk checks your maps and add-ons before each 64-bit D3D9 or Vulkan launch. It creates temporary references to common infected materials and removes the pack on exit. Leave the option enabled or clear it for one run in the launch dialog. [How it works and how to recover](RENDERING.md#material-lookup)
 
-**Crash diagnosis (v0.15.9 source preview)** · Open **Launch & render → Stability log**, select the affected run and choose **Copy diagnosis**. A matched game dump provides the exception type and any recognized module and offset. Otherwise, check the exit code and available renderer clues. For Steam launches, check **Game dump files**. [Reading and sharing a diagnosis](RENDERING.md#exit-diagnosis-en)
+**Crash diagnosis** · Open **Launch & render → Stability log**, select the affected run and choose **Copy diagnosis**. A matched game dump provides the exception type and any recognized module and offset. Otherwise, check the exit code and available renderer clues. For Steam launches, check **Game dump files**. [Reading and sharing a diagnosis](RENDERING.md#exit-diagnosis-en)
 
-**Scene warmup** · To try preparing resources before a turn or a campaign switch, select **64-bit D3D9**, turn off **HD textures on demand** and check **Scene warmup** at launch. For this session, the renderer remembers texture sizes and formats and waits for the next map to start creating textures before allocating space. Resource loading and the first HUD frame can still hitch. [Setup and measurements](RENDERING.md#warmup-en-0156)
+**Scene warmup** · Choose **64-bit D3D9**, turn off **HD textures on demand** and check **Scene warmup** in the launch dialog for one session. During a map change, Desk spreads old texture releases across frames and keeps eligible shaders for the new scene. The first HUD update and game-side loading can still hitch. [Setup and limits](RENDERING.md#warm-programs) · [Measured results](../CHANGELOG.md#results-0160-en)
 
 You can also use the manager on its own to browse campaigns inside VPKs, check SourceMod dependencies and roll back supported file changes.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="Images%20界面/campaigns-light-en.png">
-  <img src="Images%20界面/campaigns-en.png" alt="Select a campaign on the left and copy a chapter's map command on the right." width="100%">
+  <source media="(prefers-color-scheme: light)" srcset="Images%20界面/map-picker-light-en.png">
+  <img src="Images%20界面/map-picker-en.png" alt="Choose map with source filters, the Dark Carnival campaign and its Coaster chapter selected." width="100%">
 </picture>
 
-<sub>Select a chapter in Campaigns and click Copy command. The screenshot uses fictional maps, IDs and paths.</sub>
+<sub>Open Main menu → Choose map in the sidebar. This example uses a test library. Your list depends on the files installed. [View the Campaigns page](Images%20界面/campaigns-en.png)</sub>
 
 ## Get started
 
@@ -45,7 +45,7 @@ Both portable ZIPs include the same bilingual app, `User Guide.txt` and `使用�
 | In the app | What to do |
 | --- | --- |
 | Library | Search local add-ons and Workshop content. Use **Batch edit** to change multiple items together. |
-| Campaigns | Select a campaign, pick a chapter and click **Copy command** to copy its map command. |
+| Campaigns | Choose a chapter and select **Set launch map** or **Copy command**. |
 | Install plugins | Select a local plugin library, a package or a single SMX. Review required components and versions. |
 | Import folder / Import | Select a folder or files, or drop them into the window. Review the detected contents before confirming. |
 | More tools → Generated files | Record a baseline and inspect file changes after a session. Paths alone cannot identify every writer. |
@@ -81,7 +81,7 @@ Desk checks declared dependencies before you apply changes. Obtain plugins and t
 
 ## Launch options
 
-All three modes under **Launch & render** run in a window with `-insecure`. **Play on Steam** in the lower left keeps your Steam launch options. Before joining a protected server, make sure those options do not include `-insecure`. Check the [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) and applicable game terms before use.
+All three modes under **Launch & render** run in a window with `-insecure`. For your usual Steam launch, select **Main menu**, then use the arrow beside the play button to pick **Official Steam launch**. Before joining a protected server, make sure those options do not include `-insecure`. Check the [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/) and applicable game terms before use.
 
 Use **Stock baseline** to measure the 32-bit game's address space with your usual mods. Then try **64-bit D3D9** or **64-bit Vulkan** with the same map and settings. Vulkan requires a supported driver and the original `dxvk-3.2.1.tar.gz` archive from [DXVK v3.2.1](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1). Keep the archive intact and click **Select package**.
 
@@ -110,6 +110,7 @@ Click the **version number** in the lower left to check for the latest stable re
 When an update is available, click **Download ZIP** to get the package for your current interface language. The manager verifies its size and SHA-256. **It never installs updates automatically.** If a verifiable ZIP for your language is unavailable, click **View on GitHub** to see the release.
 
 <a id="upgrade-0157"></a>
+<a id="upgrade-0160"></a>
 
 Before upgrading, exit the game, wait for restoration to finish and close the manager. Keep the old version and its entire `L4D2Desk-Data` folder, then extract the new version into a fresh writable folder. To migrate your data on this PC, copy the original `L4D2Desk-Data` folder beside the new executable before the first launch. Keep the original copy. Avoid merging two histories.
 
@@ -121,7 +122,7 @@ Use PowerShell 7, the Windows .NET Framework WPF runtime, a .NET SDK with Roslyn
 pwsh -NoProfile -File ".\Source 源码\Build.ps1" -VerifyPortable
 ```
 
-Add `-English` for the English-first portable folder. Both builds contain the same executable. The portable checks write to test folders only and require no game installation. The `Product` line points to the output folder. [Build details in Chinese](BUILD.md) · [Changes in English](../CHANGELOG.md#v0157-en)
+Add `-English` for the English-first portable folder. Both builds contain the same executable. The portable checks write to test folders only and require no game installation. The `Product` line points to the output folder. [Build details in Chinese](BUILD.md) · [Changes in English](../CHANGELOG.md#v0160-en)
 
 Report problems in [Issues](https://github.com/Carvyo/l4d2-desk/issues/new/choose). Redact personal paths, account identifiers, credentials and admin data. Do not attach full logs or crash dumps.
 

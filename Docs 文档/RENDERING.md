@@ -10,7 +10,7 @@
 
 > **本程序的外置渲染功能仅限在未启用 VAC 的服务器上使用。** 如需进入受 VAC 保护的服务器，请先退出游戏以关闭外置渲染，等待原版组件还原后，再通过 Steam 正常启动游戏。
 
-仅关闭管理器窗口不会结束正在运行的外置渲染。左下角「Steam 启动」沿用你的 Steam 启动项。进入受保护的服务器前，请确认启动项里没有 `-insecure`。
+仅关闭管理器窗口不会结束正在运行的外置渲染。在左下角选「主菜单」，再点启动按钮右边的箭头选「Steam 官方启动」，即可沿用你的 Steam 启动项。进入受保护的服务器前，请确认启动项里没有 `-insecure`。
 
 「启动与渲染」里的原版对照、64 位 D3D9 和 64 位 Vulkan 都以窗口模式启动，并为本局添加 `-insecure`。游戏进程始终是 32 位。实验功能涉及临时文件和特定版本的本地副本，使用前请备份，核对适用的[Steam 订户协议](https://store.steampowered.com/subscriber_agreement/)和游戏规则。本项目未经 Valve 认证。
 
@@ -51,7 +51,7 @@ The arrow beside the play button changes your launch method. Desk remembers the 
 
 <a id="warm-programs"></a>
 
-## 开发版 · 减少换图后首次绘制的停顿
+## v0.16.0 · 减少换图后首次绘制的停顿
 
 选择「64 位 D3D9」，关闭「高清纹理按需加载」，在启动确认中勾选「场景预热」。此项默认关闭，只对本局生效。以下更改不影响 Vulkan 和 Steam 启动。
 
@@ -62,9 +62,11 @@ The arrow beside the play button changes your launch method. Desk remembers the 
 
 **场景预热的内存开销。** 着色器和贴图副本分别管理。贴图副本的估算上限仍为 2 GiB，同时受显存和系统内存余量限制。实际显存还包括其他纹理、几何数据和驱动分配。想比较两版差异，应在相同地图、MOD、画质、功耗和帧率上限下，两版都开启「场景预热」。取消勾选会同时关闭多种优化。
 
-**Development build.** To try this, choose **64-bit D3D9**, disable **HD textures on demand**, then enable **Scene warmup** for this launch. The renderer retains up to 256 unbound, previously used shaders for up to 3,600 presents or about 60 seconds, whichever comes first. The original 1,536-object and 8 MiB bytecode limits still apply. Brand-new materials and game-side loading can still cause a hitch. For a version comparison, keep Scene warmup enabled in both builds.
+**v0.16.0 · Shader reuse.** To try this, choose **64-bit D3D9**, disable **HD textures on demand**, then enable **Scene warmup** for this launch. The renderer retains up to 256 unbound, previously used shaders for up to 3,600 presents or about 60 seconds, whichever comes first. The original 1,536-object and 8 MiB bytecode limits still apply. Brand-new materials and game-side loading can still cause a hitch. For a version comparison, keep Scene warmup enabled in both builds.
 
-## 开发版 · 换图时如何释放旧贴图
+<a id="texture-retirement"></a>
+
+## v0.16.0 · 换图时如何释放旧贴图
 
 选择「64 位 D3D9」，关闭「高清纹理按需加载」，在启动确认中勾选「场景预热」即可试用。此选项默认关闭，只对本局生效。要做对照，下一局保持地图、MOD、画质、帧率上限和功耗限制一致，取消「场景预热」。这个开关还控制其他预热功能，单独确认本次改动的收益需要两个版本都开启预热。
 
@@ -75,12 +77,12 @@ The arrow beside the play button changes your launch method. Desk remembers the 
 - 空闲时逐张释放。绘制连续时，按贴图大小和数量估算工作量，尽量分到随后 4 帧。暂留达到 64 张时，提高单次释放在估算中的权重，避免小贴图集中到同一帧。权重按这批最初暂留的数量确定，后续只扣除已完成的工作。它只影响释放顺序中的分帧位置，显存与内存上限不变。每帧只补足还没释放的份额，同一帧内多次提交不会重复扣除。经过 4 帧或 250 毫秒后，在下一批命令开始前清空剩余引用。设备重置、显存查询、再次清理和退出也会清空。创建资源遇到内存不足时，先释放暂留资源和可回收的副本，再尝试一次。
 - 此处只处理换图后段。在渲染器收到释放命令之前，游戏还会准备模型和材质。第一次显示 HUD 也有独立耗时。请同时观察目标帧和随后几十帧，避免把延迟转移当成提速。
 
-### Development build · Texture release on map changes
+### v0.16.0 · Texture release on map changes
 
 On **64-bit D3D9**, leave **HD textures on demand** off and check **Scene warmup** for one launch. Game handles expire at the original release. The renderer may hold an extra reference to an existing managed texture until the next idle slot. One burst per eviction can qualify, with at most 384 images and an estimated 448 MiB subject to available memory. An unsupported adapter or missing budget leaves the usual path in place. During continuous drawing, the renderer allows up to four frames to finish the batch. For batches of at least 64 textures, it assigns more weight to each release when dividing up the work. This weight stays fixed as idle periods drain the batch. It does not affect the memory limit. After four frames or 250 ms, the next batch drains any remaining references. Resets, memory queries and shutdown also drain the queue. Material processing and the first HUD update can still cause a hitch. Keep the map, mods, graphics settings, frame cap and power limits the same when comparing runs. Check the surrounding frames as well as the time spent waiting for resources.
 
 <a id="exit-diagnosis"></a>
-## 0.15.9 · 游戏突然退出后
+## 游戏突然退出后
 
 1. 等管理器完成还原，打开「启动与渲染 → 稳定性记录」，选择出问题的那一局。看到待还原提示时，先处理临时文件。
 2. 有匹配的游戏转储时，先看异常类型、模块和相对偏移。多次在同一位置出错，适合用同一张地图、视角和尸潮规模复测。这个位置只能说明异常在哪发生。
@@ -99,7 +101,7 @@ Open **Launch & render → Stability log** after recovery. Select a run and use 
 For Steam launches, look under **Game dump files** and choose **Copy dump summary**. Desk reads the necessary metadata from up to 24 recent local game dumps and keeps extra clues for the latest 18 monitored runs in `stability.exits`. It never uploads or copies a dump. Review the summary before sharing. The last unhandled managed failure of Desk itself can leave a separate `L4D2Desk-Data\manager-error.txt` containing the app version, time, stage, exception type, code and application method.
 
 <a id="material-lookup"></a>
-## 0.15.8 · 材质查找优化
+## 材质查找优化
 
 在「启动与渲染」选择 64 位 D3D9 或 64 位 Vulkan，点启动，保留默认勾选的「材质查找优化」。不用额外下载或把文件放进工坊目录。若要单独比较，下一局在确认框里取消勾选并保持路线、地图、MOD 与帧率上限不变。这个选项与「场景预热」相互独立，不影响 Steam 启动和原版对照。
 
@@ -116,9 +118,13 @@ Desk checks the local search order, game archives, add-ons, loose files and embe
 
 Leave the add-ons alone while playing. After the game closes, Desk checks and removes its temporary VPK and the matching entry in the current add-on list. It preserves other entries and their order. For interrupted runs, close the game and use the restore action for the same installation. Check any reported conflict before retrying. Do not delete files by prefix.
 
-## v0.15.7 用户从哪里开始
+## v0.16.0 的实测与早期版本对照
 
-v0.15.7 沿用 0.15.6 的渲染组件。下文按开发阶段保留当时的测试条件和版本号。不同阶段的对照基线不同，各表的改善幅度不能累加。查看[本次完整更新记录](../CHANGELOG.md#v0157-zh)。
+[看 v0.16.0 各阶段的实测结果](../CHANGELOG.md#results-0160-zh) · [v0.16.0 measurements in English](../CHANGELOG.md#results-0160-en)
+
+### v0.15.7 及更早的测试
+
+v0.15.7 沿用 0.15.6 的渲染组件。下文按开发阶段保留当时的测试条件和版本号。不同阶段的对照基线不同，各表的改善幅度不能累加。查看[v0.15.7 完整更新记录](../CHANGELOG.md#v0157-zh)。
 
 - 想比较 D3D9 和 Vulkan 时，先看[本局帧率上限和前台采样](#frame-capture-0152)。
 - 在 D3D9 下首次转身、换图时遇到停顿，可分别参考[首次转向](#scene-warmup-0153)、[换图重画](#scene-warmup-0154)、[首次写入与界面更新](#scene-warmup-0155)、[跨战役加载](#scene-warmup-0156)。场景预热默认关闭，每次启动单独选择。
