@@ -1,5 +1,21 @@
 # 版本记录
 
+## v0.16.1 · 本地验证版 / Local build
+
+### 选图后更快开始
+
+- 通过管理器启动时，64 位 D3D9、64 位 Vulkan 和原版对照都按本次工坊清单决定何时开图。游戏重新写入清单并稳定半秒后，Desk 逐项核对原先启用的工坊包。没有需要加载的工坊内容时，直接发送地图命令。
+- 如果游戏只列出本地包、清单仍在写入或工坊条目被替换，Desk 继续等待。45 秒内没有确认就绪，就留在主菜单。可在「启动与渲染」查看状态，确认下载完成后手动开图。清单就绪不能保证所有 MOD 在关卡中都能生效。
+- 等待期间只用两份临时选图配置。退出时核对文件再清理，中断后可通过「还原原版」重试。不会改写用户的启动脚本或工坊开关。
+- Steam 官方启动仍只传参数。有工坊包或无法核对时保持原等待，无工坊包时跳过等待。主菜单、旅馆快测和尸潮脚本的启动方式不变。
+
+### Faster starts for selected maps
+
+- Play via Desk now checks the fresh Workshop list before opening a selected map across D3D9, Vulkan and the stock baseline. Desk checks individual enabled entries after a stable half-second, skipping the wait when nothing needs to load.
+- A stale, partial or mismatched list cannot start the map. If Desk cannot confirm readiness within 45 seconds, the game stays at the menu. Check the status in Launch & render and open the map manually when downloads finish. The list does not guarantee that every mod works in the level.
+- Desk verifies and removes its two temporary map files on exit. Restore originals can resume cleanup after an interruption. User startup scripts and Workshop switches are left alone.
+- Official Steam launch uses arguments only. It retains the previous wait when Workshop packages are present or uncertain and skips it on a clean installation. Main menu, Hotel test and Horde controls keep their existing launch behavior.
+
 ## [v0.16.0](https://github.com/Carvyo/l4d2-desk/releases/tag/v0.16.0) · 2027-01-02
 
 **[中文便携包](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64.zip) · [English portable ZIP](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-win-x64-en.zip)** · [源码 / Source](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/L4D2Desk-0.16.0-source.zip) · [SHA-256](https://github.com/Carvyo/l4d2-desk/releases/download/v0.16.0/SHA256SUMS.txt) · [English release notes](#v0160-en) · [完整差异 / Compare](https://github.com/Carvyo/l4d2-desk/compare/v0.15.7...v0.16.0)

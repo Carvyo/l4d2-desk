@@ -29,7 +29,13 @@ DXVK 原包的预期 SHA-256 为 `18798917339C189A6B310F7F72A52FB85BBFFC3B2C947B
 
 1. 点启动按钮上方的「主菜单」或当前地图名，选「选择地图」。每次打开都会在后台读取本机的地图和附加内容清单。左列选战役，右列选关卡，可以搜索关卡名、地图代码、BSP 文件名和工坊编号。粘贴 map 命令只会搜索。双击关卡或按 Enter 选定，Esc 取消。
 2. 点启动按钮右侧的箭头，选「Steam 官方启动」或「管理器启动」。首次使用默认 Steam。选择按游戏目录单独保存在 L4D2Desk-Data 中，不需要勾选渲染设置里的「记住选择」。切换方式不会启动游戏。地图只保留在当前窗口中，同一目录按 F5 会保留未变化的选择。
-3. 点启动按钮。通过 Steam 选图时，Steam 可能会要求确认本次参数。管理器启动会先显示所选关卡和渲染选项，请检查后确认。两种方式都会为附加内容留出加载时间。若某些启动项或 MOD 影响自动进图，可以从地图菜单复制命令，等游戏主菜单加载完成后自行在控制台使用。
+3. 点启动按钮。通过 Steam 选图时，Steam 可能会要求确认本次参数。管理器启动会先显示所选关卡和渲染选项，请检查后确认。
+
+**0.16.1 的等待方式**　想在工坊内容就绪后尽快进图，用「管理器启动」。原版对照、D3D9 和 Vulkan 都支持。没有需要等待的工坊包时直接开图。有启用的工坊包时，Desk 在游戏刷新清单后检查启用的条目。清单稳定至少半秒才会发出开图信号。在此之前请留在主菜单。清单只能说明登记状态，进图后实际加载的包数可能因地图而异。
+
+「启动与渲染」会显示等待状态。45 秒内未能确认时，Desk 停止自动进图，避免在后续游玩时突然切换地图。请检查下载和附加内容。若游戏设置或 MOD 影响自动开图，可从选图窗口复制命令，等加载完成后粘贴到控制台。管理器只在等待时为本局生成两份临时选图配置，退出后核对清理。意外中断时请在「启动与渲染」还原原版文件。
+
+**Steam 官方启动**只传启动参数，不写选图配置。有工坊包或无法核对清单时，仍会等待 9000 个游戏步，实际时间取决于帧率。无工坊包时直接开图。
 
 选图窗口只列出实际找到的关卡。官方目录按已安装的本体、DLC 和更新文件识别。额外的 BSP 和本地 VPK 归入「本地导入」，addons/workshop 中的 VPK 归入「创意工坊」。分包共用同一战役，配套资源不占关卡名额。新的地图代码无需预先登记。这里的分类描述文件位置，无法证明来源或游戏内兼容性。
 
@@ -41,7 +47,13 @@ DXVK 原包的预期 SHA-256 为 `18798917339C189A6B310F7F72A52FB85BBFFC3B2C947B
 
 Open **Main menu → Choose map** above the play button. Each visit checks installed maps. Choose an official campaign, an imported VPK or BSP, or a downloaded Workshop map. The search box accepts names, map IDs, BSP filenames, Workshop IDs and map commands. Press Enter to select or Esc to cancel. **Unavailable** explains disabled add-ons, unconfirmed switches, missing parts and conflicting IDs.
 
-The arrow beside the play button changes your launch method. Desk remembers the method for each game folder. Maps last for this window. Click play when ready. Steam may ask you to confirm this run’s launch options. Desk launches show a review first. Map launches wait for add-ons at the menu. If game settings interfere, use **Copy command** and paste it into the console once loading is complete. **Tools → Hotel test** is separate and exits automatically.
+The arrow beside the play button changes your launch method. Desk remembers the method for each game folder. Maps last for this window. Click play when ready. Steam may ask you to confirm this run’s launch options. Desk launches show a review first. **Tools → Hotel test** is separate and exits automatically.
+
+**Play via Desk in 0.16.1** opens the map directly if there are no Workshop items to load. Otherwise, stay at the menu while Desk checks the refreshed list for the previously enabled items. The list must remain stable for at least half a second. Its entries cannot guarantee that every mod works in the level. See **Launch & render** for the current status.
+
+If Desk cannot confirm the list within 45 seconds, automatic map launch stops for this run. Check your downloads and add-ons. Use **Copy command** and paste the command into the console when loading is complete. Desk verifies and removes its two temporary map files on exit. If cleanup is interrupted, open **Launch & render → Restore originals**.
+
+**Official Steam launch** uses launch arguments only. Steam keeps the previous 9,000-step wait if Workshop packages are present or the list cannot be verified. The actual duration varies with frame rate. An installation without Workshop items skips the delay.
 
 ## 启动组合与偏好保存
 

@@ -1,4 +1,4 @@
-L4D2 Desk 0.16.0    ·    Left 4 Dead 2 manager    ·    Windows x64
+L4D2 Desk 0.16.1    ·    Left 4 Dead 2 manager    ·    Windows x64
 
 【Getting started】
 Extract the portable package to a permanent, writable folder outside the game folder. Double-click L4D2Desk.exe. You need 64-bit Windows and .NET Framework 4.8 or a compatible version. The app is unsigned, so check where you downloaded it from.
@@ -158,7 +158,10 @@ External rendering is experimental. During game initialization, the bridge sends
 
 VAC is disabled for the run, so protected matches are unavailable. Stay in windowed mode. Exclusive fullscreen and additional graphics proxies are unsupported. Play on Steam in the lower left uses your own Steam launch options.
 
-A selected map starts a local game after a wait at the menu for add-ons. For a timed test, open Launch & render → Tools → Hotel test. This test uses Dead Center · Hotel, exits automatically and leaves the selected map unchanged. The default wait is 9,000 game steps. Desk adjusts the wait for an explicit frame cap. Actual timing varies. If your Steam launch options or mods interfere, use Copy command and paste it into the game console when add-ons are ready.
+Official Steam launch uses launch arguments only. It keeps the original 9,000-step wait if Workshop packages are present or their status is uncertain. With no Workshop packages, the game opens the map directly. Desk writes no map files for Steam.
+When launching a selected map through Desk, the game opens the map directly if no Workshop items need to load. Otherwise, stay at the menu while Desk checks the refreshed add-on list for the previously enabled Workshop items. The list cannot guarantee that every mod will work in the level.
+Desk creates two temporary files with random names in left4dead2\cfg for this check and verifies and removes them on exit. If Desk cannot confirm the list within 45 seconds, the game stays at the menu. Check your downloads and add-ons. Once they are ready, use Copy command and paste the command into the game console. Normal map launches never exit automatically.
+For a timed test, open Launch & render → Tools → Hotel test. This test uses Dead Center · Hotel, exits automatically and leaves the selected map unchanged. The test waits 9,000 game steps by default. Desk adjusts the wait for an explicit frame cap. Keep the game in front and avoid starting a normal session during the test.
 
 Keep the game in the foreground. Let Hotel test finish without starting a normal game. Some mods and settings restrict wait. If the test exits early, use a regular campaign and capture a segment manually. Main menu and regular campaign starts leave you in control of when to exit.
 

@@ -23,6 +23,122 @@ namespace L4D2Desk
             if(!result)throw new Exception("FAIL "+title);
             ++count;Console.WriteLine("PASS "+title);
         }
+        static void CheckMapStart(string root,RenderBridge b,string list,string original)
+        {
+            var cfg=Directory.CreateDirectory(Path.Combine(root,@"left4dead2\cfg")).FullName;
+            var maps=Directory.CreateDirectory(Path.Combine(root,@"left4dead2\maps")).FullName;
+            var level=Path.Combine(maps,"c1m1_hotel.bsp");
+            File.WriteAllBytes(level,Encoding.ASCII.GetBytes("VBSP").Concat(new byte[1032]).ToArray());
+            File.WriteAllText(list,original,Encoding.ASCII);
+            var map=LaunchMap.Discover(root,System.Threading.CancellationToken.None).Single(x=>x.Id=="c1m1_hotel");
+            var enabled=RenderBridge.EnabledWorkshop(root);
+            MapStart prepare()=>MapStart.Prepare(root,map,60,enabled);
+            var session=prepare();
+            Test(MapStart.Prepare(root,null,60,enabled)==null&&MapStart.Prepare(root,map,60,Array.Empty<string>())==null&&
+                RenderBridge.BuildArgs(false,false,false,true,null,map:map).EndsWith("+sv_lan 1 +map c1m1_hotel"),
+                "no wait files for menu or no Workshop items");
+            Test(prepare().FileName!=session.FileName&&session.FileName.Length<32&&
+                MapStart.Decode(root,session.Ticket).FileName==session.FileName,"per-session map file names and recovery");
+            foreach(var bad in new[]{session.Ticket+"|x",session.Ticket.Replace("ds","../"),session.Ticket.Replace("hotel","hotel;quit"),
+                session.Ticket.Replace("|60","|059"),session.Ticket.Replace("|60","|123"),session.Ticket.Replace("hotel","hotel\n")})
+                ExpectStop(()=>MapStart.Decode(root,bad),"invalid map ticket does not supply a path, command or cap");
+            ExpectStop(()=>RenderBridge.BuildArgs(false,false,false,true,null,mapStart:session),"menu cannot inherit map script");
+            ExpectStop(()=>b.Deploy(stock:true,mapStart:MapStart.Decode(root+"other",session.Ticket)),"map ticket bound to one installation");
+            foreach(int rate in RenderBridge.FrameLimits)
+            {
+                var choice=MapStart.Prepare(root,map,rate,enabled);
+                string args=RenderBridge.BuildArgs(false,true,false,false,null,limit:rate,map:map,mapStart:choice);
+                Test(args.EndsWith("+sv_lan 1 +exec "+choice.FileName)&&!args.Contains("+wait")&&!args.Contains("+quit")&&
+                    !args.Contains("+map")&&args.StartsWith("-insecure ",StringComparison.Ordinal),"one selected-map bootstrap at limit "+rate);
+            }
+            string script=Path.Combine(cfg,session.FileName);
+            string flag=Path.ChangeExtension(script,null)+"g.cfg";
+            b.Deploy(stock:true,mapStart:session);
+            var commands=File.ReadAllText(script);
+            Test(commands.Contains("\"map c1m1_hotel\"")&&!commands.Contains("quit")&&!commands.Contains("sv_cheats")&&
+                commands.Length<8192&&File.Exists(flag)&&Hash(b.Engine)==RenderBridge.Stock,"bounded local commands and no stock renderer change");
+            var recovery=new RenderBridge(root);
+            recovery.Lab(out _,out _,out _,out var monitor);
+            using(session.Pin())
+            {
+                session.Advance(1000);session.Advance(2500);
+                Test(monitor.Observe()==MapStart.Phase.Waiting,"the stale pre-launch list cannot release a map");
+                File.WriteAllText(list,"\"AddonList\" { \"workshop/12.vpk\" \"1\"");
+                session.Advance(3000);session.Advance(3900);
+                Test(session.State==MapStart.Phase.Waiting,"partial write waits for another startup revision");
+                File.WriteAllText(list,original.Replace("12.vpk","42.vpk"));
+                session.Advance(4100);session.Advance(4900);
+                Test(session.State==MapStart.Phase.Waiting,"same number, different Workshop items cannot release a map");
+                File.WriteAllText(list,"\"AddonList\" { \"extra.vpk\" \"1\" \"workshop/12.VPK\" \"1\" }");
+                session.Advance(5000);session.Advance(5499);
+                Test(session.State==MapStart.Phase.Waiting,"wait for stable list");
+                session.Advance(5500);
+                Test(session.State==MapStart.Phase.Ready&&monitor.Observe()==MapStart.Phase.Ready,"fresh complete list opens the map once");
+                File.WriteAllText(list,original);
+                session.Advance(50000);
+                Test(monitor.Observe()==MapStart.Phase.Ready,"no second command after the map is released");
+            }
+            recovery.Restore();b.Restore();
+            Test(!File.Exists(script)&&!File.Exists(flag)&&!b.Pending&&File.ReadAllText(list)==original,"a new guardian restores only the temporary files");
+            session=prepare();
+            b.Deploy(mapStart:session);
+            using(session.Pin())
+            {
+                session.Advance(MapStart.DeadlineMs);
+                File.WriteAllText(list,original+" ");
+                session.Advance(46000);session.Advance(48000);
+                Test(session.State==MapStart.Phase.Stopped&&session.Observe()==MapStart.Phase.Stopped,"time out at menu without late map switch");
+            }
+            script=Path.Combine(cfg,session.FileName);
+            File.WriteAllText(script,"changed");
+            bool held=false;
+            try{recovery.Restore();}catch(IOException){held=true;}
+            Test(held&&b.Pending&&File.ReadAllText(script)=="changed"&&Hash(b.Engine)==RenderBridge.Stock,
+                "map conflict preserves foreign data and restores renderer first");
+            File.Delete(script);recovery.Restore();
+            Test(!b.Pending&&!Directory.EnumerateFiles(cfg).Any(),"map recovery resumes once conflict is resolved");
+            Test(MapStart.SteamWait(root),"an enabled Workshop list retains Steam's preset delay");
+            File.Delete(list);
+            Test(!MapStart.SteamWait(root),"no Workshop files or list on a clean installation");
+            string addons=Path.Combine(root,AddonsDir);
+            var cached=Directory.CreateDirectory(Path.Combine(addons,"workshop")).FullName;
+            string download=Path.Combine(cached,"55.vpk");
+            File.WriteAllText(download,"cached");
+            Test(MapStart.SteamWait(root),"Steam retains its wait before first Workshop registration");
+            session=MapStart.Prepare(root,map,0,RenderBridge.EnabledWorkshop(root));
+            b.Deploy(stock:true,mapStart:session);
+            using(session.Pin())
+            {
+                File.WriteAllText(list,"\"AddonList\" { \"only-local.vpk\" \"1\" }");
+                session.Advance(100);session.Advance(700);
+                Test(session.State==MapStart.Phase.Waiting,"local-only first revision cannot stand in for cached Workshop packages");
+                File.WriteAllText(list,"\"AddonList\" { \"workshop/55.vpk\" \"0\" }");
+                session.Advance(900);session.Advance(1500);
+                Test(session.State==MapStart.Phase.Ready,"the game can register a previously unknown item as disabled");
+            }
+            recovery.Restore();
+            Test(MapStart.Prepare(root,map,60,RenderBridge.EnabledWorkshop(root))==null&&MapStart.SteamWait(root),
+                "Desk ignores known disabled items while Steam retains its original parameters with downloaded files");
+            File.WriteAllText(list,original);
+            session=prepare();
+            b.Deploy(stock:true,mapStart:session);
+            using(session.Pin())
+            {
+                File.WriteAllText(list,original+"  ");
+                session.Advance(500);
+                string signal=Path.Combine(cfg,Path.GetFileNameWithoutExtension(session.FileName)+"g.cfg");
+                using(File.OpenRead(signal))
+                {
+                    session.Advance(1100);
+                    Test(session.State==MapStart.Phase.Waiting,"a busy signal does not terminate the guardian");
+                }
+                session.Advance(1300);session.Advance(1900);
+                Test(session.State==MapStart.Phase.Ready,"temporary sharing conflicts are retried safely");
+            }
+            recovery.Restore();
+            File.Delete(download);Directory.Delete(cached);Directory.Delete(addons);
+            File.Delete(list);File.Delete(level);Directory.Delete(maps);Directory.Delete(cfg);
+        }
         static void CheckStack(string root,RenderBridge b,byte[] vk)
         {
             var image=GameStack.Fixture();
@@ -1219,6 +1335,7 @@ namespace L4D2Desk
                 Test(RenderBridge.WorkshopGap(before,root)&&RenderBridge.WorkshopGap(RenderBridge.EnabledWorkshop(root),root),"mark unreadable checklists without editing them");
                 File.Delete(list);
                 Test(RenderBridge.WorkshopGap(before,root),"lost checklist after a workshop run");
+                CheckMapStart(root,b,list,wp);
                 Test(RenderBridge.BuildArgs(true,false,true,true,null)=="-insecure -windowed -novid +sv_lan 1 +wait 9000 +map c1m1_hotel +wait 9000 +quit","native hotel waits before and after, preserving frame cap");
                 CheckHorde(root,b);
                 CheckStreaming();

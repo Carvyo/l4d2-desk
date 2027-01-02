@@ -3567,7 +3567,12 @@ Esc  关闭	Esc  Close
 地图已变更、停用或存在同名冲突。请重新扫描并选图。	The map changed, was disabled, or has a duplicate ID. Rescan and choose a map again.
 脚本模式使用独立的起点。	Scripted modes use their own starting map.
 选图启动	Selected map
-游戏会先在主菜单等待附加内容加载，再自动进入所选地图。	The game waits at the main menu for add-ons to load, then opens the selected map.
+启用工坊包时，清单就绪后自动进图。45 秒内未确认则留在主菜单。临时选图配置会在退出时清理。	With Workshop items enabled, the map opens once the list is ready. If Desk cannot confirm it within 45 seconds, the game stays at the menu. Temporary map files are removed on exit.
+选图临时文件已变化。请保留原件，检查后再还原。	Temporary map files have changed. Keep the originals and review them before restoring.
+正在加载工坊内容	Loading Workshop items
+正在核对本局启用的工坊包，清单就绪后自动进图。	Checking enabled Workshop items. The map opens when the list is ready.
+已停止自动进图	Automatic map start stopped
+未能确认工坊清单。请检查下载和附加内容，加载完成后可手动开图。	Could not confirm the Workshop list. Check downloads and add-ons, then open the map manually once they are ready.
 选择启动方式	Choose launch method
 设为启动地图	Set launch map
 渲染自检、旅馆快测、贴图排查、性能对比和使用说明	Renderer check, Hotel test, texture diagnostics, comparisons and help

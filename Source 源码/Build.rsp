@@ -28,6 +28,7 @@
 "Source 源码\Vpk.cs"
 "Source 源码\Features\Campaigns.cs"
 "Source 源码\Features\LaunchMaps.cs"
+"Source 源码\Features\MapStart.cs"
 "Source 源码\UI\Launcher.cs"
 "Source 源码\Features\TextureReview.cs"
 "Source 源码\Changes\ChangePlan.cs"

@@ -269,7 +269,7 @@
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Ellipse x:Name="UpdateDot" Width="7" Height="7" Fill="{DynamicResource Gold}" Stroke="{DynamicResource Surface}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed"/>
                   </Grid>
-                  <TextBlock x:Name="Version" FontSize="12" Text="v0.16.0" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                  <TextBlock x:Name="Version" FontSize="12" Text="v0.16.1" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </StackPanel>
               </Button>
               <Button x:Name="SwitchLanguage" Style="{StaticResource Small}" Padding="6,0" MinWidth="36" Height="30" FontSize="12" Content="English"/>

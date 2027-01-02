@@ -543,6 +543,8 @@ namespace L4D2Desk
                     if(sample.Tight)RenderStatus(Ui.T("地址空间趋紧"),Ui.T("从「诊断工具」打开「贴图排查」查看高分辨率资源，完成本局后再预览停用。"),true);
                     else if(state.Script!="")RenderStatus(state.Script,Ui.T("请在「稳定性记录」核对安装或锁定状态。"),true);
                     else if(sample.Pool==1||sample.Stack==1)RenderStatus(Ui.T("正在核对大尸潮增强"),Ui.T("等待确认扩容组件。720 和 780 档会在核对通过后开始。"),true);
+                    else if(sample.MapPhase==MapStart.Phase.Waiting)RenderStatus(Ui.T("正在加载工坊内容"),Ui.T("正在核对本局启用的工坊包，清单就绪后自动进图。"));
+                    else if(sample.MapPhase==MapStart.Phase.Stopped)RenderStatus(Ui.T("已停止自动进图"),Ui.T("未能确认工坊清单。请检查下载和附加内容，加载完成后可手动开图。"),true);
                     else if(sample.Plan!=null)DrawHordeStatus(sample);
                     else if(!sample.Paired&&(sample.StockLab||renderWorker&&UseStock))RenderStatus(Ui.T("原版对照中"),Ui.T("记录 32 位地址空间，游戏退出后可在「稳定性记录」中查看。原版没有桥接帧率数据。"));
                     else if(sample.Paired&&sampler?.Waiting==true)CaptureNotice();

@@ -507,8 +507,13 @@ namespace L4D2Desk
                 LaunchMap.SteamUrl(null)=="steam://rungameid/550"&&
                 Uri.UnescapeDataString(LaunchMap.SteamUrl(river))=="steam://run/550//+sv_lan 1 +wait 9000 +map river_z/",
                 "Steam launch uses only the actual map ID and leaves menu launches unchanged");
+            var range=index.Single(m=>m.Id=="range");
+            Check(Uri.UnescapeDataString(LaunchMap.SteamUrl(river,false))=="steam://run/550//+sv_lan 1 +map river_z/"&&
+                Uri.UnescapeDataString(LaunchMap.SteamUrl(range,false))=="steam://run/550//+sv_lan 1 +wait 9000 +map range/"&&
+                MapStart.SteamWait(root),"Steam can skip the delay only on a clear local launch, never adds a config");
+            rejects(()=>MapStart.Prepare(root,range,60,Array.Empty<string>()),"refuse a Workshop map if its owner was disabled immediately before launching");
             var args=RenderBridge.BuildArgs(false,false,false,false,null,true,false,60,false,river);
-            Check(args=="-insecure -windowed -vulkan -novid +fps_max 60 +sv_lan 1 +wait 1200 +wait 1200 +map river_z"&&
+            Check(args=="-insecure -windowed -vulkan -novid +fps_max 60 +sv_lan 1 +map river_z"&&
                 RenderBridge.BuildArgs(false,true,false,false,null,map:river).EndsWith(" +map river_z")&&
                 !RenderBridge.BuildArgs(false,false,false,true,null,map:river).Contains("-vulkan"),
                 "D3D9, Vulkan and stock comparison share literal map only, no quick exit or title injection");

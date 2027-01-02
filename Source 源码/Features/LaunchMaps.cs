@@ -203,10 +203,11 @@ namespace L4D2Desk
                 return text;
             }
         }
-        internal static string SteamUrl(LaunchMap map)
+        internal static string SteamUrl(LaunchMap map,bool waitForWorkshop=true)
         {
             if(map==null)return "steam://rungameid/550";
-            return "steam://run/550//"+Uri.EscapeDataString("+sv_lan 1 +wait 9000 +"+map.Command)+"/";
+            string wait=waitForWorkshop||map.Source==Origin.Workshop?" +wait 9000":"";
+            return "steam://run/550//"+Uri.EscapeDataString("+sv_lan 1"+wait+" +"+map.Command)+"/";
         }
     }
 }

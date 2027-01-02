@@ -145,11 +145,12 @@ namespace L4D2Desk
             checkingLaunch=true;UpdateStockLaunch();
             try
             {
-                LaunchMap map=null;
+                string url=LaunchMap.SteamUrl(null);
                 if(destination!=null)
                 {
                     Tell(Ui.T("正在核对启动地图…"));
-                    map=await Task.Run(()=>LaunchMap.Resolve(scan.Root,destination.Key));
+                    url=await Task.Run(()=>LaunchMap.SteamUrl(LaunchMap.Resolve(scan.Root,destination.Key),
+                        MapStart.SteamWait(scan.Root)));
                 }
                 if(closed||!Ready||data!=scan||destination!=selectedMap||managedRoute)return;
                 if(!Library.Ignore.Equals(detected,scan.Root)||!StockLaunchSafe()||scan.LockReason!=""||RenderBridge.Busy)
@@ -157,8 +158,8 @@ namespace L4D2Desk
                     OpenPage("Render");
                     Tell(Ui.T("请先退出游戏并核对启动程序与临时组件是否已还原。"));return;
                 }
-                Process.Start(new ProcessStartInfo(LaunchMap.SteamUrl(map)){UseShellExecute=true})?.Dispose();
-                Tell(map==null?Ui.T("已交给 Steam 启动。"):Ui.T("已交给 Steam，请确认启动参数并等待附加内容加载。"));
+                Process.Start(new ProcessStartInfo(url){UseShellExecute=true})?.Dispose();
+                Tell(destination==null?Ui.T("已交给 Steam 启动。"):Ui.T("已交给 Steam，请确认启动参数并等待附加内容加载。"));
             }
             catch(Exception ex){if(!closed&&data==scan)Problem(ex);}
             finally

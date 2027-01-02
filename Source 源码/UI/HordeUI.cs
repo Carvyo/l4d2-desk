@@ -50,7 +50,7 @@ namespace L4D2Desk
             summary.Margin=new Thickness(0,5,0,12);list.Children.Add(summary);
             if(plan==null&&!hotel&&selectedMap!=null)
             {
-                var wait=ReviewText(Ui.T("游戏会先在主菜单等待附加内容加载，再自动进入所选地图。"),"Sub",13);
+                var wait=ReviewText(Ui.T("启用工坊包时，清单就绪后自动进图。45 秒内未确认则留在主菜单。临时选图配置会在退出时清理。"),"Sub",13);
                 wait.Margin=new Thickness(0,0,0,10);list.Children.Add(wait);
             }
             var caution=MetricBand(ReviewText(Ui.T("本局以窗口模式运行，仅限未启用 VAC 的服务器。进入受 VAC 保护的服务器前，请退出游戏，等原版文件还原后再通过 Steam 启动。"),"Accent",13),"Warm");

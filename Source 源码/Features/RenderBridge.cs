@@ -96,7 +96,7 @@ namespace L4D2Desk
                 return Ui.T("检测到其他 D3D9 组件，暂不混用");
             return "";
         }
-        internal MaterialMount Deploy(byte[] vk=null,HordeFiles lab=null,bool stock=false,CrowdPool pool=null,GameStack stack=null,bool materials=false)
+        internal MaterialMount Deploy(byte[] vk=null,HordeFiles lab=null,bool stock=false,CrowdPool pool=null,GameStack stack=null,bool materials=false,MapStart mapStart=null)
         {
             Journal.Guard(Root);
             var problem=Check();Assert(problem=="",problem);
@@ -106,6 +106,7 @@ namespace L4D2Desk
             Assert(stack==null||(pool!=null&&Library.Ignore.Equals(stack.Root,Root)),Ui.T("线程栈与骨骼池不属于同一游戏目录。"));
             Assert(lab?.Plan.Dense!=true||pool!=null,Ui.T("大尸潮档位需要先启用大尸潮增强。"));
             Assert(!materials||!stock,Ui.T("原版对照不加载临时材质包。"));
+            Assert(mapStart==null||(lab==null&&Library.Ignore.Equals(mapStart.Root,Root)),Ui.T("启动参数不正确。"));
             var mount=materials?MaterialMount.Prepare(Root):null;
             var client=Payload(Client);var host=Payload(Host);
             string record=string.Join("\n",Root,Stock,Hash(client),Hash(host));
@@ -114,6 +115,7 @@ namespace L4D2Desk
             if(pool!=null)record+="\n"+pool.Ticket;
             if(stack!=null)record+="\n"+stack.Ticket;
             if(mount!=null)record+="\n"+mount.Ticket;
+            if(mapStart!=null)record+="\n"+mapStart.Ticket;
             var note=ProtectedData.Protect(Encoding.UTF8.GetBytes(record),Salt,DataProtectionScope.CurrentUser);
             Make(Folder);
             try
@@ -127,6 +129,7 @@ namespace L4D2Desk
                 // directories while still under the launch lock, never the dense script.
                 if(lab?.Plan.Dense==true)lab.PrepareFolders();
                 else lab?.Install();
+                mapStart?.Install();
                 if(stock)return null;
                 mount?.Install();
                 Put(HostPath,host);Put(staging,client);
@@ -146,7 +149,7 @@ namespace L4D2Desk
                 throw;
             }
         }
-        string[] ReadTicket(){HordeFiles unused;CrowdPool pool;GameStack stack;return ReadTicket(out unused,out pool,out stack,out _);}
+        string[] ReadTicket()=>ReadTicket(out _,out _,out _,out _,out _);
         internal HordeFiles Lab(){CrowdPool pool;return Lab(out pool);}
         internal HordeFiles Lab(out CrowdPool pool){GameStack stack;return Lab(out pool,out stack);}
         internal HordeFiles Lab(out CrowdPool pool,out GameStack stack)
@@ -154,18 +157,25 @@ namespace L4D2Desk
             return Lab(out pool,out stack,out _);
         }
         internal HordeFiles Lab(out CrowdPool pool,out GameStack stack,out MaterialMount mount)
+            =>Lab(out pool,out stack,out mount,out _);
+        internal HordeFiles Lab(out CrowdPool pool,out GameStack stack,out MaterialMount mount,out MapStart mapStart)
         {
-            pool=null;stack=null;mount=null;
+            pool=null;stack=null;mount=null;mapStart=null;
             HordeFiles lab;
             if(!Pending||!Exists(ticket))return null;
-            ReadTicket(out lab,out pool,out stack,out mount);return lab;
+            ReadTicket(out lab,out pool,out stack,out mount,out mapStart);return lab;
         }
-        string[] ReadTicket(out HordeFiles lab,out CrowdPool pool,out GameStack stack,out MaterialMount mount)
+        string[] ReadTicket(out HordeFiles lab,out CrowdPool pool,out GameStack stack,out MaterialMount mount,out MapStart mapStart)
         {
-            lab=null;pool=null;stack=null;mount=null;
+            lab=null;pool=null;stack=null;mount=null;mapStart=null;
             Dir(Root);Dir(Bin);Dir(Folder);
             Assert(Exists(ticket),Ui.T("bin\\DeskRender 已有其他文件，未改动。"));
             var fields=Encoding.UTF8.GetString(ProtectedData.Unprotect(Read(ticket,4096),Salt,DataProtectionScope.CurrentUser)).Split('\n');
+            if(fields.Length>=5&&fields.Last().StartsWith("MAP1|",StringComparison.Ordinal))
+            {
+                mapStart=MapStart.Decode(Root,fields.Last());
+                fields=fields.Take(fields.Length-1).ToArray();
+            }
             if(fields.Length>=5&&fields.Last().StartsWith("MAT1|",StringComparison.Ordinal))
             {
                 mount=MaterialMount.Decode(Root,fields.Last());
@@ -187,6 +197,7 @@ namespace L4D2Desk
                 fields=fields.Take(fields.Length-1).ToArray();
             }
             Assert(stack==null||pool!=null,Ui.T("缺少同局骨骼池记录，未改动游戏。"));
+            Assert(mapStart==null||lab==null,Ui.T("启动参数不正确。"));
             Assert((fields.Length==4||fields.Length==5) && Library.Ignore.Equals(fields[0],Root) && fields[1]==Stock &&
                 fields.Skip(2).All(h=>Regex.IsMatch(h,@"\A[A-F0-9]{64}\z")),Ui.T("渲染记录与当前目录不匹配。请保留原件，勿覆盖。"));
             return fields;
@@ -196,13 +207,14 @@ namespace L4D2Desk
             Journal.Guard(Root);
             Assert(!InUse("DeskRender64"),Ui.T("渲染进程仍在退出，请稍后重试。"));
             if(!Pending)return;
-            HordeFiles lab;CrowdPool pool;GameStack stack;var row=ReadTicket(out lab,out pool,out stack,out var mount);var markerHash=Hash(ticket);
+            var row=ReadTicket(out var lab,out var pool,out var stack,out var mount,out var mapStart);var markerHash=Hash(ticket);
             // Restore the launcher first. A conflict in one component should not prevent recovery of the others.
             // Retain the protected ticket for a second pass after any conflict.
-            Exception poolError=null,stackError=null,materialError=null;
+            Exception poolError=null,stackError=null,materialError=null,mapError=null;
             try{stack?.Restore();}catch(Exception e){stackError=e;}
             try{pool?.Clean();}catch(Exception e){poolError=e;}
             try{mount?.Restore();}catch(Exception e){materialError=e;}
+            try{mapStart?.Restore();}catch(Exception e){mapError=e;}
             string actual=Optional(Engine);
             if(actual==row[2])
             {
@@ -229,6 +241,7 @@ namespace L4D2Desk
                 File.Delete(path);
             }
             if(lab!=null)lab.Clean();
+            if(mapError!=null)throw new IOException(Ui.T("选图临时文件已变化。请保留原件，检查后再还原。"),mapError);
             if(materialError!=null)throw new IOException(Ui.T("临时材质包或模组清单已变化，未覆盖。请检查后再次还原。"),materialError);
             if(stackError!=null)throw new IOException(GameStack.Conflict,stackError);
             if(poolError!=null)throw new IOException(Ui.T("请检查骨骼池临时文件，已保留还原记录。"),poolError);
@@ -327,25 +340,27 @@ namespace L4D2Desk
             }
             throw new InvalidDataException(Ui.T("帧率上限不在可选范围内。"));
         }
-        static string MapWait(int rate)
+        static string HotelWait(int rate)
         {
-            // Default runs retain their original wait. A lower explicit cap
-            // must not turn a 9000-iteration wait into minutes at the menu.
+            // Keep the timing of the legacy hotel benchmark independent
+            // of the ordinary user-selected map path.
             if(rate==0)return " +wait 9000";
             string step=" +wait "+(rate*20).ToString(CultureInfo.InvariantCulture);
             return step+step;
         }
-        internal static string Arguments(bool hotel,bool vulkan=false,bool quick=false,int limit=0,LaunchMap map=null)
+        internal static string Arguments(bool hotel,bool vulkan=false,bool quick=false,int limit=0,LaunchMap map=null,MapStart mapStart=null)
         {
             Assert(map==null||(!hotel&&!quick),Ui.T("启动参数不正确。"));
+            Assert(mapStart==null||map!=null,Ui.T("启动参数不正确。"));
             Assert(!quick||hotel,Ui.T("快测只支持本地旅馆地图。"));
             // This is an explicit, fixed in-engine run. Never send a close signal
             // from the manager or pass through arbitrary commands or config files.
             Assert(FrameLimits.Contains(limit),Ui.T("帧率上限不在可选范围内。"));
             return "-insecure -windowed -vulkan -novid"+(vulkan?" -desk-vulkan":"")+
                 (limit>0?" +fps_max "+limit.ToString(CultureInfo.InvariantCulture):"")+
-                (hotel||map!=null?" +sv_lan 1"+MapWait(limit)+" +"+(map?.Command??"map c1m1_hotel"):"")+
-                (quick?MapWait(limit)+" +quit":"");
+                (hotel?" +sv_lan 1"+HotelWait(limit)+" +map c1m1_hotel":
+                    map!=null?" +sv_lan 1 +"+(mapStart?.Command(map)??map.Command):"")+
+                (quick?HotelWait(limit)+" +quit":"");
         }
         // A separate copy of the manager acts as a session guardian. It outlives the WPF window.
         internal static FileStream Pin(string path,byte[] expected)
@@ -359,13 +374,13 @@ namespace L4D2Desk
             }
             catch{file.Dispose();throw;}
         }
-        internal static string BuildArgs(bool hotel,bool vulkan,bool quick,bool stock,HordeFiles lab,bool crowd=false,bool texture=false,int limit=0,bool warmup=false,LaunchMap map=null)
+        internal static string BuildArgs(bool hotel,bool vulkan,bool quick,bool stock,HordeFiles lab,bool crowd=false,bool texture=false,int limit=0,bool warmup=false,LaunchMap map=null,MapStart mapStart=null)
         {
             Assert(!warmup||(!stock&&!vulkan&&!texture),Ui.T("场景预热仅支持 64 位 D3D9，请先关闭高清纹理按需加载。"));
             Assert(!stock||(!vulkan&&!texture),Ui.T("原版对照不能选用外置渲染或按需加载。"));
             Assert(lab==null||(!quick&&!hotel&&map==null),Ui.T("脚本模式使用独立的起点。"));
             Assert(lab==null||limit==0,Ui.T("尸潮脚本使用固定的 120 FPS 上限。"));
-            var args=Arguments(hotel,vulkan,quick,limit,map);
+            var args=Arguments(hotel,vulkan,quick,limit,map,mapStart);
             if(stock)args=args.Replace(" -vulkan","");
             if(texture)args=args.Replace(" -novid"," -novid -desk-hd");
             if(warmup)args=args.Replace(" -novid"," -novid -desk-warmup");
@@ -396,13 +411,14 @@ namespace L4D2Desk
                 var selected=mapKey==null?null:LaunchMap.Resolve(Root,mapKey);
                 record.StartMap=selected?.Id??(hotel&&!quick?"c1m1_hotel":"");
                 var workshop=hotel||selected!=null||plan!=null?EnabledWorkshop(Root):Array.Empty<string>();
+                var mapStart=MapStart.Prepare(Root,selected,limit,workshop);
                 var lab=plan==null?null:HordeFiles.Prepare(Root,plan);
                 var pool=crowd?CrowdPool.Prepare(Root):null;
                 var stack=expandStack?new GameStack(Root):null;
-                string args=BuildArgs(hotel,vk!=null,quick,stock,lab,crowd,texture,limit,warmup,selected);
-                bool deployed=!stock||lab!=null||pool!=null;
+                string args=BuildArgs(hotel,vk!=null,quick,stock,lab,crowd,texture,limit,warmup,selected,mapStart);
+                bool deployed=!stock||lab!=null||pool!=null||mapStart!=null;
                 MaterialMount mount=null;
-                if(deployed)mount=Deploy(vk,lab,stock,pool,stack,materials);
+                if(deployed)mount=Deploy(vk,lab,stock,pool,stack,materials,mapStart);
                 else {string problem=Check();Assert(problem=="",problem);}
                 bool exited=false;
                 var late=lab?.Plan.Dense==true?new DeferredHorde(lab.Install,()=>Pin(lab.Script,lab.Plan.Script(lab.Id))):null;
@@ -419,14 +435,21 @@ namespace L4D2Desk
                     using(var pinnedLauncher=stack?.Pin())
                     using(var pinnedClient=pool?.Pin())
                     using(var script=lab==null||late!=null?null:Pin(lab.Script,lab.Plan.Script(lab.Id)))
+                    using(var pinnedMap=mapStart?.Pin())
                     using(var p=Process.Start(start))
                     {
                         Assert(p!=null,Ui.T("游戏没有启动。"));
                         flight.Pid=p.Id;flight.Start=flight.End=DateTime.UtcNow;
                         try{book=new FlightBook(Root);}catch(Exception){}
-                        var clock=Stopwatch.StartNew();long next=0;
-                        while(!p.WaitForExit(975))
+                        var clock=Stopwatch.StartNew();long next=0,nextSample=975;
+                        while(!p.WaitForExit(mapStart?.State==MapStart.Phase.Waiting?250:975))
                         {
+                            if(mapStart?.State==MapStart.Phase.Waiting)
+                            {
+                                mapStart.Advance(clock.ElapsedMilliseconds);
+                                if(clock.ElapsedMilliseconds<nextSample)continue;
+                                nextSample=clock.ElapsedMilliseconds+975;
+                            }
                             bool ready=false;
                             try
                             {
@@ -452,7 +475,7 @@ namespace L4D2Desk
                             }
                         }
                         record.End=DateTime.UtcNow;exited=true;code=p.ExitCode;
-                        flight.WorkshopGap=WorkshopGap(workshop,Root);
+                        flight.WorkshopGap=(mapStart!=null&&mapStart.State!=MapStart.Phase.Ready)||WorkshopGap(workshop,Root);
                         record.Materials=mount?.Report()??"";
                         if(late!=null)
                         {

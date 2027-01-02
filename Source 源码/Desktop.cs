@@ -19,7 +19,7 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("L4D2 Desk")]
 [assembly: AssemblyDescription("64-bit external rendering and mod management for Left 4 Dead 2")]
 [assembly: AssemblyProduct("L4D2 Desk")]
-[assembly: AssemblyVersion("0.16.0.0")]
+[assembly: AssemblyVersion("0.16.1.0")]
 namespace L4D2Desk
 {
     internal sealed partial class Desktop

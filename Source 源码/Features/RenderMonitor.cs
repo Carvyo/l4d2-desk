@@ -198,6 +198,7 @@ namespace L4D2Desk
         internal TextureStatus Texture;
         internal WarmupStatus Warmup;
         internal string Materials="";
+        internal MapStart.Phase MapPhase;
         bool stackRegion;
         internal long Used, MaxFree, HostPrivate, Frames, Draws, Errors, Transfer, Resources, Created;
         internal bool HasAddress, Vulkan, Standalone, StockLab;
@@ -272,13 +273,17 @@ namespace L4D2Desk
             {
                 CrowdPool pool;
                 GameStack stack;
-                var lab=bridge.Lab(out pool,out stack,out var mount);
+                var lab=bridge.Lab(out pool,out stack,out var mount,out var mapStart);
                 // Only the background monitor uses this for interactive comparisons.
                 // The separate guardian checks the final list once after exit.
-                if(confirmAddons)sample.Materials=mount?.Report()??"";
+                if(confirmAddons)
+                {
+                    sample.Materials=mount?.Report()??"";
+                    if(mapStart!=null)sample.MapPhase=mapStart.Observe();
+                }
                 if(stack!=null)sample.Stack=sample.stackRegion&&stack.Active?2:1;
                 if(pool!=null)sample.Pool=pool.Loaded(sample.Game)?2:1;
-                if(lab!=null||pool!=null)
+                if(lab!=null||pool!=null||mapStart!=null)
                 {
                     // Native labs have a protected script ticket, but no renderer or saved DLL.
                     sample.StockLab=!SafeFiles.Exists(bridge.StockPath)&&!SafeFiles.Exists(bridge.HostPath);
